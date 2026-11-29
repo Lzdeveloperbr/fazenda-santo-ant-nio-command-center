@@ -8,6 +8,9 @@ import { GlobalSearchResults } from "@/components/farm/GlobalSearchResults";
 import { RemindersBell } from "@/components/farm/RemindersBell";
 import { FavoriteButton } from "@/components/farm/Favorites";
 import { SchemaBanner } from "@/components/farm/SystemStatus";
+import { OfflineData } from "@/components/farm/OfflineData";
+import { clearCache } from "@/lib/offline/persist";
+import { readQueue } from "@/lib/offline/queue";
 import { SyncStatus, useOnline } from "@/components/farm/OfflineSync";
 import { supabase } from "@/integrations/supabase/client";
 import { Wordmark, LogoMark } from "@/components/farm/Logo";
@@ -90,6 +93,7 @@ const NAV=[
  {to:"/almoxarifado",label:"Estoque geral e fornecedores",short:"Almoxarifado",icon:Package,group:"Manejo e saúde"},
  {to:"/biblioteca-suinos",label:"Biblioteca técnica",short:"Biblioteca",icon:BookOpen,group:"Manejo e saúde"},
 ] as const;
+const OFFLINE_PATHS=NAV.map(n=>n.to as string);
 const BOTTOM=["/painel","/matrizes","/parto","/maternidade"] as const;
 function useClock(){const [now,setNow]=useState(()=>new Date());useEffect(()=>{const t=setInterval(()=>setNow(new Date()),30000);return()=>clearInterval(t);},[]);return now;}
 
@@ -110,7 +114,7 @@ function Shell(){
  const nav=NAV.filter(n=>!("restricted" in n)||perms.data?.canViewAudit);
  // Último acesso: uma vez por sessão do aplicativo; falha aqui não bloqueia o uso.
  useEffect(()=>{if(role)void supabase.rpc("touch_last_seen").then(()=>undefined,()=>undefined);},[role]);
- async function signOut(){await qc.cancelQueries();qc.clear();await supabase.auth.signOut();navigate({to:"/auth",replace:true});}
+ async function signOut(){if(readQueue(localStorage,user.id).length&&!window.confirm("Há registros feitos sem internet que ainda não foram enviados. Se sair agora, eles continuam neste aparelho e serão enviados quando você entrar de novo. Sair mesmo assim?"))return;await qc.cancelQueries();await clearCache(user.id);qc.clear();await supabase.auth.signOut();navigate({to:"/auth",replace:true});}
  const active=NAV.find(n=>path.startsWith(n.to));const name=access.data?.name??user.email??"";const initials=name.split(/[\s@.]/).filter(Boolean).slice(0,2).map(w=>w[0]?.toUpperCase()).join("");
  const isDetail=active&&path!==active.to;
 
@@ -129,7 +133,7 @@ function Shell(){
  </div>;
 
  const iconBtn="items-center h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
- return <TooltipProvider delayDuration={200}><div className={`min-h-screen bg-background transition-[padding] duration-300 ${collapsed?"md:pl-[76px]":"md:pl-[264px]"}`}>
+ return <TooltipProvider delayDuration={200}><OfflineData userId={user.id} paths={OFFLINE_PATHS}/><div className={`min-h-screen bg-background transition-[padding] duration-300 ${collapsed?"md:pl-[76px]":"md:pl-[264px]"}`}>
   <aside className={`sidebar-surface fixed inset-y-0 left-0 z-30 hidden flex-col overflow-y-auto bg-sidebar py-5 transition-[width] duration-300 md:flex ${collapsed?"w-[76px] px-3":"w-[264px] px-3"}`}>
    <div className={`mb-7 flex items-center ${collapsed?"justify-center":"justify-between px-2"}`}>{collapsed?<LogoMark className="h-10 w-10"/>:<Wordmark/>}</div>
    {!collapsed&&menuSearch}

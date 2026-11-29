@@ -115,9 +115,11 @@ export const HELP_TOPICS: HelpTopic[] = [
     area: "Rotina",
     title: "Usar sem internet",
     steps: [
-      "Instale o app pelo botão de download no topo.",
-      "Sem sinal, os lançamentos suportados ficam na fila do aparelho e são enviados sozinhos quando a internet volta.",
-      "O indicador no topo mostra quantos lançamentos aguardam envio. Não limpe os dados do navegador com itens pendentes.",
+      "Abra o app uma vez com internet depois de entrar: ele baixa os dados e as telas para o aparelho (leva alguns segundos).",
+      "Sem internet, o app abre normalmente e mostra a última cópia dos dados. O ícone de nuvem cortada no topo avisa que está sem conexão.",
+      "Dá para lançar parto, mortes, nova matriz, pesagem, vacina e os eventos da maternidade. Tudo fica guardado no aparelho e vai sozinho quando a internet voltar, sem duplicar.",
+      "Se o servidor recusar algum lançamento, ele fica marcado no ícone do topo para você revisar ou tentar de novo.",
+      "Ao sair da conta, a cópia dos dados é apagada do aparelho. Não limpe os dados do navegador com lançamentos pendentes.",
     ],
   },
   {

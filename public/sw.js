@@ -1,8 +1,9 @@
 // Service worker da Fazenda Santo Antônio.
 // - Páginas: rede primeiro; sem conexão, usa a última cópia da página (ou do painel).
 // - Arquivos do app (js, css, fontes, ícones): cache primeiro (nomes com hash).
-// - Dados do Supabase NUNCA são guardados aqui (outro domínio, sempre rede).
-const VERSION = "v4";
+// - Dados do Supabase não passam por aqui (outro domínio): a cópia offline dos dados fica no
+//   IndexedDB do app, por usuário, e é apagada ao sair da conta.
+const VERSION = "v5";
 const PAGES = `fsa-pages-${VERSION}`;
 const ASSETS = `fsa-assets-${VERSION}`;
 const PRECACHE = ["/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/santo-antonio-agro.svg"];
@@ -19,8 +20,45 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// O app pede para guardar as páginas principais (para abrir sem internet mesmo as não visitadas).
+async function warmPages(urls) {
+  const cache = await caches.open(PAGES);
+  for (const u of urls.slice(0, 80)) {
+    try {
+      const url = new URL(u, self.location.origin);
+      if (url.origin !== self.location.origin) continue;
+      const response = await fetch(url.pathname, { credentials: "same-origin" });
+      if (response.ok && response.type === "basic") await cache.put(url.pathname, response);
+    } catch {
+      return; // caiu a internet: tenta de novo numa próxima vez
+    }
+  }
+}
+
+// Arquivos do app que já estavam carregados antes do service worker assumir (primeira visita).
+async function warmAssets(urls) {
+  const cache = await caches.open(ASSETS);
+  for (const u of urls.slice(0, 400)) {
+    try {
+      const url = new URL(u, self.location.origin);
+      if (url.origin !== self.location.origin || !url.pathname.startsWith("/assets/")) continue;
+      if (await cache.match(url.pathname)) continue;
+      const response = await fetch(url.pathname);
+      if (response.ok) await cache.put(url.pathname, response);
+    } catch {
+      return;
+    }
+  }
+}
+
 self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
+  if (event.data && event.data.type === "WARM") {
+    event.waitUntil(Promise.all([
+      Array.isArray(event.data.assets) ? warmAssets(event.data.assets) : null,
+      Array.isArray(event.data.urls) ? warmPages(event.data.urls) : null,
+    ]));
+  }
 });
 
 async function networkFirstPage(request) {
@@ -41,7 +79,7 @@ async function networkFirstPage(request) {
 
 async function cacheFirstAsset(request) {
   const cache = await caches.open(ASSETS);
-  const cached = await cache.match(request);
+  const cached = (await cache.match(request)) || (await cache.match(new URL(request.url).pathname));
   if (cached) return cached;
   const response = await fetch(request);
   if (response.ok) cache.put(request, response.clone());

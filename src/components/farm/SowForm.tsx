@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOfflineBatch } from "@/components/farm/OfflineSync";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -213,6 +214,33 @@ export function SowFormDialog({
   onDone: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const qc = useQueryClient();
+  const saveBatch = useOfflineBatch();
+  /** Matriz nova: só o número; sem internet, vai para a fila do aparelho. */
+  async function createSow(f: FormData): Promise<string | null | "fila"> {
+    const ear_tag = String(f.get("ear_tag") ?? "").trim();
+    if (!ear_tag) return "Informe o número (brinco) da matriz.";
+    if (ear_tag.length > 40) return "Número muito longo.";
+    const cached =
+      qc.getQueryData<Sow[]>(["sows", "all"]) ?? qc.getQueryData<Sow[]>(["sows"]) ?? [];
+    if (
+      cached.some((s) => !s.archived_at && s.ear_tag.trim().toLowerCase() === ear_tag.toLowerCase())
+    )
+      return `Já existe uma matriz com o número ${ear_tag}.`;
+    if (navigator.onLine) {
+      const dup = await supabase.from("sows").select("id").eq("ear_tag", ear_tag).limit(1);
+      if (!dup.error && dup.data?.length) return `Já existe uma matriz com o número ${ear_tag}.`;
+    }
+    const out = await saveBatch([
+      {
+        kind: "insert",
+        table: "sows",
+        payload: { ear_tag },
+        label: `Cadastro da matriz ${ear_tag}`,
+      },
+    ]);
+    return out.state === "erro" ? out.message : out.state === "na_fila" ? "fila" : null;
+  }
   return (
     <FormDialog title={sow ? `Editar cadastro · ${sow.ear_tag}` : "Nova matriz"} trigger={trigger}>
       {(close) => (
@@ -221,13 +249,20 @@ export function SowFormDialog({
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);
-            const error = await saveSow(new FormData(e.currentTarget), sow);
+            const fd = new FormData(e.currentTarget);
+            const error = sow ? await saveSow(fd, sow) : await createSow(fd);
             setBusy(false);
-            if (error) {
+            if (error && error !== "fila") {
               toast.error(error);
               return;
             }
-            toast.success(sow ? "Cadastro atualizado" : "Matriz cadastrada");
+            toast.success(
+              error === "fila"
+                ? "Sem internet: matriz guardada no aparelho. Vai ser enviada sozinha quando a internet voltar."
+                : sow
+                  ? "Cadastro atualizado"
+                  : "Matriz cadastrada",
+            );
             onDone();
             close();
           }}

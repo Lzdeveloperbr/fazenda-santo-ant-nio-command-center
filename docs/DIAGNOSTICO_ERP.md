@@ -208,6 +208,13 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 - Entende: parto (vivos, natimortos, mumificados, mortos depois), morte de leitões, peso da porca, vacina (uma, várias ou todas), cobertura/inseminação, desmame e cadastro de matriz. "131" acha "A0131" se for a única parecida.
 - Ativação: secrets `WHATSAPP_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` e (áudio) `OPENAI_API_KEY`; publicar a função; configurar o webhook na Meta; autorizar números em Configurações › WhatsApp. O texto das mensagens e os áudios passam pela OpenAI quando a IA é usada.
 
+## 4.9.9 Funcionamento sem internet
+
+- `src/lib/offline/persist.ts`: cópia das consultas no IndexedDB por usuário (sem auditoria, equipe, WhatsApp), restaurada ao abrir, salva a cada mudança, apagada ao sair. Consultas ficam 7 dias em memória; sem internet não há novas tentativas.
+- `OfflineData`: com internet, a cada 30 min baixa os dados principais, o código de todas as telas e pede ao service worker para guardar as páginas e os arquivos já carregados na primeira visita.
+- Fila (`src/lib/offline/queue.ts`): novas tabelas (matrizes, partos, pesagens, vacinas), `upsert` e **grupos** — um lançamento com várias partes (matriz nova → parto → mortes → lactante) é enviado em ordem; se uma parte é recusada, as seguintes esperam revisão.
+- Testado no navegador com a versão de produção local: abrir do zero sem internet mostra o painel e telas nunca abertas com os dados; parto lançado offline é enviado na ordem certa ao voltar a internet.
+
 ## 4.10 Restauração de uma cópia de segurança
 
 A cópia nunca é aplicada sozinha pelo app, para não sobrescrever dados atuais. Procedimento para o responsável técnico:
@@ -220,7 +227,7 @@ A cópia nunca é aplicada sozinha pelo app, para não sobrescrever dados atuais
 
 ## 5. Limitações conhecidas (honestas)
 
-- **Abrir o app do zero sem internet** mostra o aviso de sem conexão: o aparelho não guarda cópia do banco (decisão de privacidade). A fila offline serve para quedas de conexão com o app já aberto.
+- **Offline**: o app guarda no aparelho (IndexedDB, por usuário) a cópia dos dados que o usuário pode ler, exceto auditoria, equipe e WhatsApp; apagada ao sair da conta e ignorada após 30 dias. Lançamentos offline: parto (com matriz nova e mortes, em sequência), mortes, nova matriz, pesagem, vacina, eventos da maternidade e caderno de baia. Telas complexas (financeiro, estoque, fluxos guiados) precisam de internet para gravar.
 - **Telas autenticadas não foram testadas contra o banco real**: foram conferidas no navegador com dados simulados, e as regras do banco foram testadas num PostgreSQL local com as mesmas migrations. É preciso aplicar as migrations 0015–0025 em homologação e seguir a seção 7.
 - **Lint completo** ainda acusa os avisos de formatação/`any` que já existiam; os arquivos novos passam no lint, salvo divergências de formatação entre o prettier e o plugin do eslint.
 - **Taxa anual de mortalidade/descarte de matrizes** depende do plantel médio histórico, que o sistema ainda não guarda; aparecem as contagens.

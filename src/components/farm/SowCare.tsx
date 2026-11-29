@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, Save, Scale } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useOfflineBatch } from "@/components/farm/OfflineSync";
 import { Empty } from "@/components/farm/Kpi";
 import { Field } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,7 @@ const kg = (v: number | null) => (v == null ? "—" : `${String(v).replace(".", 
 
 /** Pesar várias matrizes seguidas: digita o peso de cada uma e grava tudo de uma vez. */
 export function BatchWeighing({ sows }: { sows: Sow[] }) {
-  const qc = useQueryClient();
+  const saveBatch = useOfflineBatch();
   const today = todayISO();
   const [date, setDate] = useState(today);
   const [vals, setVals] = useState<Record<string, string>>({});
@@ -67,19 +68,27 @@ export function BatchWeighing({ sows }: { sows: Sow[] }) {
       return;
     }
     setBusy(true);
-    const { error } = await supabase.from("sow_weighings").upsert(
-      filled.map((f) => ({ sow_id: f.sowId, weighed_on: date, weight_kg: f.kg })),
-      { onConflict: "sow_id,weighed_on" },
+    const tags = new Map(sows.map((x) => [x.id, x.ear_tag]));
+    const out = await saveBatch(
+      filled.map((f) => ({
+        kind: "upsert" as const,
+        table: "sow_weighings" as const,
+        onConflict: "sow_id,weighed_on",
+        payload: { sow_id: f.sowId, weighed_on: date, weight_kg: f.kg },
+        label: `Peso da ${tags.get(f.sowId) ?? ""}: ${f.kg} kg`,
+      })),
     );
     setBusy(false);
-    if (error) {
-      toast.error(errMsg(error));
+    if (out.state === "erro") {
+      toast.error(out.message);
       return;
     }
-    toast.success(`${filled.length} pesagem(ns) gravadas.`);
+    toast.success(
+      out.state === "salvo"
+        ? `${filled.length} pesagem(ns) gravadas.`
+        : "Sem internet: guardado no aparelho. Vai ser enviado sozinho quando a internet voltar.",
+    );
     setVals({});
-    void qc.invalidateQueries({ queryKey: ["sows"] });
-    void qc.invalidateQueries({ queryKey: ["sow_weighings"] });
   }
 
   if (!sows.length) return <Empty>Nenhuma matriz ativa.</Empty>;
