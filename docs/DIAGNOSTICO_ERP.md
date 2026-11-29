@@ -199,7 +199,7 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 
 - Causa: o banco publicado não recebeu as migrations 0016 em diante; o formulário enviava colunas novas.
 - Correção no app: matriz nova grava só o brinco; edição envia só os campos alterados; tela **Registrar parto** (`/parto`) usa só colunas da primeira versão do banco (mumificados e vínculo com a cobertura só quando existem). Botão "Parto" das matrizes abre essa tela.
-- Para atualizar o banco de uma vez: `docs/sql/atualizar_banco_0015_0026.sql` (gerado das migrations 0015–0026, numa transação; testado a partir de bancos em 0014 e em 0015, sem perda de dados; reexecutar só avisa que já está atualizado).
+- Para atualizar o banco de uma vez: `docs/sql/atualizar_banco_0015_0027.sql` (gerado das migrations 0015–0026, numa transação; testado a partir de bancos em 0014 e em 0015, sem perda de dados; reexecutar só avisa que já está atualizado).
 
 ## 4.9.8 Bot do WhatsApp
 
@@ -214,6 +214,12 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 - `OfflineData`: com internet, a cada 30 min baixa os dados principais, o código de todas as telas e pede ao service worker para guardar as páginas e os arquivos já carregados na primeira visita.
 - Fila (`src/lib/offline/queue.ts`): novas tabelas (matrizes, partos, pesagens, vacinas), `upsert` e **grupos** — um lançamento com várias partes (matriz nova → parto → mortes → lactante) é enviado em ordem; se uma parte é recusada, as seguintes esperam revisão.
 - Testado no navegador com a versão de produção local: abrir do zero sem internet mostra o painel e telas nunca abertas com os dados; parto lançado offline é enviado na ordem certa ao voltar a internet.
+
+## 4.9.10 Tabela da farmácia
+
+- Migration `0027_dose_veterinaria.sql`: `farm_medications.vet_dose` (+ quem e quando). Só veterinário, gerente ou administrador registram a dose (gatilho); a assinatura não pode ser trocada por outro usuário. Testes de banco.
+- Tela **Tabela da farmácia** (`/farmacia-tabela`): remédios agrupados (parto, dor/inflamação, antibiótico, vitaminas/ferro, feridas, desinfetante), com princípio ativo, para que serve, via, receita, carência e dose do veterinário; impressão e boas práticas.
+- Catálogo dos 19 produtos identificados nas fotos da farmácia (`src/lib/farm/med-catalog.ts`): adicionados com um botão, sem repetir os existentes, **sem dose** (vem da bula e do veterinário); antibióticos e ocitocina marcados como "com receita". Itens com "conferir" não estavam legíveis com certeza na foto.
 
 ## 4.10 Restauração de uma cópia de segurança
 

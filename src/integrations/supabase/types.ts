@@ -1326,6 +1326,10 @@ export type Database = {
           requires_veterinary_prescription: boolean
           therapeutic_class: string | null
           updated_at: string
+          vet_dose: string | null
+          vet_dose_at: string | null
+          vet_dose_by: string | null
+          vet_dose_by_name: string | null
           warnings: string | null
         }
         Insert: {
@@ -1350,6 +1354,10 @@ export type Database = {
           requires_veterinary_prescription?: boolean
           therapeutic_class?: string | null
           updated_at?: string
+          vet_dose?: string | null
+          vet_dose_at?: string | null
+          vet_dose_by?: string | null
+          vet_dose_by_name?: string | null
           warnings?: string | null
         }
         Update: {
@@ -1374,6 +1382,10 @@ export type Database = {
           requires_veterinary_prescription?: boolean
           therapeutic_class?: string | null
           updated_at?: string
+          vet_dose?: string | null
+          vet_dose_at?: string | null
+          vet_dose_by?: string | null
+          vet_dose_by_name?: string | null
           warnings?: string | null
         }
         Relationships: []

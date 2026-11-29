@@ -20,6 +20,7 @@ export const MIGRATION_PROBES = [
   { id: "0023", label: "Fluxos guiados, turnos e problemas", table: "issue_reports", column: "id" },
   { id: "0025", label: "Histórico de peso das matrizes", table: "sow_weighings", column: "id" },
   { id: "0026", label: "Bot do WhatsApp", table: "whatsapp_contacts", column: "id" },
+  { id: "0027", label: "Dose orientada pelo veterinário", table: "farm_medications", column: "vet_dose" },
 ] as const;
 
 export type ProbeState = "ok" | "faltando" | "indefinido";

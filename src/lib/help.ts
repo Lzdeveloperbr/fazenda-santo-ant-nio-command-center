@@ -146,6 +146,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "farmacia-tabela",
+    area: "Saúde",
+    title: "Tabela da farmácia (remédios, para que servem e dose)",
+    link: "/farmacia-tabela",
+    steps: [
+      "Menu › Tabela da farmácia mostra cada remédio da granja: para que serve, via, se precisa de receita, carência e a dose orientada pelo veterinário.",
+      "O botão Adicionar produtos cadastra de uma vez os remédios identificados nas fotos da farmácia (os que já existem não são repetidos).",
+      "A dose em mL é preenchida pelo veterinário (ou gerente/administrador) em Registrar dose, conforme a bula; fica gravada com o nome e a data.",
+      "Use Imprimir para colar a tabela na farmácia. O sistema não indica dose: siga sempre a bula e o veterinário.",
+    ],
+  },
+  {
     id: "relatorios",
     area: "Gestão",
     title: "Relatórios e exportação",
