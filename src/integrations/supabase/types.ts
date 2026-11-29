@@ -14,6 +14,71 @@ export type Database = {
   }
   public: {
     Tables: {
+      whatsapp_messages: {
+        Row: {
+          action: Json | null
+          body: string | null
+          contact_id: string | null
+          created_at: string
+          direction: string
+          farm_id: string | null
+          id: string
+          kind: string
+          phone: string
+          result: string | null
+          status: string
+          wa_message_id: string | null
+        }
+        Insert: {
+          action?: Json | null
+          body?: string | null
+          contact_id?: string | null
+          created_at?: string
+          direction: string
+          farm_id?: string | null
+          id?: string
+          kind?: string
+          phone: string
+          result?: string | null
+          status?: string
+          wa_message_id?: string | null
+        }
+        Update: { [key: string]: never }
+        Relationships: []
+      }
+      whatsapp_contacts: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string | null
+          farm_id: string
+          id: string
+          label: string | null
+          phone: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          farm_id?: string
+          id?: string
+          label?: string | null
+          phone: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          farm_id?: string
+          id?: string
+          label?: string | null
+          phone?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       sow_weighings: {
         Row: {
           created_at: string

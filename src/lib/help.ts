@@ -132,6 +132,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "whatsapp",
+    area: "Rotina",
+    title: "Lançar pelo WhatsApp (texto ou áudio)",
+    link: "/configuracoes",
+    steps: [
+      'Mande para o número do bot, do seu jeito: "porca 131 pariu hoje, 12 vivos, 1 natimorto, 2 morreram depois".',
+      "Também entende: morte de leitão, peso da porca, vacina, cobertura, desmame e cadastrar porca. Pode mandar áudio.",
+      "O bot responde o que entendeu. Responda SIM para gravar ou NÃO para cancelar. Sem o SIM, nada entra no sistema.",
+      "Só números autorizados pelo administrador (Configurações › WhatsApp) podem usar.",
+    ],
+  },
+  {
     id: "relatorios",
     area: "Gestão",
     title: "Relatórios e exportação",

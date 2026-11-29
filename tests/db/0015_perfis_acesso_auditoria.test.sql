@@ -121,7 +121,8 @@ do $$ declare missing text; begin
   select string_agg(c.relname, ', ') into missing
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind = 'r'
-    and c.relname not in ('audit_logs', 'farm_access_codes', 'user_roles', 'user_access', 'profiles')
+    -- whatsapp_messages/whatsapp_pending: só o serviço do bot grava (o app só lê o registro).
+    and c.relname not in ('audit_logs', 'farm_access_codes', 'user_roles', 'user_access', 'profiles', 'whatsapp_messages', 'whatsapp_pending')
     and (not c.relrowsecurity
          or not exists (select 1 from pg_trigger g where g.tgrelid = c.oid and g.tgname = 'audit_log')
          or (select count(*) from pg_policy p where p.polrelid = c.oid and p.polname like 'perfil %') <> 3);

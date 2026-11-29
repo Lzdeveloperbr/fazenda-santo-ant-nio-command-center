@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import {
+  confirmation,
+  findTags,
+  intentFromJson,
+  parseDay,
+  parseMessage,
+  summarize,
+  validateIntent,
+} from "../../supabase/functions/_shared/farm-intents";
+
+const T = "2026-11-29";
+
+describe("bot do WhatsApp: entende o jeito de falar da granja", () => {
+  it("parto em linguagem do dia a dia, com números por extenso", () => {
+    expect(
+      parseMessage("A porca 131 pariu hoje, 12 vivos, 1 natimorto e 2 morreram depois", T),
+    ).toEqual({
+      tipo: "parto",
+      matriz: "131",
+      data: T,
+      vivos: 12,
+      natimortos: 1,
+      mumificados: 0,
+      mortos: 2,
+    });
+    expect(parseMessage("matriz A0131 pariu ontem doze vivos dois mumificados", T)).toMatchObject({
+      matriz: "A0131",
+      data: "2026-11-28",
+      vivos: 12,
+      mumificados: 2,
+    });
+    expect(parseMessage("a 140 pariu 11 vivos", T)).toMatchObject({
+      tipo: "parto",
+      matriz: "140",
+      vivos: 11,
+    });
+  });
+  it("morte, peso, vacina, cobertura, desmame e cadastro", () => {
+    expect(parseMessage("morreu um leitão da porca 131, esmagado", T)).toEqual({
+      tipo: "morte",
+      matriz: "131",
+      data: T,
+      quantidade: 1,
+      causa: "esmagamento",
+    });
+    expect(parseMessage("pesei a 131 deu 215,5 kg", T)).toMatchObject({
+      tipo: "peso",
+      matriz: "131",
+      kg: 215.5,
+    });
+    expect(parseMessage("vacinei as porcas 131 e 132 com parvovirose hoje", T)).toMatchObject({
+      tipo: "vacina",
+      matrizes: ["131", "132"],
+      vacina: "parvovirose",
+    });
+    expect(parseMessage("vacinei todas contra circovirus", T)).toMatchObject({
+      matrizes: ["TODAS"],
+      vacina: "circovirus",
+    });
+    expect(parseMessage("cobri a porca 140 ontem com o cachaço 7", T)).toMatchObject({
+      tipo: "cobertura",
+      matriz: "140",
+      data: "2026-11-28",
+      reprodutor: "7",
+      modo: "monta_natural",
+    });
+    expect(parseMessage("inseminei a 141 hoje", T)).toMatchObject({
+      tipo: "cobertura",
+      matriz: "141",
+      modo: "inseminacao",
+    });
+    expect(parseMessage("desmamei a porca 131", T)).toMatchObject({
+      tipo: "desmame",
+      matriz: "131",
+    });
+    expect(parseMessage("cadastrar porca A0150", T)).toEqual({
+      tipo: "nova_matriz",
+      matriz: "A0150",
+    });
+    expect(parseMessage("bom dia", T)).toBeNull();
+  });
+  it("datas", () => {
+    expect(parseDay("anteontem", T)).toBe("2026-11-27");
+    expect(parseDay("dia 30", T)).toBe("2026-10-30");
+    expect(parseDay("no 25/11", T)).toBe("2026-11-25");
+    expect(parseDay("em 5/1", "2026-01-03")).toBe("2025-01-05");
+  });
+  it("valida antes de pedir confirmação", () => {
+    expect(
+      validateIntent(
+        { tipo: "parto", matriz: "", data: T, vivos: 3, natimortos: 0, mumificados: 0, mortos: 0 },
+        T,
+      ),
+    ).toMatch(/número da porca/);
+    expect(
+      validateIntent(
+        { tipo: "parto", matriz: "1", data: T, vivos: 0, natimortos: 0, mumificados: 0, mortos: 0 },
+        T,
+      ),
+    ).toMatch(/quantos/);
+    expect(validateIntent({ tipo: "peso", matriz: "1", data: T, kg: 0 }, T)).toMatch(/peso/);
+    expect(
+      validateIntent(
+        { tipo: "morte", matriz: "1", data: "2026-12-01", quantidade: 1, causa: null },
+        T,
+      ),
+    ).toMatch(/futuro/);
+    expect(findTags("porcas 131, 132 e 140")).toEqual(["131", "132", "140"]);
+  });
+  it("confirmação e resumo", () => {
+    expect(confirmation("Sim!")).toBe("sim");
+    expect(confirmation("pode salvar")).toBe("sim");
+    expect(confirmation("não")).toBe("nao");
+    expect(confirmation("sim, mas eram 13")).toBeNull();
+    expect(
+      summarize({
+        tipo: "parto",
+        matriz: "131",
+        data: T,
+        vivos: 12,
+        natimortos: 1,
+        mumificados: 0,
+        mortos: 2,
+      }),
+    ).toContain("29/11/2026");
+  });
+  it("resposta da IA só vira ação se tiver formato válido", () => {
+    expect(intentFromJson({ tipo: "peso", matriz: "a131", kg: "210,5" }, T)).toEqual({
+      tipo: "peso",
+      matriz: "A131",
+      data: T,
+      kg: 210.5,
+    });
+    expect(intentFromJson({ tipo: "apagar_tudo" }, T)).toBeNull();
+    expect(intentFromJson("x", T)).toBeNull();
+  });
+});

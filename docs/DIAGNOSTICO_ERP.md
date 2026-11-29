@@ -199,7 +199,14 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 
 - Causa: o banco publicado não recebeu as migrations 0016 em diante; o formulário enviava colunas novas.
 - Correção no app: matriz nova grava só o brinco; edição envia só os campos alterados; tela **Registrar parto** (`/parto`) usa só colunas da primeira versão do banco (mumificados e vínculo com a cobertura só quando existem). Botão "Parto" das matrizes abre essa tela.
-- Para atualizar o banco de uma vez: `docs/sql/atualizar_banco_0015_0025.sql` (gerado das migrations 0015–0025, numa transação; testado a partir de bancos em 0014 e em 0015, sem perda de dados; reexecutar só avisa que já está atualizado).
+- Para atualizar o banco de uma vez: `docs/sql/atualizar_banco_0015_0026.sql` (gerado das migrations 0015–0026, numa transação; testado a partir de bancos em 0014 e em 0015, sem perda de dados; reexecutar só avisa que já está atualizado).
+
+## 4.9.8 Bot do WhatsApp
+
+- Migration `0026_whatsapp_bot.sql`: `whatsapp_contacts` (números autorizados, só administrador gerencia; usuário precisa ser da granja), `whatsapp_messages` (registro, só administrador/gerente leem), `whatsapp_pending` (confirmação, só o serviço). Funções `whatsapp_check` e `whatsapp_apply` (só `service_role`): agem como o dono do número (perfil, granja e auditoria dele); Consulta e número inativo são recusados.
+- Edge Function `supabase/functions/whatsapp-bot` (WhatsApp Cloud API, Meta): confere a assinatura `X-Hub-Signature-256`, ignora mensagens repetidas, limita 60 mensagens/hora por número, transcreve áudio (OpenAI, opcional) e entende texto pelas regras de `supabase/functions/_shared/farm-intents.ts` (IA só quando as regras não entendem; a resposta da IA é validada). **Nada é gravado sem o "SIM"** do usuário; a pendência expira em 30 minutos.
+- Entende: parto (vivos, natimortos, mumificados, mortos depois), morte de leitões, peso da porca, vacina (uma, várias ou todas), cobertura/inseminação, desmame e cadastro de matriz. "131" acha "A0131" se for a única parecida.
+- Ativação: secrets `WHATSAPP_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` e (áudio) `OPENAI_API_KEY`; publicar a função; configurar o webhook na Meta; autorizar números em Configurações › WhatsApp. O texto das mensagens e os áudios passam pela OpenAI quando a IA é usada.
 
 ## 4.10 Restauração de uma cópia de segurança
 
