@@ -221,6 +221,13 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 - Tela **Tabela da farmácia** (`/farmacia-tabela`): remédios agrupados (parto, dor/inflamação, antibiótico, vitaminas/ferro, feridas, desinfetante), com princípio ativo, para que serve, via, receita, carência e dose do veterinário; impressão e boas práticas.
 - Catálogo dos 19 produtos identificados nas fotos da farmácia (`src/lib/farm/med-catalog.ts`): adicionados com um botão, sem repetir os existentes, **sem dose** (vem da bula e do veterinário); antibióticos e ocitocina marcados como "com receita". Itens com "conferir" não estavam legíveis com certeza na foto.
 
+## 4.9.11 Organização visual
+
+- Menu em 6 grupos: Dia a dia, Rebanho, Saúde, Estoque e finanças, Relatórios e análises, Configurações (todas as telas mantidas).
+- Topo do celular só com busca, sincronização e lembretes; tema, instalar e favoritar a tela ficam no menu (no computador continuam no topo).
+- Painel: herói → agenda e alertas → ações rápidas (blocos) e favoritos → primeiros passos → indicadores; "Resultados do período" e "Gráficos e análises" em seções que abrem e fecham (fechadas no celular). Atalhos repetidos removidos.
+- Aviso de banco desatualizado, quando fechado, só volta no dia seguinte.
+
 ## 4.10 Restauração de uma cópia de segurança
 
 A cópia nunca é aplicada sozinha pelo app, para não sobrescrever dados atuais. Procedimento para o responsável técnico:

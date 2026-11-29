@@ -8,13 +8,14 @@ interface InstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
-export function InstallAppButton() {
+export function InstallAppButton({ wide = false }: { wide?: boolean } = {}) {
   const [promptEvent, setPromptEvent] = useState<InstallPromptEvent | null>(null);
   const [isIos, setIsIos] = useState(false);
   const [installed, setInstalled] = useState(false);
 
   useEffect(() => {
-    const standalone = window.matchMedia("(display-mode: standalone)").matches ||
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
       Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
     setInstalled(standalone);
     setIsIos(/iphone|ipad|ipod/i.test(navigator.userAgent) && !standalone);
@@ -48,14 +49,36 @@ export function InstallAppButton() {
       return;
     }
     if (isIos) {
-      toast.info("Para instalar no iPhone: toque em Compartilhar no Safari e escolha “Adicionar à Tela de Início”.", { duration: 7000 });
+      toast.info(
+        "Para instalar no iPhone: toque em Compartilhar no Safari e escolha “Adicionar à Tela de Início”.",
+        { duration: 7000 },
+      );
     } else {
-      toast.info("Abra o menu do navegador e escolha “Instalar app” ou “Adicionar à tela inicial”.", { duration: 7000 });
+      toast.info(
+        "Abra o menu do navegador e escolha “Instalar app” ou “Adicionar à tela inicial”.",
+        { duration: 7000 },
+      );
     }
   }
 
+  if (wide)
+    return (
+      <button
+        type="button"
+        onClick={install}
+        className="flex h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-sidebar-border text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent"
+      >
+        {isIos ? <Smartphone className="h-4 w-4" /> : <Download className="h-4 w-4" />}Instalar
+      </button>
+    );
   return (
-    <Button size="sm" variant="outline" className="h-10 gap-2 px-3" onClick={install} aria-label="Instalar Santo Antônio Agro">
+    <Button
+      size="sm"
+      variant="outline"
+      className="h-10 gap-2 px-3"
+      onClick={install}
+      aria-label="Instalar Santo Antônio Agro"
+    >
       {isIos ? <Smartphone className="h-4 w-4" /> : <Download className="h-4 w-4" />}
       <span className="hidden sm:inline">Instalar app</span>
     </Button>
