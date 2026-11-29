@@ -8,6 +8,7 @@ import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Field } from "@/components/farm/FormDialog";
 import { FarmSettingsForm } from "@/components/farm/FarmSettingsForm";
 import { SystemStatus } from "@/components/farm/SystemStatus";
+import { WhatsAppSettings } from "@/components/farm/WhatsAppSettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -41,6 +42,7 @@ function Configuracoes() {
           <TabsTrigger value="granja">Dados da granja</TabsTrigger>
           <TabsTrigger value="parametros">Parâmetros de manejo</TabsTrigger>
           {perms?.canViewAudit && <TabsTrigger value="backup">Cópia de segurança</TabsTrigger>}
+          {perms?.canViewAudit && <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>}
           {perms?.canViewAudit && <TabsTrigger value="sistema">Sistema</TabsTrigger>}
         </TabsList>
         <TabsContent value="granja" className="mt-4">
@@ -52,6 +54,11 @@ function Configuracoes() {
         {perms?.canViewAudit && (
           <TabsContent value="backup" className="mt-4">
             <Backup />
+          </TabsContent>
+        )}
+        {perms?.canViewAudit && (
+          <TabsContent value="whatsapp" className="mt-4">
+            <WhatsAppSettings />
           </TabsContent>
         )}
         {perms?.canViewAudit && (

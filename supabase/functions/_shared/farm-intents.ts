@@ -1,0 +1,214 @@
+// Entende mensagens do dia a dia da granja (texto ou áudio transcrito) e transforma
+// em uma ação estruturada. Sem dependências: roda no Deno (bot) e no Vitest (testes).
+// A ação nunca é gravada direto: o bot mostra o resumo e só grava depois do "SIM".
+
+export type Intent =
+  | { tipo: "parto"; matriz: string; data: string; vivos: number; natimortos: number; mumificados: number; mortos: number }
+  | { tipo: "morte"; matriz: string; data: string; quantidade: number; causa: string | null }
+  | { tipo: "nova_matriz"; matriz: string }
+  | { tipo: "peso"; matriz: string; data: string; kg: number }
+  | { tipo: "vacina"; matrizes: string[]; data: string; vacina: string }
+  | { tipo: "cobertura"; matriz: string; data: string; reprodutor: string | null; modo: "inseminacao" | "monta_natural" }
+  | { tipo: "desmame"; matriz: string; data: string };
+
+export const INTENT_TYPES = ["parto", "morte", "nova_matriz", "peso", "vacina", "cobertura", "desmame"] as const;
+
+const NUM_WORDS: Record<string, number> = {
+  zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10,
+  onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18,
+  dezenove: 19, vinte: 20,
+};
+
+export function normalize(text: string): string {
+  let s = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  s = s.replace(/\b(nenhum|nenhuma)\b/g, "0");
+  s = s.replace(/\b(zero|uma?|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte)\b/g, (w) => String(NUM_WORDS[w]));
+  return s.replace(/\s+/g, " ").trim();
+}
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const addDays = (isoDay: string, n: number) => iso(new Date(Date.parse(`${isoDay}T12:00:00Z`) + n * 86_400_000));
+
+/** hoje, ontem, anteontem, dd/mm, dd/mm/aaaa, "dia 12". Sem data: hoje. */
+export function parseDay(s: string, today: string): string {
+  if (/\banteontem\b/.test(s)) return addDays(today, -2);
+  if (/\bontem\b/.test(s)) return addDays(today, -1);
+  const full = /\b(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?\b/.exec(s);
+  const [ty, tm] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+  if (full) {
+    let y = full[3] ? Number(full[3]) : ty;
+    if (y < 100) y += 2000;
+    const m = Number(full[2]), d = Number(full[1]);
+    let out = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    if (!full[3] && out > today) out = `${y - 1}${out.slice(4)}`;
+    return out;
+  }
+  const dia = /\bdia (\d{1,2})\b/.exec(s);
+  if (dia) {
+    const d = Number(dia[1]);
+    let y = ty, m = tm;
+    let out = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    if (out > today) { m -= 1; if (m === 0) { m = 12; y -= 1; } out = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`; }
+    return out;
+  }
+  return today;
+}
+
+const TAG = String.raw`([a-z]{0,3}-?\d{1,6}[a-z]?)`;
+/** Números das matrizes citadas ("porca 131", "matriz A0131", "brinco 22", "131 e 132"). */
+export function findTags(s: string): string[] {
+  const out: string[] = [];
+  const re = new RegExp(String.raw`\b(?:porcas?|matriz(?:es)?|brincos?|numeros?|n[o°º]?\.?)\s+${TAG}((?:\s*(?:,|e)\s*${TAG})*)`, "g");
+  for (const m of s.matchAll(re)) {
+    out.push(m[1]!);
+    if (m[2]) for (const x of m[2].matchAll(new RegExp(TAG, "g"))) out.push(x[1]!);
+  }
+  if (!out.length) {
+    const code = /\b([a-z]{1,3}-?\d{2,6})\b/.exec(s);
+    if (code) out.push(code[1]!);
+  }
+  if (!out.length) {
+    // "a 140 pariu", "pesei a 131", "leitão da 131": artigo + número
+    const art = /\b(?:a|da|na|o|do|no)\s+(\d{1,6}[a-z]?)\b(?!\s*(?:kg|quilos?|vivos?|leit|natimort|mumific|dias?\b))/.exec(s);
+    if (art) out.push(art[1]!);
+  }
+  return [...new Set(out.map((t) => t.toUpperCase()))];
+}
+
+const n = (re: RegExp, s: string): number | null => {
+  const m = re.exec(s);
+  return m ? Number(m[1]) : null;
+};
+
+const CAUSES: [RegExp, string][] = [
+  [/esmag/, "esmagamento"], [/diarr/, "diarreia"], [/fraco|fraqueza|refugo/, "fraco/refugo"],
+  [/frio|hipotermia/, "frio"], [/fome|inanicao/, "inanição"], [/doen/, "doença"],
+];
+
+export function parseMessage(text: string, today: string): Intent | null {
+  const s = normalize(text);
+  const tags = findTags(s);
+  const data = parseDay(s, today);
+  const matriz = tags[0] ?? "";
+
+  if (/\b(pariu|pario|parto|pariram|nasce(?:u|ram)|nascimento)\b/.test(s)) {
+    const vivos = n(/(\d+)\s*(?:leitoes?\s*|filhotes?\s*)?vivos?/, s) ?? n(/vivos?\s*:?\s*(\d+)/, s) ?? n(/nasce(?:u|ram)\s*(\d+)(?!\s*mort)/, s) ?? n(/pariu\s*(\d+)/, s);
+    const natimortos = n(/(\d+)\s*(?:leitoes?\s*)?(?:natimort\w*|nasce(?:u|ram)\s*mort\w*|mort[oa]s?\s*(?:ao|no)\s*nascer)/, s) ?? n(/natimort\w*\s*:?\s*(\d+)/, s) ?? 0;
+    const mumificados = n(/(\d+)\s*mumific\w*/, s) ?? n(/mumific\w*\s*:?\s*(\d+)/, s) ?? 0;
+    const mortos = n(/(\d+)\s*(?:leitoes?\s*)?(?:morre\w*|mort[oa]s?)\s*(?:depois|apos|em seguida|logo)/, s) ?? n(/(?:depois|apos)\s*morre\w*\s*(\d+)/, s) ?? n(/morre\w*\s*(\d+)\s*depois/, s) ?? 0;
+    return { tipo: "parto", matriz, data, vivos: vivos ?? 0, natimortos, mumificados, mortos };
+  }
+  if (/\bdesmam\w*/.test(s)) return { tipo: "desmame", matriz, data };
+  if (/\b(morre(?:u|ram)|morte|morto|morta|obito)\b/.test(s)) {
+    const quantidade = n(/(\d+)\s*(?:leitoes?|leitao|filhotes?)/, s) ?? n(/morre(?:u|ram)\s*(\d+)/, s) ?? 1;
+    const causa = CAUSES.find(([re]) => re.test(s))?.[1] ?? null;
+    return { tipo: "morte", matriz, data, quantidade, causa };
+  }
+  if (/\b(pes(?:ou|ei|ando|agem|o)|kg|quilos?)\b/.test(s)) {
+    const m = /(\d+(?:[.,]\d+)?)\s*(?:kg|quilos?)/.exec(s) ?? /pes(?:ou|ei|o)\s*(\d+(?:[.,]\d+)?)/.exec(s);
+    const kg = m ? Number(m[1]!.replace(",", ".")) : 0;
+    return { tipo: "peso", matriz, data, kg };
+  }
+  if (/\bvacin\w*/.test(s)) {
+    const vm = /\b(?:contra|com a|com o|com|vacina de|vacina da|vacina do)\s+([a-z][a-z0-9 \-]{1,40}?)(?:\s+(?:hoje|ontem|anteontem|dia|nas?|nos?|na porca|na matriz)\b|[.,;]|$)/.exec(s);
+    const all = /\b(todas|todos)\b/.test(s);
+    return { tipo: "vacina", matrizes: all ? ["TODAS"] : tags, data, vacina: vm ? vm[1]!.trim() : "" };
+  }
+  if (/\b(cobri\w*|cobertura|insemin\w*|cruz\w*|monta)\b/.test(s)) {
+    const r = /\b(?:cachaco|varrao|reprodutor|macho|semen)\s+(?:n[o°º]?\.?\s*)?([a-z0-9-]{1,20})/.exec(s) ?? /\bcom (?:o |a )?(?!cachaco|varrao|reprodutor|macho|semen)([a-z0-9-]{1,20})/.exec(s);
+    const reprodutor = r && !/^(hoje|ontem|anteontem|dia)$/.test(r[1]!) ? r[1]!.toUpperCase() : null;
+    const modo = /insemin|semen|\bia\b/.test(s) ? "inseminacao" : "monta_natural";
+    return { tipo: "cobertura", matriz, data, reprodutor, modo };
+  }
+  if (/\b(cadastr\w*|nova matriz|nova porca|chegou|comprei|entrou)\b/.test(s) && matriz) return { tipo: "nova_matriz", matriz };
+  return null;
+}
+
+export function validateIntent(i: Intent, today: string): string | null {
+  const needTag = "Faltou o número da porca (ex.: porca 131).";
+  if ("data" in i && (!/^\d{4}-\d{2}-\d{2}$/.test(i.data) || i.data > today)) return "A data não pode ser no futuro.";
+  switch (i.tipo) {
+    case "parto": {
+      if (!i.matriz) return needTag;
+      const ns = [i.vivos, i.natimortos, i.mumificados, i.mortos];
+      if (ns.some((x) => !Number.isInteger(x) || x < 0 || x > 40)) return "Números de leitões inválidos.";
+      if (i.vivos + i.natimortos + i.mumificados === 0) return "Faltou dizer quantos leitões nasceram (ex.: 12 vivos).";
+      if (i.mortos > i.vivos) return "Os que morreram depois não podem passar dos nascidos vivos.";
+      return null;
+    }
+    case "morte":
+      if (!i.matriz) return needTag;
+      return Number.isInteger(i.quantidade) && i.quantidade >= 1 && i.quantidade <= 40 ? null : "Quantidade de mortes inválida.";
+    case "nova_matriz":
+      return i.matriz ? null : needTag;
+    case "peso":
+      if (!i.matriz) return needTag;
+      return i.kg > 20 && i.kg < 500 ? null : "Faltou o peso em kg (entre 20 e 500), ex.: pesou 210 kg.";
+    case "vacina":
+      if (!i.matrizes.length) return "Faltou dizer quais porcas (ex.: porcas 131 e 132, ou todas).";
+      return i.vacina.trim().length >= 2 ? null : "Faltou o nome da vacina (ex.: vacinei com parvovirose).";
+    case "cobertura":
+    case "desmame":
+      return i.matriz ? null : needTag;
+  }
+}
+
+const br = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+
+/** Resumo em português para o "confirma?". */
+export function summarize(i: Intent): string {
+  switch (i.tipo) {
+    case "parto":
+      return `🐖 *Parto* da porca *${i.matriz}* em ${br(i.data)}\n• Nascidos vivos: ${i.vivos}\n• Natimortos: ${i.natimortos}\n• Mumificados: ${i.mumificados}\n• Morreram depois: ${i.mortos}`;
+    case "morte":
+      return `✝️ *Morte de leitão*: ${i.quantidade} na leitegada da porca *${i.matriz}* em ${br(i.data)}${i.causa ? ` (causa: ${i.causa})` : ""}`;
+    case "nova_matriz":
+      return `➕ *Cadastrar matriz* número *${i.matriz}*`;
+    case "peso":
+      return `⚖️ *Pesagem*: porca *${i.matriz}* com ${String(i.kg).replace(".", ",")} kg em ${br(i.data)}`;
+    case "vacina":
+      return `💉 *Vacina* ${i.vacina} em ${i.matrizes[0] === "TODAS" ? "*todas as matrizes ativas*" : `porca(s) *${i.matrizes.join(", ")}*`} em ${br(i.data)}`;
+    case "cobertura":
+      return `❤️ *${i.modo === "inseminacao" ? "Inseminação" : "Cobertura (monta natural)"}* da porca *${i.matriz}* em ${br(i.data)}${i.reprodutor ? ` com ${i.reprodutor}` : ""}`;
+    case "desmame":
+      return `🍼 *Desmame* da leitegada da porca *${i.matriz}* em ${br(i.data)}`;
+  }
+}
+
+export const HELP_TEXT = `Oi! Me mande do seu jeito, por texto ou áudio. Exemplos:
+• "porca 131 pariu hoje, 12 vivos, 1 natimorto, 2 morreram depois"
+• "morreu 1 leitão da 131, esmagado"
+• "pesei a 131, 215 kg"
+• "vacinei as porcas 131 e 132 com parvovirose"
+• "cobri a 140 ontem com o cachaço 7"
+• "desmamei a 131"
+• "cadastrar porca A0150"
+Eu mostro o que entendi e só gravo quando você responder *SIM*.`;
+
+/** Resposta de confirmação ("sim") ou cancelamento ("não"). */
+export function confirmation(text: string): "sim" | "nao" | null {
+  const s = normalize(text).replace(/[!.]/g, "").trim();
+  if (/^(sim|s|ok|pode|confirmo|confirma|isso|certo|salva|pode salvar|sim pode|ss|1 ?sim)$/.test(s)) return "sim";
+  if (/^(nao|n|cancela|cancelar|errado|esquece|para)$/.test(s)) return "nao";
+  return null;
+}
+
+/** Converte a saída da IA (JSON) numa ação válida, sem confiar no formato. */
+export function intentFromJson(raw: unknown, today: string): Intent | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const int = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : typeof v === "string" && v.trim() !== "" && !Number.isNaN(Number(v)) ? Math.round(Number(v)) : 0);
+  const tag = (v: unknown) => str(v).toUpperCase().slice(0, 20);
+  const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(str(v)) ? str(v) : today);
+  switch (str(o["tipo"])) {
+    case "parto": return { tipo: "parto", matriz: tag(o["matriz"]), data: day(o["data"]), vivos: int(o["vivos"]), natimortos: int(o["natimortos"]), mumificados: int(o["mumificados"]), mortos: int(o["mortos"]) };
+    case "morte": return { tipo: "morte", matriz: tag(o["matriz"]), data: day(o["data"]), quantidade: int(o["quantidade"]) || 1, causa: str(o["causa"]).slice(0, 60) || null };
+    case "nova_matriz": return { tipo: "nova_matriz", matriz: tag(o["matriz"]) };
+    case "peso": return { tipo: "peso", matriz: tag(o["matriz"]), data: day(o["data"]), kg: typeof o["kg"] === "number" ? o["kg"] : Number(str(o["kg"]).replace(",", ".")) || 0 };
+    case "vacina": return { tipo: "vacina", matrizes: Array.isArray(o["matrizes"]) ? o["matrizes"].map(tag).filter(Boolean).slice(0, 200) : [], data: day(o["data"]), vacina: str(o["vacina"]).slice(0, 80) };
+    case "cobertura": return { tipo: "cobertura", matriz: tag(o["matriz"]), data: day(o["data"]), reprodutor: str(o["reprodutor"]).slice(0, 40) || null, modo: str(o["modo"]) === "inseminacao" ? "inseminacao" : "monta_natural" };
+    case "desmame": return { tipo: "desmame", matriz: tag(o["matriz"]), data: day(o["data"]) };
+    default: return null;
+  }
+}

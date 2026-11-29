@@ -52,6 +52,7 @@ import { isActiveSowStatus } from "@/lib/farm/reproduction";
 import { missingFields } from "@/lib/farm/sow-care";
 import { BatchWeighing, CompleteRecords } from "@/components/farm/SowCare";
 import { LitterCareMap } from "@/components/farm/LitterCare";
+import { useOfflineBatch } from "@/components/farm/OfflineSync";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { friendlyError } from "@/lib/errors";
 
@@ -597,7 +598,7 @@ function CellChip({ col, cell }: { col: VaccineColumn; cell: Cell }) {
 }
 
 function WeighSow({ sow, compact }: { sow: Sow; compact?: boolean }) {
-  const qc = useQueryClient();
+  const saveBatch = useOfflineBatch();
   const [busy, setBusy] = useState(false);
   async function save(e: FormEvent<HTMLFormElement>, close: () => void) {
     e.preventDefault();
@@ -613,21 +614,26 @@ function WeighSow({ sow, compact }: { sow: Sow; compact?: boolean }) {
       return;
     }
     setBusy(true);
-    const { error } = await supabase
-      .from("sow_weighings")
-      .upsert(
-        { sow_id: sow.id, weighed_on: date, weight_kg: kg },
-        { onConflict: "sow_id,weighed_on" },
-      );
+    const out = await saveBatch([
+      {
+        kind: "upsert",
+        table: "sow_weighings",
+        onConflict: "sow_id,weighed_on",
+        payload: { sow_id: sow.id, weighed_on: date, weight_kg: kg },
+        label: `Peso da ${sow.ear_tag}: ${kg} kg`,
+      },
+    ]);
     setBusy(false);
-    if (error) {
-      toast.error(errMsg(error));
+    if (out.state === "erro") {
+      toast.error(out.message);
       return;
     }
-    toast.success(`Peso da ${sow.ear_tag} atualizado.`);
+    toast.success(
+      out.state === "salvo"
+        ? `Peso da ${sow.ear_tag} atualizado.`
+        : "Sem internet: guardado no aparelho. Vai ser enviado sozinho quando a internet voltar.",
+    );
     close();
-    void qc.invalidateQueries({ queryKey: ["sows"] });
-    void qc.invalidateQueries({ queryKey: ["sow_weighings"] });
   }
   return (
     <FormDialog
@@ -681,7 +687,7 @@ function BatchVaccination({
   cols: VaccineColumn[];
   onDone: () => void;
 }) {
-  const qc = useQueryClient();
+  const saveBatch = useOfflineBatch();
   const [busy, setBusy] = useState(false);
   const [colKey, setColKey] = useState(cols[0]?.key ?? "novo");
   const [date, setDate] = useState(todayISO());
@@ -705,33 +711,41 @@ function BatchVaccination({
     }
     const t = (k: string) => String(fd.get(k) ?? "").trim() || null;
     setBusy(true);
-    const { error } = await supabase.from("vaccination_records").insert(
+    const out = await saveBatch(
       sows.map((s) => ({
-        animal_scope: "matriz",
-        sow_id: s.id,
-        target_group: "Matriz",
-        vaccine_name: name,
-        vaccination_date: date,
-        next_due_date: next,
-        animals_planned: 1,
-        animals_vaccinated: 1,
-        manufacturer: t("manufacturer"),
-        batch: t("batch"),
-        expiry_date: t("expiry"),
-        route: t("route"),
-        protocol_reference: col?.protocolId ? col.name : null,
-        veterinarian: t("vet"),
-        responsible: t("responsible"),
-        notes: t("notes"),
+        kind: "insert" as const,
+        table: "vaccination_records" as const,
+        label: `Vacina ${name} na ${s.ear_tag}`,
+        payload: {
+          animal_scope: "matriz",
+          sow_id: s.id,
+          target_group: "Matriz",
+          vaccine_name: name,
+          vaccination_date: date,
+          next_due_date: next,
+          animals_planned: 1,
+          animals_vaccinated: 1,
+          manufacturer: t("manufacturer"),
+          batch: t("batch"),
+          expiry_date: t("expiry"),
+          route: t("route"),
+          protocol_reference: col?.protocolId ? col.name : null,
+          veterinarian: t("vet"),
+          responsible: t("responsible"),
+          notes: t("notes"),
+        },
       })),
     );
     setBusy(false);
-    if (error) {
-      toast.error(errMsg(error));
+    if (out.state === "erro") {
+      toast.error(out.message);
       return;
     }
-    toast.success(`Vacina registrada em ${sows.length} matriz(es).`);
-    void qc.invalidateQueries({ queryKey: ["vaccination_records"] });
+    toast.success(
+      out.state === "salvo"
+        ? `Vacina registrada em ${sows.length} matriz(es).`
+        : "Sem internet: guardado no aparelho. Vai ser enviado sozinho quando a internet voltar.",
+    );
     close();
     onDone();
   }

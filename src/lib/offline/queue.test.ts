@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  enqueueMany as enqueueManyG,
+  readQueue as readQ,
+  retry as retryG,
+  syncQueue as syncQ,
+} from "./queue";
+import {
   discard,
   enqueue,
   isNetworkError,
@@ -89,5 +95,82 @@ describe("fila offline", () => {
     expect(readQueue(s, "u1")[0]?.attempts).toBe(1);
     expect(isNetworkError({ message: "permission denied" })).toBe(false);
     expect(isNetworkError(null, false)).toBe(true);
+  });
+});
+
+describe("fila offline: lançamentos em sequência (matriz → parto → mortes)", () => {
+  const mem = () => {
+    const m = new Map<string, string>();
+    return {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+    };
+  };
+  const ops = [
+    {
+      id: "s1",
+      kind: "insert" as const,
+      table: "sows" as const,
+      payload: { id: "s1", ear_tag: "A1" },
+      label: "Matriz A1",
+      userId: "u",
+      group: "g1",
+    },
+    {
+      id: "l1",
+      kind: "insert" as const,
+      table: "litters" as const,
+      payload: { id: "l1", sow_id: "s1" },
+      label: "Parto A1",
+      userId: "u",
+      group: "g1",
+    },
+    {
+      id: "e1",
+      kind: "insert" as const,
+      table: "litter_events" as const,
+      payload: { id: "e1", litter_id: "l1" },
+      label: "Mortes",
+      userId: "u",
+      group: "g1",
+    },
+    {
+      id: "w1",
+      kind: "upsert" as const,
+      table: "sow_weighings" as const,
+      onConflict: "sow_id,weighed_on",
+      payload: { id: "w1" },
+      label: "Peso",
+      userId: "u",
+    },
+  ];
+  it("envia na ordem e trata upsert", async () => {
+    const st = mem();
+    enqueueManyG(st, ops);
+    const seen: string[] = [];
+    const r = await syncQ(st, "u", async (op) => {
+      seen.push(`${op.kind}:${op.id}`);
+      return { error: null };
+    });
+    expect(seen).toEqual(["insert:s1", "insert:l1", "insert:e1", "upsert:w1"]);
+    expect(r).toMatchObject({ sent: 4, remaining: 0 });
+  });
+  it("recusa no meio segura o resto do mesmo grupo, mas não os outros", async () => {
+    const st = mem();
+    enqueueManyG(st, ops);
+    const r = await syncQ(st, "u", async (op) =>
+      op.id === "l1" ? { error: { code: "23514", message: "valor inválido" } } : { error: null },
+    );
+    expect(r.sent).toBe(2); // s1 e w1
+    const left = readQ(st, "u");
+    expect(left.map((o) => [o.id, o.status])).toEqual([
+      ["l1", "erro"],
+      ["e1", "erro"],
+    ]);
+    expect(left[1]!.error).toMatch(/anterior/);
+    retryG(st, "u", "l1");
+    expect(readQ(st, "u").every((o) => o.status === "pendente")).toBe(true);
+    const r2 = await syncQ(st, "u", async () => ({ error: null }));
+    expect(r2).toMatchObject({ sent: 2, remaining: 0 });
   });
 });

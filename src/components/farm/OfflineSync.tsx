@@ -6,8 +6,11 @@ import { CloudOff, CloudUpload, RefreshCw, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { friendlyError } from "@/lib/errors";
 import {
   discard,
+  enqueueMany,
+  isNetworkError,
   QUEUE_EVENT,
   readQueue,
   retry,
@@ -19,15 +22,75 @@ import {
   type SaveOutcome,
 } from "@/lib/offline/queue";
 
+type R = Promise<{ error: { code?: string; message: string } | null }>;
 const remote: Remote = async (op) => {
   const table = supabase.from(op.table as never) as unknown as {
-    insert: (v: unknown) => Promise<{ error: { code?: string; message: string } | null }>;
-    update: (v: unknown) => {
-      eq: (c: string, v: string) => Promise<{ error: { code?: string; message: string } | null }>;
-    };
+    insert: (v: unknown) => R;
+    upsert: (v: unknown, o: { onConflict?: string }) => R;
+    update: (v: unknown) => { eq: (c: string, v: string) => R };
   };
+  if (op.kind === "upsert")
+    return table.upsert(op.payload, op.onConflict ? { onConflict: op.onConflict } : {});
   return op.kind === "insert" ? table.insert(op.payload) : table.update(op.payload).eq("id", op.id);
 };
+
+export type BatchOp = Pick<QueuedOp, "kind" | "table" | "payload" | "label"> & {
+  id?: string;
+  onConflict?: string;
+};
+
+/**
+ * Grava uma ação (um ou vários registros, em ordem) com suporte a falta de conexão.
+ * Com internet: envia na hora. Sem internet (ou se cair no meio): o que faltou vai para a fila,
+ * ligado pelo mesmo grupo, e é enviado sozinho depois. Recusa do banco volta como erro.
+ */
+export function useOfflineBatch() {
+  const { user } = useRouteContext({ from: "/_authenticated" });
+  const qc = useQueryClient();
+  return useCallback(
+    async (ops: BatchOp[]): Promise<SaveOutcome> => {
+      const group = crypto.randomUUID();
+      const full = ops.map((o) => {
+        const id = o.id ?? String(o.payload["id"] ?? crypto.randomUUID());
+        return {
+          ...o,
+          id,
+          payload: o.kind === "insert" ? { ...o.payload, id } : o.payload,
+          userId: user.id,
+          group: ops.length > 1 ? group : undefined,
+        };
+      }) as Omit<QueuedOp, "attempts" | "status" | "createdAt">[];
+      if (!navigator.onLine) {
+        enqueueMany(localStorage, full);
+        return { state: "na_fila" };
+      }
+      for (let i = 0; i < full.length; i++) {
+        const op = full[i]!;
+        let error: { code?: string; message: string } | null;
+        try {
+          ({ error } = await remote({
+            ...op,
+            createdAt: new Date().toISOString(),
+            attempts: 0,
+            status: "pendente",
+          }));
+        } catch (e) {
+          error = { message: e instanceof Error ? e.message : String(e) };
+        }
+        if (!error || (op.kind === "insert" && error.code === "23505")) continue;
+        if (isNetworkError(error)) {
+          enqueueMany(localStorage, full.slice(i));
+          return { state: "na_fila" };
+        }
+        if (i > 0) await qc.invalidateQueries();
+        return { state: "erro", message: friendlyError(error) };
+      }
+      await qc.invalidateQueries();
+      return { state: "salvo" };
+    },
+    [user.id, qc],
+  );
+}
 
 export function useOnline() {
   const [online, setOnline] = useState(() =>
@@ -61,6 +124,12 @@ function useQueue(userId: string) {
     };
   }, [userId]);
   return list;
+}
+
+/** Registros de uma tabela que ainda estão só no aparelho (para mostrar como "aguardando envio"). */
+export function usePendingQueue(table: OfflineTable) {
+  const { user } = useRouteContext({ from: "/_authenticated" });
+  return useQueue(user.id).filter((o) => o.table === table && o.kind !== "update");
 }
 
 /** Salvar um registro diário com suporte a falta de conexão. */

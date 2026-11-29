@@ -9,13 +9,26 @@
  * - Se o servidor RECUSAR (regra de negócio), o item fica marcado com o erro
  *   para a pessoa revisar; nunca é descartado sozinho.
  */
-export const OFFLINE_TABLES = ["litter_events", "pen_records", "sow_events", "tasks"] as const;
+export const OFFLINE_TABLES = [
+  "litter_events",
+  "pen_records",
+  "sow_events",
+  "tasks",
+  "sows",
+  "litters",
+  "sow_weighings",
+  "vaccination_records",
+] as const;
 export type OfflineTable = (typeof OFFLINE_TABLES)[number];
 
 export type QueuedOp = {
   id: string; // id do registro (insert) ou do alvo (update)
-  kind: "insert" | "update";
+  kind: "insert" | "update" | "upsert";
   table: OfflineTable;
+  /** Colunas do "on conflict" quando kind = upsert (ex.: "sow_id,weighed_on"). */
+  onConflict?: string;
+  /** Registros de uma mesma ação (ex.: matriz nova → parto → mortes): se um for recusado, os seguintes esperam. */
+  group?: string;
   payload: Record<string, unknown>;
   label: string;
   userId: string;
@@ -120,8 +133,27 @@ export async function syncQueue(
     failed = 0,
     stoppedOffline = false;
   try {
+    const failedGroups = new Set(
+      readQueue(storage, userId)
+        .filter((o) => o.status === "erro" && o.group)
+        .map((o) => o.group!),
+    );
     for (const op of readQueue(storage, userId)) {
       if (op.status === "erro") continue;
+      if (op.group && failedGroups.has(op.group)) {
+        const list = readQueue(storage, userId);
+        const i = list.findIndex((o) => o.id === op.id && o.kind === op.kind);
+        if (i >= 0) {
+          list[i] = {
+            ...list[i]!,
+            status: "erro",
+            error: "Aguardando: uma parte anterior deste lançamento foi recusada.",
+          };
+          writeQueue(storage, userId, list);
+          failed++;
+        }
+        continue;
+      }
       if (!online) {
         stoppedOffline = true;
         break;
@@ -150,6 +182,7 @@ export async function syncQueue(
           status: "erro",
           error: error.message,
         };
+        if (op.group) failedGroups.add(op.group);
         failed++;
       }
       writeQueue(storage, userId, list);
@@ -164,9 +197,15 @@ export function retry(storage: Storage, userId: string, id: string) {
   writeQueue(
     storage,
     userId,
-    readQueue(storage, userId).map((o) =>
-      o.id === id ? { ...o, status: "pendente" as const, error: undefined } : o,
-    ) as QueuedOp[],
+    (() => {
+      const list = readQueue(storage, userId);
+      const group = list.find((o) => o.id === id)?.group;
+      return list.map((o) =>
+        o.id === id || (group && o.group === group)
+          ? { ...o, status: "pendente" as const, error: undefined }
+          : o,
+      ) as QueuedOp[];
+    })(),
   );
 }
 
@@ -204,4 +243,12 @@ export async function saveOrQueue(
     return { state: "na_fila" };
   }
   return { state: "erro", message: error.message };
+}
+
+/** Guarda vários registros de uma ação, na ordem, ligados pelo mesmo grupo. */
+export function enqueueMany(
+  storage: Storage,
+  ops: Omit<QueuedOp, "attempts" | "status" | "createdAt">[],
+) {
+  for (const op of ops) enqueue(storage, op);
 }

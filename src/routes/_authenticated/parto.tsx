@@ -1,15 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Baby, CheckCircle2, Skull } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Field, FormDialog, SubmitRow } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   allSowsQuery,
+  breedingsQuery,
   fmtDate,
   littersQuery,
   livePiglets,
@@ -22,7 +22,7 @@ import {
   simpleFarrowingErrors,
   type SimpleFarrowing,
 } from "@/lib/farm/simple-farrowing";
-import { friendlyError, isMissingSchema } from "@/lib/errors";
+import { useOfflineBatch, usePendingQueue, type BatchOp } from "@/components/farm/OfflineSync";
 import { usePermissions } from "@/lib/access";
 
 export const Route = createFileRoute("/_authenticated/parto")({
@@ -48,11 +48,13 @@ const EMPTY: SimpleFarrowing = {
 };
 
 function Parto() {
-  const qc = useQueryClient();
   const perms = usePermissions();
   const today = todayISO();
   const sows = useQuery(allSowsQuery),
-    litters = useQuery(littersQuery);
+    litters = useQuery(littersQuery),
+    breedings = useQuery(breedingsQuery);
+  const saveBatch = useOfflineBatch();
+  const pendingLitters = usePendingQueue("litters");
   const [f, setF] = useState<SimpleFarrowing>(() => ({
     ...EMPTY,
     date: today,
@@ -79,71 +81,79 @@ function Parto() {
     setBusy(true);
     try {
       const wanted = f.tag.trim().toLowerCase();
-      let sow = (sows.data ?? []).find((s) => s.ear_tag.trim().toLowerCase() === wanted);
-      if (!sow) {
-        if (
-          !window.confirm(
-            `A matriz ${f.tag.trim()} não está cadastrada. Cadastrar agora com esse número?`,
-          )
+      const existing = (sows.data ?? []).find(
+        (s) => !s.archived_at && s.ear_tag.trim().toLowerCase() === wanted,
+      );
+      if (
+        !existing &&
+        !window.confirm(
+          `A matriz ${f.tag.trim()} não está cadastrada. Cadastrar agora com esse número?`,
         )
-          return;
-        const ins = await supabase
-          .from("sows")
-          .insert({ ear_tag: f.tag.trim() })
-          .select("*")
-          .single();
-        if (ins.error) {
-          toast.error(friendlyError(ins.error));
-          return;
-        }
-        sow = ins.data;
-      }
-      // Fecha a cobertura em aberto, se o banco já tiver ciclos (sem isso, segue sem vínculo).
-      const br = await supabase
-        .from("breedings")
-        .select("id")
-        .eq("sow_id", sow.id)
-        .eq("cycle_status", "ativo")
-        .order("breeding_date", { ascending: false })
-        .limit(1);
-      const breedingId = !br.error && br.data?.[0] ? br.data[0].id : null;
-      let lit = await supabase
-        .from("litters")
-        .insert(litterPayload(f, sow.id, breedingId))
-        .select("id")
-        .single();
-      // Banco sem vínculo de ciclo: grava o parto mesmo assim, sem a cobertura.
-      if (lit.error && breedingId && isMissingSchema(lit.error))
-        lit = await supabase
-          .from("litters")
-          .insert(litterPayload(f, sow.id, null))
-          .select("id")
-          .single();
-      if (lit.error) {
-        toast.error(
-          isMissingSchema(lit.error) && n(f.mummified) > 0
-            ? "O banco ainda não guarda mumificados. Deixe Mumificados vazio (ou peça a atualização do banco) e salve de novo."
-            : friendlyError(lit.error),
-        );
+      )
+        return;
+      const sowId = existing?.id ?? crypto.randomUUID();
+      const tagLabel = existing?.ear_tag ?? f.tag.trim();
+      // Cobertura em aberto (pela cópia local): só quando o banco já tem ciclos.
+      const br = existing
+        ? (breedings.data ?? [])
+            .filter((b) => b.sow_id === sowId && b.cycle_status === "ativo")
+            .sort((a, b) => b.breeding_date.localeCompare(a.breeding_date))[0]
+        : undefined;
+      const litterId = crypto.randomUUID();
+      const dead = deadAfter(f);
+      const ops: BatchOp[] = [
+        ...(existing
+          ? []
+          : [
+              {
+                kind: "insert" as const,
+                table: "sows" as const,
+                payload: { id: sowId, ear_tag: tagLabel },
+                label: `Cadastro da matriz ${tagLabel}`,
+              },
+            ]),
+        {
+          kind: "insert",
+          table: "litters",
+          payload: { id: litterId, ...litterPayload(f, sowId, br?.id ?? null) },
+          label: `Parto da ${tagLabel} em ${fmtDate(f.date)}`,
+        },
+        ...(dead > 0
+          ? [
+              {
+                kind: "insert" as const,
+                table: "litter_events" as const,
+                payload: {
+                  litter_id: litterId,
+                  event_type: "morte",
+                  quantity: dead,
+                  event_date: f.date,
+                  note: "Morte após o parto",
+                },
+                label: `${dead} morte(s) após o parto da ${tagLabel}`,
+              },
+            ]
+          : []),
+        {
+          kind: "update",
+          table: "sows",
+          id: sowId,
+          payload: { status: "lactante" },
+          label: `Matriz ${tagLabel} lactante`,
+        },
+      ];
+      const out = await saveBatch(ops);
+      if (out.state === "erro") {
+        toast.error(out.message);
         return;
       }
-      const dead = deadAfter(f);
-      if (dead > 0) {
-        const ev = await supabase.from("litter_events").insert({
-          litter_id: lit.data.id,
-          event_type: "morte",
-          quantity: dead,
-          event_date: f.date,
-          note: "Morte após o parto",
-        });
-        if (ev.error) toast.error(`Parto salvo, mas as mortes não: ${friendlyError(ev.error)}`);
-      }
-      await supabase.from("sows").update({ status: "lactante" }).eq("id", sow.id);
+      const resumo = `${n(f.alive)} vivos, ${n(f.still)} natimortos${n(f.mummified) ? `, ${n(f.mummified)} mumificados` : ""}${dead ? `, ${dead} morreram depois` : ""}`;
       setDone(
-        `Parto da ${sow.ear_tag} salvo: ${n(f.alive)} vivos, ${n(f.still)} natimortos${n(f.mummified) ? `, ${n(f.mummified)} mumificados` : ""}${dead ? `, ${dead} morreram depois` : ""}.`,
+        out.state === "salvo"
+          ? `Parto da ${tagLabel} salvo: ${resumo}.`
+          : `Sem internet: parto da ${tagLabel} (${resumo}) guardado no aparelho. Vai ser enviado sozinho quando a internet voltar.`,
       );
       setF({ ...EMPTY, date: today });
-      void qc.invalidateQueries();
     } finally {
       setBusy(false);
     }
@@ -254,6 +264,18 @@ function Parto() {
 
       <section className="space-y-3">
         <h2 className="font-bold">Últimos partos</h2>
+        {pendingLitters.length > 0 && (
+          <ul className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+            {pendingLitters.map((o) => (
+              <li key={o.id}>
+                {o.status === "erro" ? "⚠️" : "⏳"} {o.label} ·{" "}
+                {o.status === "erro"
+                  ? `recusado: ${o.error}`
+                  : "guardado no aparelho, aguardando internet"}
+              </li>
+            ))}
+          </ul>
+        )}
         {litters.isLoading ? (
           <p className="text-sm text-muted-foreground">Carregando…</p>
         ) : !recent.length ? (
@@ -291,7 +313,7 @@ function Parto() {
 }
 
 function AddDeath({ litter, sowTag }: { litter: Litter; sowTag: string }) {
-  const qc = useQueryClient();
+  const saveBatch = useOfflineBatch();
   const [busy, setBusy] = useState(false);
   const live = livePiglets(litter);
   async function save(e: FormEvent<HTMLFormElement>, close: () => void) {
@@ -308,21 +330,30 @@ function AddDeath({ litter, sowTag }: { litter: Litter; sowTag: string }) {
       return;
     }
     setBusy(true);
-    const { error } = await supabase.from("litter_events").insert({
-      litter_id: litter.id,
-      event_type: "morte",
-      quantity: q,
-      event_date: date,
-      note: String(fd.get("cause") ?? "").trim() || null,
-    });
+    const out = await saveBatch([
+      {
+        kind: "insert",
+        table: "litter_events",
+        payload: {
+          litter_id: litter.id,
+          event_type: "morte",
+          quantity: q,
+          event_date: date,
+          note: String(fd.get("cause") ?? "").trim() || null,
+        },
+        label: `${q} morte(s) na leitegada da ${sowTag}`,
+      },
+    ]);
     setBusy(false);
-    if (error) {
-      toast.error(friendlyError(error));
+    if (out.state === "erro") {
+      toast.error(out.message);
       return;
     }
-    toast.success(`${q} morte(s) registrada(s) na leitegada da ${sowTag}.`);
-    void qc.invalidateQueries({ queryKey: ["litters"] });
-    void qc.invalidateQueries({ queryKey: ["litter_events"] });
+    toast.success(
+      out.state === "salvo"
+        ? `${q} morte(s) registrada(s) na leitegada da ${sowTag}.`
+        : "Sem internet: guardado no aparelho. Vai ser enviado sozinho quando a internet voltar.",
+    );
     close();
   }
   return (

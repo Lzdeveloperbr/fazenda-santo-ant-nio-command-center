@@ -1,1 +1,4 @@
 project_id = "aiyzwmfqageblmiamrav"
+# Bot do WhatsApp: a Meta chama sem login; a função confere a assinatura da Meta.
+[functions.whatsapp-bot]
+verify_jwt = false
