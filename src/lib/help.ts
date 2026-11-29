@@ -50,8 +50,9 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "parto",
     area: "Maternidade",
     title: "Registrar um parto",
-    link: "/manejo-guiado",
+    link: "/parto",
     steps: [
+      "Jeito rápido: toque em Parto na barra de baixo, digite o número da matriz, o dia e quantos nasceram vivos, natimortos, mumificados e quantos morreram depois. Se a matriz não existir, o sistema oferece cadastrar.",
       "Manejo guiado › Parto. Escolha o ciclo ativo da matriz.",
       "Informe data, horários, intercorrências e os números de nascidos vivos, natimortos e mumificados.",
       "Opcional: crie o prontuário de cada leitão (sexo, peso, colostro, ferro).",

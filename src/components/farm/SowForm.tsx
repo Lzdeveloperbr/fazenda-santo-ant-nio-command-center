@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { friendlyError } from "@/lib/errors";
 import { FormDialog, Field, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -179,17 +180,27 @@ export function SowFormFields({ sow, withStatus }: { sow?: Sow; withStatus?: boo
 
 /** Valida no cliente com as mesmas regras do banco e grava. */
 async function saveSow(f: FormData, sow?: Sow) {
+  if (!sow) {
+    // Matriz nova: só o número. O resto se completa depois, se e quando souber.
+    const ear_tag = String(f.get("ear_tag") ?? "").trim();
+    if (!ear_tag) return "Informe o número (brinco) da matriz.";
+    if (ear_tag.length > 40) return "Número muito longo.";
+    const dup = await supabase.from("sows").select("id").eq("ear_tag", ear_tag).limit(1);
+    if (!dup.error && dup.data?.length) return `Já existe uma matriz com o número ${ear_tag}.`;
+    const { error } = await supabase.from("sows").insert({ ear_tag });
+    return error ? friendlyError(error) : null;
+  }
   const payload = readSowForm(f);
   const err = validateSowForm(payload, todayISO());
   if (err) return err;
-  if (sow) {
-    const { error } = await supabase.from("sows").update(payload).eq("id", sow.id);
-    return error?.message ?? null;
-  }
-  const { error } = await supabase
-    .from("sows")
-    .insert({ ...payload, status: String(f.get("status") ?? "vazia") });
-  return error?.message ?? null;
+  // Só envia o que mudou: assim o formulário não depende de colunas que o banco ainda não tem.
+  const current = sow as unknown as Record<string, unknown>;
+  const changes = Object.fromEntries(
+    Object.entries(payload).filter(([k, v]) => (current[k] ?? null) !== (v ?? null)),
+  ) as Partial<typeof payload>;
+  if (!Object.keys(changes).length) return null;
+  const { error } = await supabase.from("sows").update(changes).eq("id", sow.id);
+  return error ? friendlyError(error) : null;
 }
 
 export function SowFormDialog({
@@ -221,7 +232,27 @@ export function SowFormDialog({
             close();
           }}
         >
-          <SowFormFields {...(sow ? { sow } : {})} withStatus={!sow} />
+          {sow ? (
+            <SowFormFields sow={sow} />
+          ) : (
+            <>
+              <Field label="Número da matriz (brinco) *">
+                <Input
+                  name="ear_tag"
+                  required
+                  autoFocus
+                  maxLength={40}
+                  inputMode="text"
+                  className="h-14 text-xl"
+                  placeholder="Ex.: A0131"
+                />
+              </Field>
+              <p className="text-sm text-muted-foreground">
+                Só o número já basta. Raça, nascimento e o resto podem ser preenchidos depois na
+                ficha, se souber.
+              </p>
+            </>
+          )}
           <SubmitRow busy={busy} />
         </form>
       )}

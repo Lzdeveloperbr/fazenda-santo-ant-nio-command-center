@@ -66,9 +66,10 @@ export function SystemStatus() {
             >
               {pending.length ? (
                 <>
-                  Faltam <b>{pending.length}</b> atualização(ões). Aplique em ordem, depois de um
-                  backup, pelo SQL Editor do Supabase ou pelo fluxo do Lovable, usando os arquivos{" "}
-                  <code className="text-xs">drizzle/migrations/{pending[0]}_….sql</code> em diante.
+                  Faltam <b>{pending.length}</b> atualização(ões). Faça um backup e, no SQL Editor
+                  do Supabase, execute o arquivo{" "}
+                  <code className="text-xs">docs/sql/atualizar_banco_0015_0025.sql</code> do
+                  projeto, inteiro (se algo falhar, nada muda). Depois toque em Conferir de novo.
                 </>
               ) : (
                 "Todas as atualizações conferíveis estão aplicadas."
