@@ -39,6 +39,7 @@ import { Route as AuthenticatedMatrizesRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedMortalidadeRouteImport } from './routes/_authenticated/mortalidade'
 import { Route as AuthenticatedMutiraoRouteImport } from './routes/_authenticated/mutirao'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
+import { Route as AuthenticatedPartoRouteImport } from './routes/_authenticated/parto'
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
 import { Route as AuthenticatedResumoDoDiaRouteImport } from './routes/_authenticated/resumo-do-dia'
 import { Route as AuthenticatedRotinaRouteImport } from './routes/_authenticated/rotina'
@@ -206,6 +207,11 @@ const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
   path: '/painel',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPartoRoute = AuthenticatedPartoRouteImport.update({
+  id: '/parto',
+  path: '/parto',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedRelatoriosRoute = AuthenticatedRelatoriosRouteImport.update({
   id: '/relatorios',
   path: '/relatorios',
@@ -279,6 +285,7 @@ export interface FileRoutesByFullPath {
   '/mortalidade': typeof AuthenticatedMortalidadeRoute
   '/mutirao': typeof AuthenticatedMutiraoRoute
   '/painel': typeof AuthenticatedPainelRoute
+  '/parto': typeof AuthenticatedPartoRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/resumo-do-dia': typeof AuthenticatedResumoDoDiaRoute
   '/rotina': typeof AuthenticatedRotinaRoute
@@ -318,6 +325,7 @@ export interface FileRoutesByTo {
   '/mortalidade': typeof AuthenticatedMortalidadeRoute
   '/mutirao': typeof AuthenticatedMutiraoRoute
   '/painel': typeof AuthenticatedPainelRoute
+  '/parto': typeof AuthenticatedPartoRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/resumo-do-dia': typeof AuthenticatedResumoDoDiaRoute
   '/rotina': typeof AuthenticatedRotinaRoute
@@ -359,6 +367,7 @@ export interface FileRoutesById {
   '/_authenticated/mortalidade': typeof AuthenticatedMortalidadeRoute
   '/_authenticated/mutirao': typeof AuthenticatedMutiraoRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
+  '/_authenticated/parto': typeof AuthenticatedPartoRoute
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
   '/_authenticated/resumo-do-dia': typeof AuthenticatedResumoDoDiaRoute
   '/_authenticated/rotina': typeof AuthenticatedRotinaRoute
@@ -400,6 +409,7 @@ export interface FileRouteTypes {
     | '/mortalidade'
     | '/mutirao'
     | '/painel'
+    | '/parto'
     | '/relatorios'
     | '/resumo-do-dia'
     | '/rotina'
@@ -439,6 +449,7 @@ export interface FileRouteTypes {
     | '/mortalidade'
     | '/mutirao'
     | '/painel'
+    | '/parto'
     | '/relatorios'
     | '/resumo-do-dia'
     | '/rotina'
@@ -479,6 +490,7 @@ export interface FileRouteTypes {
     | '/_authenticated/mortalidade'
     | '/_authenticated/mutirao'
     | '/_authenticated/painel'
+    | '/_authenticated/parto'
     | '/_authenticated/relatorios'
     | '/_authenticated/resumo-do-dia'
     | '/_authenticated/rotina'
@@ -707,6 +719,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPainelRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/parto': {
+      id: '/_authenticated/parto'
+      path: '/parto'
+      fullPath: '/parto'
+      preLoaderRoute: typeof AuthenticatedPartoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/relatorios': {
       id: '/_authenticated/relatorios'
       path: '/relatorios'
@@ -807,6 +826,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMortalidadeRoute: typeof AuthenticatedMortalidadeRoute
   AuthenticatedMutiraoRoute: typeof AuthenticatedMutiraoRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
+  AuthenticatedPartoRoute: typeof AuthenticatedPartoRoute
   AuthenticatedRelatoriosRoute: typeof AuthenticatedRelatoriosRoute
   AuthenticatedResumoDoDiaRoute: typeof AuthenticatedResumoDoDiaRoute
   AuthenticatedRotinaRoute: typeof AuthenticatedRotinaRoute
@@ -844,6 +864,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMortalidadeRoute: AuthenticatedMortalidadeRoute,
   AuthenticatedMutiraoRoute: AuthenticatedMutiraoRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
+  AuthenticatedPartoRoute: AuthenticatedPartoRoute,
   AuthenticatedRelatoriosRoute: AuthenticatedRelatoriosRoute,
   AuthenticatedResumoDoDiaRoute: AuthenticatedResumoDoDiaRoute,
   AuthenticatedRotinaRoute: AuthenticatedRotinaRoute,

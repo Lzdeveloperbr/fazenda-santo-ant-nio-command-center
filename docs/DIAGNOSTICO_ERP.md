@@ -195,6 +195,12 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 - `src/lib/errors.ts`: erros técnicos viram frases em português (tabela ausente, permissão, duplicado, valor fora do permitido, sem internet, login). Mensagens das regras do banco passam como estão. Aplicado em todas as telas que mostravam o erro cru.
 - Configurações › **Sistema** e aviso no topo (administrador/gerente): confere pela API se cada migration (0015–0025, exceto 0024, que só muda permissões) foi aplicada e diz quais faltam.
 
+## 4.9.7 Banco antigo em produção (erro "Could not find the 'category' column")
+
+- Causa: o banco publicado não recebeu as migrations 0016 em diante; o formulário enviava colunas novas.
+- Correção no app: matriz nova grava só o brinco; edição envia só os campos alterados; tela **Registrar parto** (`/parto`) usa só colunas da primeira versão do banco (mumificados e vínculo com a cobertura só quando existem). Botão "Parto" das matrizes abre essa tela.
+- Para atualizar o banco de uma vez: `docs/sql/atualizar_banco_0015_0025.sql` (gerado das migrations 0015–0025, numa transação; testado a partir de bancos em 0014 e em 0015, sem perda de dados; reexecutar só avisa que já está atualizado).
+
 ## 4.10 Restauração de uma cópia de segurança
 
 A cópia nunca é aplicada sozinha pelo app, para não sobrescrever dados atuais. Procedimento para o responsável técnico:

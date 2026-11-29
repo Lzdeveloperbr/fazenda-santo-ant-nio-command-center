@@ -30,6 +30,7 @@ export const Route = createFileRoute("/_authenticated")({
 const MENU_KEYWORDS:Record<string,string>={
  "/gestacao":"cobertura inseminacao cio diagnostico prenhez parto previsto semen",
  "/manejo-guiado":"cobertura inseminacao parto desmame passo a passo",
+ "/parto":"parto nascidos vivos natimortos mumificados morte leitoes registrar",
  "/maternidade":"parto leitegada leitoes morte pesagem adocao transferencia",
  "/desmame":"desmame leitoes creche",
  "/leitoes":"leitoes brinco australiano identificacao",
@@ -71,6 +72,7 @@ const NAV=[
  {to:"/historico",label:"Histórico de alterações",short:"Histórico",icon:History,group:"Gestão",restricted:true},
  {to:"/calculadoras",label:"Calculadoras e ferramentas",short:"Calculadoras",icon:Calculator,group:"Ferramentas"},
  {to:"/gestacao",label:"Gestação e reprodução",short:"Gestação",icon:HeartHandshake,group:"Gestação e reprodução"},
+ {to:"/parto",label:"Registrar parto",short:"Parto",icon:Baby,group:"Rebanho"},
  {to:"/manejo-guiado",label:"Manejo guiado",short:"Guiado",icon:RouteIcon,group:"Rebanho"},
  {to:"/matrizes",label:"Matrizes e reprodução",short:"Matrizes",icon:PiggyBank,group:"Rebanho"},
  {to:"/maternidade",label:"Maternidade",short:"Maternidade",icon:Baby,group:"Rebanho"},
@@ -88,7 +90,7 @@ const NAV=[
  {to:"/almoxarifado",label:"Estoque geral e fornecedores",short:"Almoxarifado",icon:Package,group:"Manejo e saúde"},
  {to:"/biblioteca-suinos",label:"Biblioteca técnica",short:"Biblioteca",icon:BookOpen,group:"Manejo e saúde"},
 ] as const;
-const BOTTOM=["/painel","/matrizes","/maternidade","/tarefas"] as const;
+const BOTTOM=["/painel","/matrizes","/parto","/maternidade"] as const;
 function useClock(){const [now,setNow]=useState(()=>new Date());useEffect(()=>{const t=setInterval(()=>setNow(new Date()),30000);return()=>clearInterval(t);},[]);return now;}
 
 function Shell(){

@@ -12,6 +12,7 @@ export function quickActionsFor(role: Role | null): QuickAction[] {
   ];
   if (role === "consulta") return read;
   const field: QuickAction[] = [
+    { to: "/parto", label: "Registrar parto", detail: "Nascidos, natimortos e mortes" },
     { to: "/manejo-guiado", label: "Cobertura, parto ou desmame", detail: "Passo a passo" },
     { to: "/maternidade", label: "Morte ou pesagem de leitão", detail: "Eventos da leitegada" },
     { to: "/vacinas", label: "Mapa de vacinação", detail: "Vacinas, peso e idade das porcas" },
