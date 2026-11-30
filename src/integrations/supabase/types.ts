@@ -14,710 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      whatsapp_messages: {
-        Row: {
-          action: Json | null
-          body: string | null
-          contact_id: string | null
-          created_at: string
-          direction: string
-          farm_id: string | null
-          id: string
-          kind: string
-          phone: string
-          result: string | null
-          status: string
-          wa_message_id: string | null
-        }
-        Insert: {
-          action?: Json | null
-          body?: string | null
-          contact_id?: string | null
-          created_at?: string
-          direction: string
-          farm_id?: string | null
-          id?: string
-          kind?: string
-          phone: string
-          result?: string | null
-          status?: string
-          wa_message_id?: string | null
-        }
-        Update: { [key: string]: never }
-        Relationships: []
-      }
-      whatsapp_contacts: {
-        Row: {
-          active: boolean
-          created_at: string
-          created_by: string | null
-          farm_id: string
-          id: string
-          label: string | null
-          phone: string
-          user_id: string
-        }
-        Insert: {
-          active?: boolean
-          created_at?: string
-          created_by?: string | null
-          farm_id?: string
-          id?: string
-          label?: string | null
-          phone: string
-          user_id: string
-        }
-        Update: {
-          active?: boolean
-          created_at?: string
-          created_by?: string | null
-          farm_id?: string
-          id?: string
-          label?: string | null
-          phone?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      sow_weighings: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          farm_id: string
-          id: string
-          notes: string | null
-          sow_id: string
-          weighed_on: string
-          weight_kg: number
-        }
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          farm_id?: string
-          id?: string
-          notes?: string | null
-          sow_id: string
-          weighed_on?: string
-          weight_kg: number
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          farm_id?: string
-          id?: string
-          notes?: string | null
-          sow_id?: string
-          weighed_on?: string
-          weight_kg?: number
-        }
-        Relationships: []
-      }
-      user_favorites: {
-        Row: {
-          created_at: string
-          farm_id: string
-          id: string
-          kind: string
-          label: string
-          ref: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          farm_id?: string
-          id?: string
-          kind: string
-          label: string
-          ref: string
-          user_id?: string
-        }
-        Update: {
-          created_at?: string
-          farm_id?: string
-          id?: string
-          kind?: string
-          label?: string
-          ref?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      shift_handovers: {
-        Row: {
-          created_at: string
-          created_by: string
-          farm_id: string
-          id: string
-          occurrences: string | null
-          pending: string | null
-          received_at: string | null
-          received_by: string | null
-          sector: string | null
-          shift: string
-          shift_date: string
-          summary: string
-        }
-        Insert: {
-          created_at?: string
-          created_by?: string
-          farm_id?: string
-          id?: string
-          occurrences?: string | null
-          pending?: string | null
-          received_at?: string | null
-          received_by?: string | null
-          sector?: string | null
-          shift: string
-          shift_date?: string
-          summary: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string
-          farm_id?: string
-          id?: string
-          occurrences?: string | null
-          pending?: string | null
-          received_at?: string | null
-          received_by?: string | null
-          sector?: string | null
-          shift?: string
-          shift_date?: string
-          summary?: string
-        }
-        Relationships: []
-      }
-      issue_reports: {
-        Row: {
-          category: string
-          created_at: string
-          created_by: string
-          description: string
-          farm_id: string
-          id: string
-          page: string | null
-          resolution: string | null
-          resolved_at: string | null
-          status: string
-          title: string
-        }
-        Insert: {
-          category: string
-          created_at?: string
-          created_by?: string
-          description: string
-          farm_id?: string
-          id?: string
-          page?: string | null
-          resolution?: string | null
-          resolved_at?: string | null
-          status?: string
-          title: string
-        }
-        Update: {
-          category?: string
-          created_at?: string
-          created_by?: string
-          description?: string
-          farm_id?: string
-          id?: string
-          page?: string | null
-          resolution?: string | null
-          resolved_at?: string | null
-          status?: string
-          title?: string
-        }
-        Relationships: []
-      }
-      farms: {
-        Row: {
-          city: string | null
-          created_at: string
-          document: string | null
-          id: string
-          legal_name: string | null
-          name: string
-          notes: string | null
-          phone: string | null
-          state: string | null
-        }
-        Insert: {
-          city?: string | null
-          created_at?: string
-          document?: string | null
-          id?: string
-          legal_name?: string | null
-          name: string
-          notes?: string | null
-          phone?: string | null
-          state?: string | null
-        }
-        Update: {
-          city?: string | null
-          created_at?: string
-          document?: string | null
-          id?: string
-          legal_name?: string | null
-          name?: string
-          notes?: string | null
-          phone?: string | null
-          state?: string | null
-        }
-        Relationships: []
-      }
-      feed_plans: {
-        Row: {
-          active: boolean
-          category: string
-          created_at: string
-          created_by: string | null
-          day_from: number | null
-          day_to: number | null
-          feed_product_id: string | null
-          id: string
-          kg_per_animal_day: number | null
-          name: string
-          notes: string | null
-          updated_at: string
-          validated_at: string | null
-          validated_by_name: string | null
-        }
-        Insert: {
-          active?: boolean
-          category: string
-          created_at?: string
-          created_by?: string | null
-          day_from?: number | null
-          day_to?: number | null
-          feed_product_id?: string | null
-          id?: string
-          kg_per_animal_day?: number | null
-          name: string
-          notes?: string | null
-          updated_at?: string
-          validated_at?: string | null
-          validated_by_name?: string | null
-        }
-        Update: {
-          active?: boolean
-          category?: string
-          created_at?: string
-          created_by?: string | null
-          day_from?: number | null
-          day_to?: number | null
-          feed_product_id?: string | null
-          id?: string
-          kg_per_animal_day?: number | null
-          name?: string
-          notes?: string | null
-          updated_at?: string
-          validated_at?: string | null
-          validated_by_name?: string | null
-        }
-        Relationships: []
-      }
-      sow_condition_records: {
-        Row: {
-          backfat_mm: number | null
-          body_condition_score: number | null
-          created_at: string
-          created_by: string | null
-          feed_kg_day: number | null
-          feed_product_id: string | null
-          id: string
-          notes: string | null
-          record_date: string
-          responsible: string | null
-          sow_id: string
-        }
-        Insert: {
-          backfat_mm?: number | null
-          body_condition_score?: number | null
-          created_at?: string
-          created_by?: string | null
-          feed_kg_day?: number | null
-          feed_product_id?: string | null
-          id?: string
-          notes?: string | null
-          record_date?: string
-          responsible?: string | null
-          sow_id: string
-        }
-        Update: {
-          backfat_mm?: number | null
-          body_condition_score?: number | null
-          created_at?: string
-          created_by?: string | null
-          feed_kg_day?: number | null
-          feed_product_id?: string | null
-          id?: string
-          notes?: string | null
-          record_date?: string
-          responsible?: string | null
-          sow_id?: string
-        }
-        Relationships: []
-      }
-      semen_batches: {
-        Row: {
-          boar_description: string | null
-          boar_id: string | null
-          code: string
-          collection_date: string | null
-          created_at: string
-          created_by: string | null
-          doses_available: number
-          doses_received: number
-          expiry_date: string | null
-          id: string
-          notes: string | null
-          received_date: string
-          storage: string | null
-          supplier_id: string | null
-        }
-        Insert: {
-          boar_description?: string | null
-          boar_id?: string | null
-          code: string
-          collection_date?: string | null
-          created_at?: string
-          created_by?: string | null
-          doses_available: number
-          doses_received: number
-          expiry_date?: string | null
-          id?: string
-          notes?: string | null
-          received_date?: string
-          storage?: string | null
-          supplier_id?: string | null
-        }
-        Update: {
-          boar_description?: string | null
-          boar_id?: string | null
-          code?: string
-          collection_date?: string | null
-          created_at?: string
-          created_by?: string | null
-          doses_available?: number
-          doses_received?: number
-          expiry_date?: string | null
-          id?: string
-          notes?: string | null
-          received_date?: string
-          storage?: string | null
-          supplier_id?: string | null
-        }
-        Relationships: []
-      }
-      heat_detections: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          detected_by: string | null
-          ended_at: string | null
-          id: string
-          intensity: string | null
-          notes: string | null
-          signs: string[]
-          sow_id: string
-          started_at: string
-        }
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          detected_by?: string | null
-          ended_at?: string | null
-          id?: string
-          intensity?: string | null
-          notes?: string | null
-          signs?: string[]
-          sow_id: string
-          started_at: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          detected_by?: string | null
-          ended_at?: string | null
-          id?: string
-          intensity?: string | null
-          notes?: string | null
-          signs?: string[]
-          sow_id?: string
-          started_at?: string
-        }
-        Relationships: []
-      }
-      ai_questions: {
-        Row: {
-          answer: string | null
-          created_at: string
-          created_by: string
-          id: string
-          mode: string
-          question: string
-        }
-        Insert: {
-          answer?: string | null
-          created_at?: string
-          created_by?: string
-          id?: string
-          mode: string
-          question: string
-        }
-        Update: { [key: string]: never }
-        Relationships: []
-      }
-      health_protocols: {
-        Row: {
-          active: boolean
-          anchor: string
-          created_at: string
-          created_by: string | null
-          dose_instructions: string | null
-          id: string
-          kind: string
-          name: string
-          notes: string | null
-          offset_days: number
-          product: string | null
-          repeat_every_days: number | null
-          target: string
-          updated_at: string
-          validated_at: string | null
-          validated_by: string | null
-          validated_by_name: string | null
-        }
-        Insert: {
-          active?: boolean
-          anchor: string
-          created_at?: string
-          created_by?: string | null
-          dose_instructions?: string | null
-          id?: string
-          kind: string
-          name: string
-          notes?: string | null
-          offset_days: number
-          product?: string | null
-          repeat_every_days?: number | null
-          target: string
-          updated_at?: string
-          validated_at?: string | null
-          validated_by?: string | null
-          validated_by_name?: string | null
-        }
-        Update: {
-          active?: boolean
-          anchor?: string
-          created_at?: string
-          created_by?: string | null
-          dose_instructions?: string | null
-          id?: string
-          kind?: string
-          name?: string
-          notes?: string | null
-          offset_days?: number
-          product?: string | null
-          repeat_every_days?: number | null
-          target?: string
-          updated_at?: string
-          validated_at?: string | null
-          validated_by?: string | null
-          validated_by_name?: string | null
-        }
-        Relationships: []
-      }
-      suppliers: {
-        Row: {
-          active: boolean
-          category: string | null
-          created_at: string
-          created_by: string | null
-          document: string | null
-          email: string | null
-          id: string
-          name: string
-          notes: string | null
-          phone: string | null
-        }
-        Insert: {
-          active?: boolean
-          category?: string | null
-          created_at?: string
-          created_by?: string | null
-          document?: string | null
-          email?: string | null
-          id?: string
-          name: string
-          notes?: string | null
-          phone?: string | null
-        }
-        Update: {
-          active?: boolean
-          category?: string | null
-          created_at?: string
-          created_by?: string | null
-          document?: string | null
-          email?: string | null
-          id?: string
-          name?: string
-          notes?: string | null
-          phone?: string | null
-        }
-        Relationships: []
-      }
-      stock_items: {
-        Row: {
-          active: boolean
-          category: string
-          created_at: string
-          created_by: string | null
-          current_stock: number
-          id: string
-          location: string | null
-          minimum_stock: number
-          name: string
-          notes: string | null
-          supplier_id: string | null
-          unit: string
-        }
-        Insert: {
-          active?: boolean
-          category: string
-          created_at?: string
-          created_by?: string | null
-          current_stock?: number
-          id?: string
-          location?: string | null
-          minimum_stock?: number
-          name: string
-          notes?: string | null
-          supplier_id?: string | null
-          unit: string
-        }
-        Update: {
-          active?: boolean
-          category?: string
-          created_at?: string
-          created_by?: string | null
-          current_stock?: number
-          id?: string
-          location?: string | null
-          minimum_stock?: number
-          name?: string
-          notes?: string | null
-          supplier_id?: string | null
-          unit?: string
-        }
-        Relationships: []
-      }
-      stock_movements: {
-        Row: {
-          balance_after: number | null
-          created_at: string
-          created_by: string | null
-          expiry_date: string | null
-          from_location: string | null
-          id: string
-          invoice_number: string | null
-          item_id: string
-          lot: string | null
-          movement_date: string
-          movement_type: string
-          quantity: number
-          reason: string | null
-          responsible: string | null
-          supplier_id: string | null
-          to_location: string | null
-          unit_cost: number | null
-        }
-        Insert: {
-          balance_after?: number | null
-          created_at?: string
-          created_by?: string | null
-          expiry_date?: string | null
-          from_location?: string | null
-          id?: string
-          invoice_number?: string | null
-          item_id: string
-          lot?: string | null
-          movement_date?: string
-          movement_type: string
-          quantity: number
-          reason?: string | null
-          responsible?: string | null
-          supplier_id?: string | null
-          to_location?: string | null
-          unit_cost?: number | null
-        }
-        Update: { [key: string]: never }
-        Relationships: []
-      }
-      farm_settings: {
-        Row: {
-          approach_day: number
-          attention_start_day: number
-          diagnosis_day: number | null
-          farm_name: string
-          gestation_days: number
-          heat_end_day: number
-          heat_prep_day: number
-          heat_start_day: number
-          id: boolean
-          intensive_day: number
-          maternity_transfer_day: number | null
-          updated_at: string
-          updated_by: string | null
-          weaning_age_days: number | null
-        }
-        Insert: { [key: string]: never }
-        Update: {
-          approach_day?: number
-          attention_start_day?: number
-          diagnosis_day?: number | null
-          farm_name?: string
-          gestation_days?: number
-          heat_end_day?: number
-          heat_prep_day?: number
-          heat_start_day?: number
-          intensive_day?: number
-          maternity_transfer_day?: number | null
-          weaning_age_days?: number | null
-        }
-        Relationships: []
-      }
-      audit_logs: {
-        Row: {
-          action: string
-          actor_id: string | null
-          actor_role: string | null
-          changed_fields: string[] | null
-          id: number
-          new_data: Json | null
-          occurred_at: string
-          old_data: Json | null
-          origin: string
-          record_id: string | null
-          table_name: string
-        }
-        Insert: { [key: string]: never }
-        Update: { [key: string]: never }
-        Relationships: []
-      }
-      user_access: {
-        Row: {
-          active: boolean
-          last_seen_at: string | null
-          role: string
-          updated_at: string
-          updated_by: string | null
-          user_id: string
-        }
-        Insert: { [key: string]: never }
-        Update: { [key: string]: never }
-        Relationships: []
-      }
       ai_health_analyses: {
         Row: {
           affected_count: number | null
@@ -1079,9 +375,7 @@ export type Database = {
           pregnancy_check: string
           prep_checklist: Json
           responsible: string | null
-          semen_batch_id: string | null
           semen_code: string | null
-          semen_doses_used: number | null
           services_count: number
           sow_id: string
           updated_at: string
@@ -1107,9 +401,7 @@ export type Database = {
           pregnancy_check?: string
           prep_checklist?: Json
           responsible?: string | null
-          semen_batch_id?: string | null
           semen_code?: string | null
-          semen_doses_used?: number | null
           services_count?: number
           sow_id: string
           updated_at?: string
@@ -1135,9 +427,7 @@ export type Database = {
           pregnancy_check?: string
           prep_checklist?: Json
           responsible?: string | null
-          semen_batch_id?: string | null
           semen_code?: string | null
-          semen_doses_used?: number | null
           services_count?: number
           sow_id?: string
           updated_at?: string
@@ -1239,7 +529,6 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
-          invoice_number: string | null
           lot_id: string | null
           medication_id: string
           movement_date: string
@@ -1248,15 +537,12 @@ export type Database = {
           reason: string | null
           reference_text: string | null
           responsible: string | null
-          supplier_id: string | null
           unit: string
-          unit_cost: number | null
         }
         Insert: {
           created_at?: string
           created_by?: string | null
           id?: string
-          invoice_number?: string | null
           lot_id?: string | null
           medication_id: string
           movement_date?: string
@@ -1265,15 +551,12 @@ export type Database = {
           reason?: string | null
           reference_text?: string | null
           responsible?: string | null
-          supplier_id?: string | null
           unit: string
-          unit_cost?: number | null
         }
         Update: {
           created_at?: string
           created_by?: string | null
           id?: string
-          invoice_number?: string | null
           lot_id?: string | null
           medication_id?: string
           movement_date?: string
@@ -1282,9 +565,7 @@ export type Database = {
           reason?: string | null
           reference_text?: string | null
           responsible?: string | null
-          supplier_id?: string | null
           unit?: string
-          unit_cost?: number | null
         }
         Relationships: [
           {
@@ -1326,10 +607,6 @@ export type Database = {
           requires_veterinary_prescription: boolean
           therapeutic_class: string | null
           updated_at: string
-          vet_dose: string | null
-          vet_dose_at: string | null
-          vet_dose_by: string | null
-          vet_dose_by_name: string | null
           warnings: string | null
         }
         Insert: {
@@ -1354,10 +631,6 @@ export type Database = {
           requires_veterinary_prescription?: boolean
           therapeutic_class?: string | null
           updated_at?: string
-          vet_dose?: string | null
-          vet_dose_at?: string | null
-          vet_dose_by?: string | null
-          vet_dose_by_name?: string | null
           warnings?: string | null
         }
         Update: {
@@ -1382,48 +655,35 @@ export type Database = {
           requires_veterinary_prescription?: boolean
           therapeutic_class?: string | null
           updated_at?: string
-          vet_dose?: string | null
-          vet_dose_at?: string | null
-          vet_dose_by?: string | null
-          vet_dose_by_name?: string | null
           warnings?: string | null
         }
         Relationships: []
       }
       farm_pens: {
         Row: {
-          animal_type: string | null
-          building: string | null
           capacity: number
           code: string
           created_at: string
           id: string
           notes: string | null
-          room: string | null
           sector: string
           status: string
         }
         Insert: {
-          animal_type?: string | null
-          building?: string | null
           capacity: number
           code: string
           created_at?: string
           id?: string
           notes?: string | null
-          room?: string | null
           sector: string
           status?: string
         }
         Update: {
-          animal_type?: string | null
-          building?: string | null
           capacity?: number
           code?: string
           created_at?: string
           id?: string
           notes?: string | null
-          room?: string | null
           sector?: string
           status?: string
         }
@@ -1479,7 +739,6 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
-          invoice_number: string | null
           movement_date: string
           movement_type: string
           notes: string | null
@@ -1487,14 +746,11 @@ export type Database = {
           pen_record_id: string | null
           product_id: string
           quantity_kg: number
-          supplier_id: string | null
-          unit_cost: number | null
         }
         Insert: {
           created_at?: string
           created_by?: string | null
           id?: string
-          invoice_number?: string | null
           movement_date?: string
           movement_type: string
           notes?: string | null
@@ -1502,14 +758,11 @@ export type Database = {
           pen_record_id?: string | null
           product_id: string
           quantity_kg: number
-          supplier_id?: string | null
-          unit_cost?: number | null
         }
         Update: {
           created_at?: string
           created_by?: string | null
           id?: string
-          invoice_number?: string | null
           movement_date?: string
           movement_type?: string
           notes?: string | null
@@ -1517,8 +770,6 @@ export type Database = {
           pen_record_id?: string | null
           product_id?: string
           quantity_kg?: number
-          supplier_id?: string | null
-          unit_cost?: number | null
         }
         Relationships: [
           {
@@ -1585,58 +836,43 @@ export type Database = {
           amount: number
           batch_id: string | null
           category: string
-          cost_center: string | null
           counterpart: string | null
           created_at: string
           created_by: string | null
           description: string | null
-          document_number: string | null
           due_date: string | null
           entry_date: string
           entry_type: string
           id: string
-          paid_at: string | null
-          payment_method: string | null
           status: string
-          supplier_id: string | null
         }
         Insert: {
           amount: number
           batch_id?: string | null
           category: string
-          cost_center?: string | null
           counterpart?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
-          document_number?: string | null
           due_date?: string | null
           entry_date?: string
           entry_type: string
           id?: string
-          paid_at?: string | null
-          payment_method?: string | null
           status?: string
-          supplier_id?: string | null
         }
         Update: {
           amount?: number
           batch_id?: string | null
           category?: string
-          cost_center?: string | null
           counterpart?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
-          document_number?: string | null
           due_date?: string | null
           entry_date?: string
           entry_type?: string
           id?: string
-          paid_at?: string | null
-          payment_method?: string | null
           status?: string
-          supplier_id?: string | null
         }
         Relationships: [
           {
@@ -1990,64 +1226,37 @@ export type Database = {
       }
       litter_events: {
         Row: {
-          cause: string | null
           created_at: string
           created_by: string | null
-          destination: string | null
-          destination_pen_id: string | null
           event_date: string
           event_type: string
-          females: number | null
           id: string
           litter_id: string
-          males: number | null
           note: string | null
-          piglet_id: string | null
           quantity: number
-          related_litter_id: string | null
-          responsible: string | null
           value: number | null
-          weight_kg: number | null
         }
         Insert: {
-          cause?: string | null
           created_at?: string
           created_by?: string | null
-          destination?: string | null
-          destination_pen_id?: string | null
           event_date?: string
           event_type: string
-          females?: number | null
           id?: string
           litter_id: string
-          males?: number | null
           note?: string | null
-          piglet_id?: string | null
           quantity?: number
-          related_litter_id?: string | null
-          responsible?: string | null
           value?: number | null
-          weight_kg?: number | null
         }
         Update: {
-          cause?: string | null
           created_at?: string
           created_by?: string | null
-          destination?: string | null
-          destination_pen_id?: string | null
           event_date?: string
           event_type?: string
-          females?: number | null
           id?: string
           litter_id?: string
-          males?: number | null
           note?: string | null
-          piglet_id?: string | null
           quantity?: number
-          related_litter_id?: string | null
-          responsible?: string | null
           value?: number | null
-          weight_kg?: number | null
         }
         Relationships: [
           {
@@ -2074,9 +1283,7 @@ export type Database = {
           farrowing_notes: string | null
           id: string
           mummified: number
-          pen_id: string | null
           responsible: string | null
-          runts: number | null
           sow_id: string
           start_time: string | null
           status: string
@@ -2100,9 +1307,7 @@ export type Database = {
           farrowing_notes?: string | null
           id?: string
           mummified?: number
-          pen_id?: string | null
           responsible?: string | null
-          runts?: number | null
           sow_id: string
           start_time?: string | null
           status?: string
@@ -2126,9 +1331,7 @@ export type Database = {
           farrowing_notes?: string | null
           id?: string
           mummified?: number
-          pen_id?: string | null
           responsible?: string | null
-          runts?: number | null
           sow_id?: string
           start_time?: string | null
           status?: string
@@ -2386,75 +1589,42 @@ export type Database = {
       piglet_identifications: {
         Row: {
           australian_number: number
-          birth_condition: string | null
           birth_date: string | null
           birth_weight_kg: number | null
-          castration_date: string | null
-          colostrum_checked: boolean | null
           created_at: string
           created_by: string | null
-          death_cause: string | null
-          death_date: string | null
           id: string
-          iron_date: string | null
           litter_id: string
           marked_date: string
           notes: string | null
-          pen_id: string | null
           piglet_number: number
           sex: string | null
-          status: string
-          tail_dock_date: string | null
-          weaning_date: string | null
-          weaning_weight_kg: number | null
         }
         Insert: {
           australian_number: number
-          birth_condition?: string | null
           birth_date?: string | null
           birth_weight_kg?: number | null
-          castration_date?: string | null
-          colostrum_checked?: boolean | null
           created_at?: string
           created_by?: string | null
-          death_cause?: string | null
-          death_date?: string | null
           id?: string
-          iron_date?: string | null
           litter_id: string
           marked_date?: string
           notes?: string | null
-          pen_id?: string | null
           piglet_number: number
           sex?: string | null
-          status?: string
-          tail_dock_date?: string | null
-          weaning_date?: string | null
-          weaning_weight_kg?: number | null
         }
         Update: {
           australian_number?: number
-          birth_condition?: string | null
           birth_date?: string | null
           birth_weight_kg?: number | null
-          castration_date?: string | null
-          colostrum_checked?: boolean | null
           created_at?: string
           created_by?: string | null
-          death_cause?: string | null
-          death_date?: string | null
           id?: string
-          iron_date?: string | null
           litter_id?: string
           marked_date?: string
           notes?: string | null
-          pen_id?: string | null
           piglet_number?: number
           sex?: string | null
-          status?: string
-          tail_dock_date?: string | null
-          weaning_date?: string | null
-          weaning_weight_kg?: number | null
         }
         Relationships: [
           {
@@ -2587,34 +1757,28 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
-          destination: string | null
           event_date: string
           event_type: string
           id: string
           notes: string | null
-          sale_value: number | null
           sow_id: string
         }
         Insert: {
           created_at?: string
           created_by?: string | null
-          destination?: string | null
           event_date?: string
           event_type: string
           id?: string
           notes?: string | null
-          sale_value?: number | null
           sow_id: string
         }
         Update: {
           created_at?: string
           created_by?: string | null
-          destination?: string | null
           event_date?: string
           event_type?: string
           id?: string
           notes?: string | null
-          sale_value?: number | null
           sow_id?: string
         }
         Relationships: [
@@ -2629,79 +1793,34 @@ export type Database = {
       }
       sows: {
         Row: {
-          archived_at: string | null
-          archived_by: string | null
-          archived_reason: string | null
           birth_date: string | null
           breed: string | null
-          category: string | null
-          condition: string | null
           created_at: string
-          dam: string | null
           ear_tag: string
-          entry_date: string | null
-          group_label: string | null
           id: string
-          lineage: string | null
           name: string | null
           notes: string | null
-          origin: string | null
-          pen_id: string | null
-          photo_path: string | null
-          sire: string | null
           status: string
-          weight_date: string | null
-          weight_kg: number | null
         }
         Insert: {
-          archived_at?: string | null
-          archived_by?: string | null
-          archived_reason?: string | null
           birth_date?: string | null
           breed?: string | null
-          category?: string | null
-          condition?: string | null
           created_at?: string
-          dam?: string | null
           ear_tag: string
-          entry_date?: string | null
-          group_label?: string | null
           id?: string
-          lineage?: string | null
           name?: string | null
           notes?: string | null
-          origin?: string | null
-          pen_id?: string | null
-          photo_path?: string | null
-          sire?: string | null
           status?: string
-          weight_date?: string | null
-          weight_kg?: number | null
         }
         Update: {
-          archived_at?: string | null
-          archived_by?: string | null
-          archived_reason?: string | null
           birth_date?: string | null
           breed?: string | null
-          category?: string | null
-          condition?: string | null
           created_at?: string
-          dam?: string | null
           ear_tag?: string
-          entry_date?: string | null
-          group_label?: string | null
           id?: string
-          lineage?: string | null
           name?: string | null
           notes?: string | null
-          origin?: string | null
-          pen_id?: string | null
-          photo_path?: string | null
-          sire?: string | null
           status?: string
-          weight_date?: string | null
-          weight_kg?: number | null
         }
         Relationships: []
       }
@@ -2709,13 +1828,10 @@ export type Database = {
         Row: {
           assignee_id: string | null
           completed_at: string | null
-          completed_by: string | null
           created_at: string
-          created_by: string | null
           due_date: string | null
           id: string
           litter_id: string | null
-          notes: string | null
           priority: string
           sector: string | null
           sow_id: string | null
@@ -2725,13 +1841,10 @@ export type Database = {
         Insert: {
           assignee_id?: string | null
           completed_at?: string | null
-          completed_by?: string | null
           created_at?: string
-          created_by?: string | null
           due_date?: string | null
           id?: string
           litter_id?: string | null
-          notes?: string | null
           priority?: string
           sector?: string | null
           sow_id?: string | null
@@ -2741,13 +1854,10 @@ export type Database = {
         Update: {
           assignee_id?: string | null
           completed_at?: string | null
-          completed_by?: string | null
           created_at?: string
-          created_by?: string | null
           due_date?: string | null
           id?: string
           litter_id?: string | null
-          notes?: string | null
           priority?: string
           sector?: string | null
           sow_id?: string | null
@@ -3079,48 +2189,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      access_role: { Args: never; Returns: string | null }
-      can_delete: { Args: never; Returns: boolean }
-      can_manage_farm: { Args: never; Returns: boolean }
-      can_manage_health: { Args: never; Returns: boolean }
-      can_view_audit: { Args: never; Returns: boolean }
-      can_write: { Args: never; Returns: boolean }
-      farm_users: {
-        Args: never
-        Returns: {
-          active: boolean
-          display_name: string | null
-          email: string | null
-          joined_at: string | null
-          last_seen_at: string | null
-          role: string
-          user_id: string
-        }[]
-      }
-      is_farm_admin: { Args: never; Returns: boolean }
-      set_user_access: {
-        Args: { p_active: boolean; p_role: string; p_user_id: string }
-        Returns: undefined
-      }
-      touch_last_seen: { Args: never; Returns: undefined }
-      transfer_piglets: {
-        Args: { p_date: string; p_from: string; p_quantity: number; p_reason: string; p_responsible: string; p_to: string }
-        Returns: undefined
-      }
       create_farm_access_code: { Args: { p_code: string }; Returns: undefined }
       delete_sow: { Args: { p_sow_id: string }; Returns: undefined }
-      flow_register_breeding: {
-        Args: { p_boar: string | null; p_boar_id: string | null; p_date: string; p_doses: number | null; p_heat_started_at: string | null; p_notes: string | null; p_responsible: string | null; p_semen_batch_id: string | null; p_sow_id: string; p_time: string | null; p_type: string }
-        Returns: Json
-      }
-      flow_register_farrowing: {
-        Args: { p_alive: number; p_breeding_id: string; p_complications: string[] | null; p_date: string; p_deaths_after: number; p_end: string | null; p_mummified: number; p_notes: string | null; p_pen_id: string | null; p_piglets: Json; p_responsible: string | null; p_runts: number | null; p_start: string | null; p_stillborn: number }
-        Returns: Json
-      }
-      flow_register_weaning: {
-        Args: { p_avg_weight: number | null; p_date: string; p_dest_pen: string | null; p_destination: string | null; p_females: number | null; p_litter_id: string; p_males: number | null; p_notes: string | null; p_piglet_weights: Json; p_responsible: string | null }
-        Returns: Json
-      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
