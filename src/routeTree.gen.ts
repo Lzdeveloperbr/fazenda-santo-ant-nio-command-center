@@ -36,6 +36,7 @@ import { Route as AuthenticatedInteligenciaRouteImport } from './routes/_authent
 import { Route as AuthenticatedLeitoesRouteImport } from './routes/_authenticated/leitoes'
 import { Route as AuthenticatedLotesRouteImport } from './routes/_authenticated/lotes'
 import { Route as AuthenticatedManejoGuiadoRouteImport } from './routes/_authenticated/manejo-guiado'
+import { Route as AuthenticatedManualRouteImport } from './routes/_authenticated/manual'
 import { Route as AuthenticatedMaternidadeRouteImport } from './routes/_authenticated/maternidade'
 import { Route as AuthenticatedMatrizesRouteImport } from './routes/_authenticated/matrizes'
 import { Route as AuthenticatedMortalidadeRouteImport } from './routes/_authenticated/mortalidade'
@@ -194,6 +195,11 @@ const AuthenticatedManejoGuiadoRoute =
     path: '/manejo-guiado',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedManualRoute = AuthenticatedManualRouteImport.update({
+  id: '/manual',
+  path: '/manual',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedMaternidadeRoute =
   AuthenticatedMaternidadeRouteImport.update({
     id: '/maternidade',
@@ -296,6 +302,7 @@ export interface FileRoutesByFullPath {
   '/leitoes': typeof AuthenticatedLeitoesRoute
   '/lotes': typeof AuthenticatedLotesRoute
   '/manejo-guiado': typeof AuthenticatedManejoGuiadoRoute
+  '/manual': typeof AuthenticatedManualRoute
   '/maternidade': typeof AuthenticatedMaternidadeRoute
   '/matrizes': typeof AuthenticatedMatrizesRouteWithChildren
   '/mortalidade': typeof AuthenticatedMortalidadeRoute
@@ -338,6 +345,7 @@ export interface FileRoutesByTo {
   '/leitoes': typeof AuthenticatedLeitoesRoute
   '/lotes': typeof AuthenticatedLotesRoute
   '/manejo-guiado': typeof AuthenticatedManejoGuiadoRoute
+  '/manual': typeof AuthenticatedManualRoute
   '/maternidade': typeof AuthenticatedMaternidadeRoute
   '/matrizes': typeof AuthenticatedMatrizesRouteWithChildren
   '/mortalidade': typeof AuthenticatedMortalidadeRoute
@@ -382,6 +390,7 @@ export interface FileRoutesById {
   '/_authenticated/leitoes': typeof AuthenticatedLeitoesRoute
   '/_authenticated/lotes': typeof AuthenticatedLotesRoute
   '/_authenticated/manejo-guiado': typeof AuthenticatedManejoGuiadoRoute
+  '/_authenticated/manual': typeof AuthenticatedManualRoute
   '/_authenticated/maternidade': typeof AuthenticatedMaternidadeRoute
   '/_authenticated/matrizes': typeof AuthenticatedMatrizesRouteWithChildren
   '/_authenticated/mortalidade': typeof AuthenticatedMortalidadeRoute
@@ -426,6 +435,7 @@ export interface FileRouteTypes {
     | '/leitoes'
     | '/lotes'
     | '/manejo-guiado'
+    | '/manual'
     | '/maternidade'
     | '/matrizes'
     | '/mortalidade'
@@ -468,6 +478,7 @@ export interface FileRouteTypes {
     | '/leitoes'
     | '/lotes'
     | '/manejo-guiado'
+    | '/manual'
     | '/maternidade'
     | '/matrizes'
     | '/mortalidade'
@@ -511,6 +522,7 @@ export interface FileRouteTypes {
     | '/_authenticated/leitoes'
     | '/_authenticated/lotes'
     | '/_authenticated/manejo-guiado'
+    | '/_authenticated/manual'
     | '/_authenticated/maternidade'
     | '/_authenticated/matrizes'
     | '/_authenticated/mortalidade'
@@ -724,6 +736,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedManejoGuiadoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/manual': {
+      id: '/_authenticated/manual'
+      path: '/manual'
+      fullPath: '/manual'
+      preLoaderRoute: typeof AuthenticatedManualRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/maternidade': {
       id: '/_authenticated/maternidade'
       path: '/maternidade'
@@ -863,6 +882,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLeitoesRoute: typeof AuthenticatedLeitoesRoute
   AuthenticatedLotesRoute: typeof AuthenticatedLotesRoute
   AuthenticatedManejoGuiadoRoute: typeof AuthenticatedManejoGuiadoRoute
+  AuthenticatedManualRoute: typeof AuthenticatedManualRoute
   AuthenticatedMaternidadeRoute: typeof AuthenticatedMaternidadeRoute
   AuthenticatedMatrizesRoute: typeof AuthenticatedMatrizesRouteWithChildren
   AuthenticatedMortalidadeRoute: typeof AuthenticatedMortalidadeRoute
@@ -903,6 +923,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLeitoesRoute: AuthenticatedLeitoesRoute,
   AuthenticatedLotesRoute: AuthenticatedLotesRoute,
   AuthenticatedManejoGuiadoRoute: AuthenticatedManejoGuiadoRoute,
+  AuthenticatedManualRoute: AuthenticatedManualRoute,
   AuthenticatedMaternidadeRoute: AuthenticatedMaternidadeRoute,
   AuthenticatedMatrizesRoute: AuthenticatedMatrizesRouteWithChildren,
   AuthenticatedMortalidadeRoute: AuthenticatedMortalidadeRoute,

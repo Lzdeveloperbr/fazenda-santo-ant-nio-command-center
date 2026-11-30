@@ -206,7 +206,7 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 - Migration `0026_whatsapp_bot.sql`: `whatsapp_contacts` (números autorizados, só administrador gerencia; usuário precisa ser da granja), `whatsapp_messages` (registro, só administrador/gerente leem), `whatsapp_pending` (confirmação, só o serviço). Funções `whatsapp_check` e `whatsapp_apply` (só `service_role`): agem como o dono do número (perfil, granja e auditoria dele); Consulta e número inativo são recusados.
 - Edge Function `supabase/functions/whatsapp-bot` (WhatsApp Cloud API, Meta): confere a assinatura `X-Hub-Signature-256`, ignora mensagens repetidas, limita 60 mensagens/hora por número, transcreve áudio (OpenAI, opcional) e entende texto pelas regras de `supabase/functions/_shared/farm-intents.ts` (IA só quando as regras não entendem; a resposta da IA é validada). **Nada é gravado sem o "SIM"** do usuário; a pendência expira em 30 minutos.
 - Entende: parto (vivos, natimortos, mumificados, mortos depois), morte de leitões, peso da porca, vacina (uma, várias ou todas), cobertura/inseminação, desmame e cadastro de matriz. "131" acha "A0131" se for a única parecida.
-- Ativação: secrets `WHATSAPP_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` e (áudio) `OPENAI_API_KEY`; publicar a função; configurar o webhook na Meta; autorizar números em Configurações › WhatsApp. O texto das mensagens e os áudios passam pela OpenAI quando a IA é usada.
+- Ativação: secrets `WHATSAPP_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` e (áudio e frases livres) `GEMINI_API_KEY` (Google Gemini, preferida; modelo em `GEMINI_MODEL`, padrão `gemini-2.5-flash`) ou `OPENAI_API_KEY`; publicar a função; configurar o webhook na Meta; autorizar números em Configurações › WhatsApp. O número do bot precisa ser um chip próprio na API oficial; os celulares da equipe são cadastrados como contatos e mandam mensagem para ele. Números brasileiros são achados com e sem o 9 extra. O texto das mensagens e os áudios passam pelo Gemini (ou pela OpenAI) quando a IA é usada.
 
 ## 4.9.9 Funcionamento sem internet
 
@@ -241,6 +241,12 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 ## 4.9.14 O que fazer hoje
 
 - Quadro no topo do painel (`TodayCard`, regras em `src/lib/farm/today-list.ts`): junta manejos da agenda que vencem hoje ou estão atrasados (cio, diagnóstico, transferência, parto, desmame, vacina com próxima dose, tratamento, tarefas), ferro/vacinas/manejos dos leitões pelos protocolos de leitegada e vacinas das porcas pelos protocolos de matriz, sem repetir vacina que já está na agenda. Atrasados primeiro. Some quando não há nada. Substituiu o antigo "Agenda e alertas".
+
+### Manual da granja (`/manual`)
+
+- Conteúdo estático em `src/lib/manual/content.ts` (16 capítulos: rotina, cachaço, coleta de sêmen, avaliação/diluição/conservação das doses, cio, inseminação, gestação, parto, leitões, exame, doenças, notificação obrigatória, remédios, biossegurança, lucro, glossário) e desenhos SVG originais em `src/lib/manual/figures.ts`.
+- Busca sem acento, capítulo por `?c=`, imprimir; funciona offline (vai no pacote do app).
+- Valores são referências gerais; não há dose de medicamento (teste garante). Cada capítulo aponta para a tela onde se registra.
 
 ## 4.10 Restauração de uma cópia de segurança
 

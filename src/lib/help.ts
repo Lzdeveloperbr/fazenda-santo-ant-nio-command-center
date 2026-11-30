@@ -181,6 +181,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "manual",
+    area: "Dia a dia",
+    title: "Manual da granja (cio, sêmen, inseminação, parto, doenças, lucro)",
+    link: "/manual",
+    steps: [
+      "Menu › Manual da granja reúne o conhecimento prático em capítulos curtos, com desenhos e passo a passo.",
+      "Tem coleta de sêmen do cachaço, avaliação e preparo das doses, conservação, cio e inseminação artificial.",
+      "Também gestação, parto, leitões, exame rápido, doenças comuns, biossegurança e como a granja ganha dinheiro.",
+      "Use a busca (ex.: diarreia, ferro, diluente) e o botão Imprimir. Funciona sem internet. Não indica dose de remédio.",
+    ],
+  },
+  {
     id: "relatorios",
     area: "Gestão",
     title: "Relatórios e exportação",

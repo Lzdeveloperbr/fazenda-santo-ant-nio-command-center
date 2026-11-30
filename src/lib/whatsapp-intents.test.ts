@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseQuestion } from "../../supabase/functions/_shared/farm-intents";
+import { parseQuestion, phoneVariants } from "../../supabase/functions/_shared/farm-intents";
 import {
   confirmation,
   findTags,
@@ -152,5 +152,14 @@ describe("bot do WhatsApp: perguntas", () => {
     expect(parseQuestion("porca 131 pariu hoje, 12 vivos")).toBeNull();
     expect(parseQuestion("vacinei as porcas 131 e 132 com parvovirose")).toBeNull();
     expect(parseQuestion("quantas porcas pariram hoje?")).toBe("resumo_dia");
+  });
+});
+
+describe("bot do WhatsApp: número brasileiro com e sem o 9", () => {
+  it("acha as duas formas", () => {
+    expect(phoneVariants("+55 44 99999-0000")).toEqual(["5544999990000", "554499990000"]);
+    expect(phoneVariants("554499990000")).toEqual(["554499990000", "5544999990000"]);
+    expect(phoneVariants("554433330000")).toEqual(["554433330000"]);
+    expect(phoneVariants("14155550000")).toEqual(["14155550000"]);
   });
 });
