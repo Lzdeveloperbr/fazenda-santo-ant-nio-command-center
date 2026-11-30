@@ -238,6 +238,10 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 - Tela `/cartoes-matriz`: cartões impressos (4 por A4) com identificação, idade, número de partos, cobertura do ciclo atual e parto previsto, últimos 4 partos, última dose de cada vacina e QR Code da ficha. Só dados registrados; campos vazios ficam em branco para anotar. Funciona no banco antigo (sem ciclo: cobertura depois do último parto).
 - Impressão com fundo branco também no tema escuro.
 
+## 4.9.14 O que fazer hoje
+
+- Quadro no topo do painel (`TodayCard`, regras em `src/lib/farm/today-list.ts`): junta manejos da agenda que vencem hoje ou estão atrasados (cio, diagnóstico, transferência, parto, desmame, vacina com próxima dose, tratamento, tarefas), ferro/vacinas/manejos dos leitões pelos protocolos de leitegada e vacinas das porcas pelos protocolos de matriz, sem repetir vacina que já está na agenda. Atrasados primeiro. Some quando não há nada. Substituiu o antigo "Agenda e alertas".
+
 ## 4.10 Restauração de uma cópia de segurança
 
 A cópia nunca é aplicada sozinha pelo app, para não sobrescrever dados atuais. Procedimento para o responsável técnico:
