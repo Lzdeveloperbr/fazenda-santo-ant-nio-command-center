@@ -159,6 +159,17 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "cartao-gaiola",
+    area: "Rebanho",
+    title: "Cartão da porca para a gaiola",
+    link: "/cartoes-matriz",
+    steps: [
+      "Menu › Cartão da porca (gaiola): escolha quais porcas (todas, gestantes, lactantes…) e toque em Imprimir. Saem 4 cartões por folha.",
+      "Cada cartão tem número, raça, idade, partos, cobertura atual com parto previsto, últimos partos, vacinas e um QR Code que abre a ficha.",
+      "O que não estiver registrado sai em branco para anotar à caneta. Na ficha da matriz, o botão Cartão da gaiola imprime só aquela porca.",
+    ],
+  },
+  {
     id: "relatorios",
     area: "Gestão",
     title: "Relatórios e exportação",

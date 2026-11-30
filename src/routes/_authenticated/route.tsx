@@ -9,6 +9,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
+  IdCard,
   Pill,
   Syringe,
   FileText,
@@ -117,6 +118,7 @@ const MENU_KEYWORDS: Record<string, string> = {
   "/agenda": "calendario lembrete tarefa protocolo",
   "/relatorios": "relatorio indicadores exportar excel planilha",
   "/baias": "baia setor caderno racao",
+  "/cartoes-matriz": "cartao ficha gaiola imprimir porca matriz",
   "/calculadoras": "calculo conta formula",
   "/configuracoes": "backup copia seguranca parametros prazos",
   "/usuarios": "funcionario equipe acesso codigo permissao",
@@ -202,6 +204,7 @@ const NAV = [
     group: "Rebanho",
   },
   { to: "/lotes", label: "Lotes por fase", short: "Lotes", icon: Layers3, group: "Rebanho" },
+  { to: "/cartoes-matriz", label: "Cartão da porca (gaiola)", short: "Cartões", icon: IdCard, group: "Rebanho" },
   { to: "/baias", label: "Baias e caderno", short: "Baias", icon: Fence, group: "Rebanho" },
   { to: "/vacinas", label: "Mapa de vacinação", short: "Vacinas", icon: Syringe, group: "Saúde" },
   { to: "/sanidade", label: "Saúde e prevenção", short: "Saúde", icon: HeartPulse, group: "Saúde" },

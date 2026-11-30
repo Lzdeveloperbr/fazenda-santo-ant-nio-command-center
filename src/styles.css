@@ -144,6 +144,7 @@ button { transition: transform .12s ease, background-color .2s ease, color .2s e
 
 /* Impressão de etiquetas: só a área marcada sai no papel. */
 @media print {
+  html, body { background: #fff !important; }
   body * { visibility: hidden; }
   .print-area, .print-area * { visibility: visible; }
   .print-area { position: absolute; inset: 0 auto auto 0; width: 100%; background: #fff; color: #000; }

@@ -233,6 +233,11 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 - Migration `0028_whatsapp_perguntas.sql`: `whatsapp_answer` (só `service_role`) responde, só lendo, com os dados da granja de quem pergunta (qualquer membro ativo autorizado, inclusive Consulta): partos previstos em 7 dias (e atrasados da última semana), vacinas atrasadas/vencendo pela próxima dose anotada, resumo de hoje, plantel por situação, maternidade e tarefas.
 - `parseQuestion` reconhece a pergunta antes de tentar entender como lançamento ("quantas porcas pariram hoje?" vai para o resumo do dia).
 
+## 4.9.13 Cartão da porca (gaiola)
+
+- Tela `/cartoes-matriz`: cartões impressos (4 por A4) com identificação, idade, número de partos, cobertura do ciclo atual e parto previsto, últimos 4 partos, última dose de cada vacina e QR Code da ficha. Só dados registrados; campos vazios ficam em branco para anotar. Funciona no banco antigo (sem ciclo: cobertura depois do último parto).
+- Impressão com fundo branco também no tema escuro.
+
 ## 4.10 Restauração de uma cópia de segurança
 
 A cópia nunca é aplicada sozinha pelo app, para não sobrescrever dados atuais. Procedimento para o responsável técnico:
