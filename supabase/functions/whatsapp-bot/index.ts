@@ -11,7 +11,7 @@
 //   OPENAI_API_KEY          (opcional) transcrever áudios e entender frases fora do padrão
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  já existem no projeto
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { confirmation, HELP_TEXT, INTENT_TYPES, intentFromJson, normalize, parseMessage, summarize, validateIntent, type Intent } from "../_shared/farm-intents.ts";
+import { confirmation, HELP_TEXT, INTENT_TYPES, intentFromJson, normalize, parseMessage, parseQuestion, summarize, validateIntent, type Intent } from "../_shared/farm-intents.ts";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 const env = (k: string) => Deno.env.get(k) ?? "";
@@ -153,6 +153,16 @@ async function handle(msg: Record<string, any>, phoneNumberId: string) {
   if (/^(oi|ola|bom dia|boa tarde|boa noite|ajuda|menu|\?)$/.test(normalize(text).replace(/[!.]/g, ""))) {
     await finish("resposta", "ajuda");
     await send(phoneNumberId, phone, HELP_TEXT, contactId, farmId);
+    return;
+  }
+
+  // Pergunta: responde na hora, só lendo (não precisa de SIM).
+  const topic = parseQuestion(text);
+  if (topic) {
+    const { data, error } = await db.rpc("whatsapp_answer", { p_contact: contactId, p_topic: topic });
+    if (error) { await finish("erro", errText(error)); await send(phoneNumberId, phone, `⚠️ ${errText(error)}`, contactId, farmId); return; }
+    await finish("resposta", topic);
+    await send(phoneNumberId, phone, String(data), contactId, farmId);
     return;
   }
 

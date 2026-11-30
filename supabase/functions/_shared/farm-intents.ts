@@ -183,7 +183,13 @@ export const HELP_TEXT = `Oi! Me mande do seu jeito, por texto ou áudio. Exempl
 • "cobri a 140 ontem com o cachaço 7"
 • "desmamei a 131"
 • "cadastrar porca A0150"
-Eu mostro o que entendi e só gravo quando você responder *SIM*.`;
+Eu mostro o que entendi e só gravo quando você responder *SIM*.
+
+Também respondo perguntas:
+• "quais porcas vão parir essa semana?"
+• "tem vacina atrasada?"
+• "resumo de hoje"
+• "quantas porcas tem?" · "como tá a maternidade?" · "o que tem de tarefa?"`;
 
 /** Resposta de confirmação ("sim") ou cancelamento ("não"). */
 export function confirmation(text: string): "sim" | "nao" | null {
@@ -211,4 +217,24 @@ export function intentFromJson(raw: unknown, today: string): Intent | null {
     case "desmame": return { tipo: "desmame", matriz: tag(o["matriz"]), data: day(o["data"]) };
     default: return null;
   }
+}
+
+/** Perguntas que o bot responde na hora, só lendo os dados (não grava nada). */
+export const QUESTION_TOPICS = ["partos_semana", "vacinas_atrasadas", "resumo_dia", "plantel", "maternidade", "tarefas"] as const;
+export type QuestionTopic = (typeof QUESTION_TOPICS)[number];
+
+/** Reconhece pergunta (antes de tentar entender como lançamento). */
+export function parseQuestion(text: string): QuestionTopic | null {
+  const s = normalize(text);
+  const asking = /\?\s*$/.test(text.trim()) || /^(quantas?|quantos?|quais|qual|quem|tem|como|me (?:fala|diz|mostra|passa)|mostra|lista|ver|resumo|situacao|status)\b/.test(s);
+  if (/\bresumo\b/.test(s) && !/\bresumo do turno\b/.test(s)) return "resumo_dia";
+  if (!asking) return null;
+  if (/\b(parir|parto|partos|parindo|vao parir|vai parir|previs\w*)\b/.test(s) && !/\b(pariu|pariram)\b/.test(s)) return "partos_semana";
+  if (/\b(pariu|pariram|nasce\w*|morre\w*|desmam\w*|cobri\w*)\b/.test(s)) return "resumo_dia";
+  if (/\bvacin\w*/.test(s)) return "vacinas_atrasadas";
+  if (/\b(maternidade|leitoes|leitegada\w*|mamando)\b/.test(s)) return "maternidade";
+  if (/\b(tarefa\w*|pendenc\w*|fazer hoje|afazer\w*|atrasad\w*)\b/.test(s)) return "tarefas";
+  if (/\b(porcas?|matriz(?:es)?|plantel|gestantes?|vazias?|cobertas?|lactantes?)\b/.test(s)) return "plantel";
+  if (/\b(hoje|dia)\b/.test(s)) return "resumo_dia";
+  return null;
 }

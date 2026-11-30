@@ -199,7 +199,7 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 
 - Causa: o banco publicado não recebeu as migrations 0016 em diante; o formulário enviava colunas novas.
 - Correção no app: matriz nova grava só o brinco; edição envia só os campos alterados; tela **Registrar parto** (`/parto`) usa só colunas da primeira versão do banco (mumificados e vínculo com a cobertura só quando existem). Botão "Parto" das matrizes abre essa tela.
-- Para atualizar o banco de uma vez: `docs/sql/atualizar_banco_0015_0027.sql` (gerado das migrations 0015–0026, numa transação; testado a partir de bancos em 0014 e em 0015, sem perda de dados; reexecutar só avisa que já está atualizado).
+- Para atualizar o banco de uma vez: `docs/sql/atualizar_banco_0015_0028.sql` (gerado das migrations 0015–0026, numa transação; testado a partir de bancos em 0014 e em 0015, sem perda de dados; reexecutar só avisa que já está atualizado).
 
 ## 4.9.8 Bot do WhatsApp
 
@@ -227,6 +227,11 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 - Topo do celular só com busca, sincronização e lembretes; tema, instalar e favoritar a tela ficam no menu (no computador continuam no topo).
 - Painel: herói → agenda e alertas → ações rápidas (blocos) e favoritos → primeiros passos → indicadores; "Resultados do período" e "Gráficos e análises" em seções que abrem e fecham (fechadas no celular). Atalhos repetidos removidos.
 - Aviso de banco desatualizado, quando fechado, só volta no dia seguinte.
+
+## 4.9.12 Bot do WhatsApp responde perguntas
+
+- Migration `0028_whatsapp_perguntas.sql`: `whatsapp_answer` (só `service_role`) responde, só lendo, com os dados da granja de quem pergunta (qualquer membro ativo autorizado, inclusive Consulta): partos previstos em 7 dias (e atrasados da última semana), vacinas atrasadas/vencendo pela próxima dose anotada, resumo de hoje, plantel por situação, maternidade e tarefas.
+- `parseQuestion` reconhece a pergunta antes de tentar entender como lançamento ("quantas porcas pariram hoje?" vai para o resumo do dia).
 
 ## 4.10 Restauração de uma cópia de segurança
 

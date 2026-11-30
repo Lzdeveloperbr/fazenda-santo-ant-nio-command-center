@@ -74,7 +74,7 @@ export function SystemStatus() {
                 <>
                   Faltam <b>{pending.length}</b> atualização(ões). Faça um backup e, no SQL Editor
                   do Supabase, execute o arquivo{" "}
-                  <code className="text-xs">docs/sql/atualizar_banco_0015_0027.sql</code> do
+                  <code className="text-xs">docs/sql/atualizar_banco_0015_0028.sql</code> do
                   projeto, inteiro (se algo falhar, nada muda). Depois toque em Conferir de novo.
                 </>
               ) : (

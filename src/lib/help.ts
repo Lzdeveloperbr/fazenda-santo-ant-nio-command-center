@@ -142,6 +142,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       'Mande para o número do bot, do seu jeito: "porca 131 pariu hoje, 12 vivos, 1 natimorto, 2 morreram depois".',
       "Também entende: morte de leitão, peso da porca, vacina, cobertura, desmame e cadastrar porca. Pode mandar áudio.",
       "O bot responde o que entendeu. Responda SIM para gravar ou NÃO para cancelar. Sem o SIM, nada entra no sistema.",
+      'Também responde perguntas na hora, sem precisar de SIM: "quais porcas vão parir essa semana?", "tem vacina atrasada?", "resumo de hoje", "quantas porcas tem?", "como tá a maternidade?", "o que tem de tarefa?".',
       "Só números autorizados pelo administrador (Configurações › WhatsApp) podem usar.",
     ],
   },
