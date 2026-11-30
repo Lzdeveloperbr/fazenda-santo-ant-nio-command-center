@@ -242,6 +242,12 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 
 - Quadro no topo do painel (`TodayCard`, regras em `src/lib/farm/today-list.ts`): junta manejos da agenda que vencem hoje ou estão atrasados (cio, diagnóstico, transferência, parto, desmame, vacina com próxima dose, tratamento, tarefas), ferro/vacinas/manejos dos leitões pelos protocolos de leitegada e vacinas das porcas pelos protocolos de matriz, sem repetir vacina que já está na agenda. Atrasados primeiro. Some quando não há nada. Substituiu o antigo "Agenda e alertas".
 
+### Manual da granja (`/manual`)
+
+- Conteúdo estático em `src/lib/manual/content.ts` (16 capítulos: rotina, cachaço, coleta de sêmen, avaliação/diluição/conservação das doses, cio, inseminação, gestação, parto, leitões, exame, doenças, notificação obrigatória, remédios, biossegurança, lucro, glossário) e desenhos SVG originais em `src/lib/manual/figures.ts`.
+- Busca sem acento, capítulo por `?c=`, imprimir; funciona offline (vai no pacote do app).
+- Valores são referências gerais; não há dose de medicamento (teste garante). Cada capítulo aponta para a tela onde se registra.
+
 ## 4.10 Restauração de uma cópia de segurança
 
 A cópia nunca é aplicada sozinha pelo app, para não sobrescrever dados atuais. Procedimento para o responsável técnico:
