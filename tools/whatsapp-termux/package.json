@@ -1,0 +1,18 @@
+{
+  "name": "fsa-whatsapp-termux",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Ponte WhatsApp (Baileys) no Termux para o bot da Fazenda Santo Antônio",
+  "type": "module",
+  "main": "bot.mjs",
+  "scripts": {
+    "start": "node bot.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "baileys": "7.0.0-rc14",
+    "pino": "^9.6.0"
+  }
+}

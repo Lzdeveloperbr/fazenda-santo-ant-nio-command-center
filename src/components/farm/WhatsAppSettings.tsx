@@ -130,7 +130,9 @@ export function WhatsAppSettings() {
             <li>
               Use um <b>chip só para o bot</b>. O número que entra na API oficial deixa de funcionar
               no WhatsApp normal do celular. Os celulares da equipe (o seu, o do seu irmão) ficam
-              cadastrados abaixo e só mandam mensagem para o número do bot.
+              cadastrados abaixo e só mandam mensagem para o número do bot. Quer usar o seu próprio
+              número? Há uma ponte para Termux (Baileys, não oficial) em{" "}
+              <code>tools/whatsapp-termux</code>, com o segredo <code>WHATSAPP_BRIDGE_SECRET</code>.
             </li>
             <li>
               No painel da Meta para desenvolvedores, crie um app do tipo Empresa e adicione o
