@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseQuestion } from "../../supabase/functions/_shared/farm-intents";
 import {
   confirmation,
   findTags,
@@ -134,5 +135,22 @@ describe("bot do WhatsApp: entende o jeito de falar da granja", () => {
     });
     expect(intentFromJson({ tipo: "apagar_tudo" }, T)).toBeNull();
     expect(intentFromJson("x", T)).toBeNull();
+  });
+});
+
+describe("bot do WhatsApp: perguntas", () => {
+  it("entende as perguntas comuns", () => {
+    expect(parseQuestion("quais porcas vão parir essa semana?")).toBe("partos_semana");
+    expect(parseQuestion("tem vacina atrasada?")).toBe("vacinas_atrasadas");
+    expect(parseQuestion("resumo de hoje")).toBe("resumo_dia");
+    expect(parseQuestion("Resumo")).toBe("resumo_dia");
+    expect(parseQuestion("quantas porcas tem?")).toBe("plantel");
+    expect(parseQuestion("como tá a maternidade?")).toBe("maternidade");
+    expect(parseQuestion("o que tem de tarefa pra hoje?")).toBe("tarefas");
+  });
+  it("lançamento não vira pergunta", () => {
+    expect(parseQuestion("porca 131 pariu hoje, 12 vivos")).toBeNull();
+    expect(parseQuestion("vacinei as porcas 131 e 132 com parvovirose")).toBeNull();
+    expect(parseQuestion("quantas porcas pariram hoje?")).toBe("resumo_dia");
   });
 });

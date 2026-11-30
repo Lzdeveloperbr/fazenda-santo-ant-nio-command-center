@@ -98,7 +98,7 @@ function SowRecord() {
           <SowPhoto sow={sow} />
           <div className="min-w-0 flex-1">
             <p className="label-tech">Ficha individual da matriz</p>
-            <div className="mt-2 flex items-center gap-2"><h1 className="font-mono text-3xl font-bold">{sow.ear_tag}</h1><FavoriteButton kind="matriz" path={sow.id} label={sow.ear_tag} className="no-print h-10 w-10 items-center justify-center rounded-lg border border-border hover:bg-muted" /></div>
+            <div className="mt-2 flex items-center gap-2"><h1 className="font-mono text-3xl font-bold">{sow.ear_tag}</h1><FavoriteButton kind="matriz" path={sow.id} label={sow.ear_tag} className="no-print h-10 w-10 items-center justify-center rounded-lg border border-border hover:bg-muted" /><a href={`/cartoes-matriz?matriz=${sow.id}`} className="no-print inline-flex h-10 items-center rounded-lg border border-border px-3 text-sm hover:bg-muted">Cartão da gaiola</a></div>
             <p className="mt-1 text-lg">{sow.name || "Sem nome cadastrado"}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm font-semibold text-primary">{situation.label}</span>

@@ -60,24 +60,24 @@ export function QuickPanel() {
   const sows = (favs.data ?? []).filter((f) => f.kind === "matriz");
   if (!actions.length && !pages.length && !sows.length) return null;
   return (
-    <section className="grid gap-4 lg:grid-cols-2">
+    <section className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
       <div className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
         <h2 className="flex items-center gap-2 text-sm font-bold">
           <Zap className="h-4 w-4 text-primary" />
           Ações rápidas
         </h2>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-3">
           {actions.map((a) => (
             <Link
               key={a.to + a.label}
               to={a.to}
-              className="flex min-h-14 items-center gap-3 rounded-xl border px-3 py-2 transition hover:bg-muted"
+              className="flex min-h-[4.5rem] flex-col justify-between rounded-xl border bg-background/40 px-3 py-2.5 transition hover:border-primary/40 hover:bg-muted"
             >
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold">{a.label}</span>
-                <span className="block text-xs text-muted-foreground">{a.detail}</span>
+              <span className="text-sm font-semibold leading-tight">{a.label}</span>
+              <span className="mt-1 flex items-end justify-between gap-1 text-[11px] leading-tight text-muted-foreground">
+                <span className="line-clamp-2">{a.detail}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               </span>
-              <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
             </Link>
           ))}
         </div>

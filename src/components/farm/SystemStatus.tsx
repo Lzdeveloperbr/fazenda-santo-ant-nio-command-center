@@ -9,7 +9,10 @@ import { pendingIds, schemaStatusQuery } from "@/lib/schema-check";
 export function SchemaBanner() {
   const perms = usePermissions();
   const q = useQuery({ ...schemaStatusQuery, enabled: !!perms?.canViewAudit });
-  const [closed, setClosed] = useState(false);
+  const day = new Date().toISOString().slice(0, 10);
+  const [closed, setClosed] = useState(
+    () => typeof window !== "undefined" && localStorage.getItem("fsa-aviso-banco") === day,
+  );
   const pending = pendingIds(q.data ?? []);
   if (!perms?.canViewAudit || closed || !pending.length) return null;
   return (
@@ -27,7 +30,10 @@ export function SchemaBanner() {
         </a>
       </p>
       <button
-        onClick={() => setClosed(true)}
+        onClick={() => {
+          localStorage.setItem("fsa-aviso-banco", day);
+          setClosed(true);
+        }}
         className="rounded p-1 hover:bg-amber-500/20"
         aria-label="Fechar aviso"
       >
@@ -68,7 +74,7 @@ export function SystemStatus() {
                 <>
                   Faltam <b>{pending.length}</b> atualização(ões). Faça um backup e, no SQL Editor
                   do Supabase, execute o arquivo{" "}
-                  <code className="text-xs">docs/sql/atualizar_banco_0015_0026.sql</code> do
+                  <code className="text-xs">docs/sql/atualizar_banco_0015_0028.sql</code> do
                   projeto, inteiro (se algo falhar, nada muda). Depois toque em Conferir de novo.
                 </>
               ) : (

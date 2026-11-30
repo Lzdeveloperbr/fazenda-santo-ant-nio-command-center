@@ -142,7 +142,31 @@ export const HELP_TOPICS: HelpTopic[] = [
       'Mande para o número do bot, do seu jeito: "porca 131 pariu hoje, 12 vivos, 1 natimorto, 2 morreram depois".',
       "Também entende: morte de leitão, peso da porca, vacina, cobertura, desmame e cadastrar porca. Pode mandar áudio.",
       "O bot responde o que entendeu. Responda SIM para gravar ou NÃO para cancelar. Sem o SIM, nada entra no sistema.",
+      'Também responde perguntas na hora, sem precisar de SIM: "quais porcas vão parir essa semana?", "tem vacina atrasada?", "resumo de hoje", "quantas porcas tem?", "como tá a maternidade?", "o que tem de tarefa?".',
       "Só números autorizados pelo administrador (Configurações › WhatsApp) podem usar.",
+    ],
+  },
+  {
+    id: "farmacia-tabela",
+    area: "Saúde",
+    title: "Tabela da farmácia (remédios, para que servem e dose)",
+    link: "/farmacia-tabela",
+    steps: [
+      "Menu › Tabela da farmácia mostra cada remédio da granja: para que serve, via, se precisa de receita, carência e a dose orientada pelo veterinário.",
+      "O botão Adicionar produtos cadastra de uma vez os remédios identificados nas fotos da farmácia (os que já existem não são repetidos).",
+      "A dose em mL é preenchida pelo veterinário (ou gerente/administrador) em Registrar dose, conforme a bula; fica gravada com o nome e a data.",
+      "Use Imprimir para colar a tabela na farmácia. O sistema não indica dose: siga sempre a bula e o veterinário.",
+    ],
+  },
+  {
+    id: "cartao-gaiola",
+    area: "Rebanho",
+    title: "Cartão da porca para a gaiola",
+    link: "/cartoes-matriz",
+    steps: [
+      "Menu › Cartão da porca (gaiola): escolha quais porcas (todas, gestantes, lactantes…) e toque em Imprimir. Saem 4 cartões por folha.",
+      "Cada cartão tem número, raça, idade, partos, cobertura atual com parto previsto, últimos partos, vacinas e um QR Code que abre a ficha.",
+      "O que não estiver registrado sai em branco para anotar à caneta. Na ficha da matriz, o botão Cartão da gaiola imprime só aquela porca.",
     ],
   },
   {

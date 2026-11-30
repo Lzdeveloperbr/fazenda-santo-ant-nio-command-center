@@ -20,12 +20,14 @@ import { Route as AuthenticatedAuditoriaRouteImport } from './routes/_authentica
 import { Route as AuthenticatedBaiasRouteImport } from './routes/_authenticated/baias'
 import { Route as AuthenticatedBibliotecaSuinosRouteImport } from './routes/_authenticated/biblioteca-suinos'
 import { Route as AuthenticatedCalculadorasRouteImport } from './routes/_authenticated/calculadoras'
+import { Route as AuthenticatedCartoesMatrizRouteImport } from './routes/_authenticated/cartoes-matriz'
 import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
 import { Route as AuthenticatedDesempenhoRouteImport } from './routes/_authenticated/desempenho'
 import { Route as AuthenticatedDesmameRouteImport } from './routes/_authenticated/desmame'
 import { Route as AuthenticatedEstoqueRouteImport } from './routes/_authenticated/estoque'
 import { Route as AuthenticatedEtiquetasRouteImport } from './routes/_authenticated/etiquetas'
 import { Route as AuthenticatedFarmaciaAiRouteImport } from './routes/_authenticated/farmacia-ai'
+import { Route as AuthenticatedFarmaciaTabelaRouteImport } from './routes/_authenticated/farmacia-tabela'
 import { Route as AuthenticatedFinanceiroRouteImport } from './routes/_authenticated/financeiro'
 import { Route as AuthenticatedGestacaoRouteImport } from './routes/_authenticated/gestacao'
 import { Route as AuthenticatedHistoricoRouteImport } from './routes/_authenticated/historico'
@@ -106,6 +108,12 @@ const AuthenticatedCalculadorasRoute =
     path: '/calculadoras',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCartoesMatrizRoute =
+  AuthenticatedCartoesMatrizRouteImport.update({
+    id: '/cartoes-matriz',
+    path: '/cartoes-matriz',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedConfiguracoesRoute =
   AuthenticatedConfiguracoesRouteImport.update({
     id: '/configuracoes',
@@ -137,6 +145,12 @@ const AuthenticatedFarmaciaAiRoute = AuthenticatedFarmaciaAiRouteImport.update({
   path: '/farmacia-ai',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedFarmaciaTabelaRoute =
+  AuthenticatedFarmaciaTabelaRouteImport.update({
+    id: '/farmacia-tabela',
+    path: '/farmacia-tabela',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedFinanceiroRoute = AuthenticatedFinanceiroRouteImport.update({
   id: '/financeiro',
   path: '/financeiro',
@@ -266,12 +280,14 @@ export interface FileRoutesByFullPath {
   '/baias': typeof AuthenticatedBaiasRoute
   '/biblioteca-suinos': typeof AuthenticatedBibliotecaSuinosRoute
   '/calculadoras': typeof AuthenticatedCalculadorasRoute
+  '/cartoes-matriz': typeof AuthenticatedCartoesMatrizRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/desempenho': typeof AuthenticatedDesempenhoRoute
   '/desmame': typeof AuthenticatedDesmameRoute
   '/estoque': typeof AuthenticatedEstoqueRoute
   '/etiquetas': typeof AuthenticatedEtiquetasRoute
   '/farmacia-ai': typeof AuthenticatedFarmaciaAiRoute
+  '/farmacia-tabela': typeof AuthenticatedFarmaciaTabelaRoute
   '/financeiro': typeof AuthenticatedFinanceiroRoute
   '/gestacao': typeof AuthenticatedGestacaoRoute
   '/historico': typeof AuthenticatedHistoricoRoute
@@ -306,12 +322,14 @@ export interface FileRoutesByTo {
   '/baias': typeof AuthenticatedBaiasRoute
   '/biblioteca-suinos': typeof AuthenticatedBibliotecaSuinosRoute
   '/calculadoras': typeof AuthenticatedCalculadorasRoute
+  '/cartoes-matriz': typeof AuthenticatedCartoesMatrizRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/desempenho': typeof AuthenticatedDesempenhoRoute
   '/desmame': typeof AuthenticatedDesmameRoute
   '/estoque': typeof AuthenticatedEstoqueRoute
   '/etiquetas': typeof AuthenticatedEtiquetasRoute
   '/farmacia-ai': typeof AuthenticatedFarmaciaAiRoute
+  '/farmacia-tabela': typeof AuthenticatedFarmaciaTabelaRoute
   '/financeiro': typeof AuthenticatedFinanceiroRoute
   '/gestacao': typeof AuthenticatedGestacaoRoute
   '/historico': typeof AuthenticatedHistoricoRoute
@@ -348,12 +366,14 @@ export interface FileRoutesById {
   '/_authenticated/baias': typeof AuthenticatedBaiasRoute
   '/_authenticated/biblioteca-suinos': typeof AuthenticatedBibliotecaSuinosRoute
   '/_authenticated/calculadoras': typeof AuthenticatedCalculadorasRoute
+  '/_authenticated/cartoes-matriz': typeof AuthenticatedCartoesMatrizRoute
   '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/_authenticated/desempenho': typeof AuthenticatedDesempenhoRoute
   '/_authenticated/desmame': typeof AuthenticatedDesmameRoute
   '/_authenticated/estoque': typeof AuthenticatedEstoqueRoute
   '/_authenticated/etiquetas': typeof AuthenticatedEtiquetasRoute
   '/_authenticated/farmacia-ai': typeof AuthenticatedFarmaciaAiRoute
+  '/_authenticated/farmacia-tabela': typeof AuthenticatedFarmaciaTabelaRoute
   '/_authenticated/financeiro': typeof AuthenticatedFinanceiroRoute
   '/_authenticated/gestacao': typeof AuthenticatedGestacaoRoute
   '/_authenticated/historico': typeof AuthenticatedHistoricoRoute
@@ -390,12 +410,14 @@ export interface FileRouteTypes {
     | '/baias'
     | '/biblioteca-suinos'
     | '/calculadoras'
+    | '/cartoes-matriz'
     | '/configuracoes'
     | '/desempenho'
     | '/desmame'
     | '/estoque'
     | '/etiquetas'
     | '/farmacia-ai'
+    | '/farmacia-tabela'
     | '/financeiro'
     | '/gestacao'
     | '/historico'
@@ -430,12 +452,14 @@ export interface FileRouteTypes {
     | '/baias'
     | '/biblioteca-suinos'
     | '/calculadoras'
+    | '/cartoes-matriz'
     | '/configuracoes'
     | '/desempenho'
     | '/desmame'
     | '/estoque'
     | '/etiquetas'
     | '/farmacia-ai'
+    | '/farmacia-tabela'
     | '/financeiro'
     | '/gestacao'
     | '/historico'
@@ -471,12 +495,14 @@ export interface FileRouteTypes {
     | '/_authenticated/baias'
     | '/_authenticated/biblioteca-suinos'
     | '/_authenticated/calculadoras'
+    | '/_authenticated/cartoes-matriz'
     | '/_authenticated/configuracoes'
     | '/_authenticated/desempenho'
     | '/_authenticated/desmame'
     | '/_authenticated/estoque'
     | '/_authenticated/etiquetas'
     | '/_authenticated/farmacia-ai'
+    | '/_authenticated/farmacia-tabela'
     | '/_authenticated/financeiro'
     | '/_authenticated/gestacao'
     | '/_authenticated/historico'
@@ -586,6 +612,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCalculadorasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/cartoes-matriz': {
+      id: '/_authenticated/cartoes-matriz'
+      path: '/cartoes-matriz'
+      fullPath: '/cartoes-matriz'
+      preLoaderRoute: typeof AuthenticatedCartoesMatrizRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/configuracoes': {
       id: '/_authenticated/configuracoes'
       path: '/configuracoes'
@@ -626,6 +659,13 @@ declare module '@tanstack/react-router' {
       path: '/farmacia-ai'
       fullPath: '/farmacia-ai'
       preLoaderRoute: typeof AuthenticatedFarmaciaAiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/farmacia-tabela': {
+      id: '/_authenticated/farmacia-tabela'
+      path: '/farmacia-tabela'
+      fullPath: '/farmacia-tabela'
+      preLoaderRoute: typeof AuthenticatedFarmaciaTabelaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/financeiro': {
@@ -807,12 +847,14 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBaiasRoute: typeof AuthenticatedBaiasRoute
   AuthenticatedBibliotecaSuinosRoute: typeof AuthenticatedBibliotecaSuinosRoute
   AuthenticatedCalculadorasRoute: typeof AuthenticatedCalculadorasRoute
+  AuthenticatedCartoesMatrizRoute: typeof AuthenticatedCartoesMatrizRoute
   AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRoute
   AuthenticatedDesempenhoRoute: typeof AuthenticatedDesempenhoRoute
   AuthenticatedDesmameRoute: typeof AuthenticatedDesmameRoute
   AuthenticatedEstoqueRoute: typeof AuthenticatedEstoqueRoute
   AuthenticatedEtiquetasRoute: typeof AuthenticatedEtiquetasRoute
   AuthenticatedFarmaciaAiRoute: typeof AuthenticatedFarmaciaAiRoute
+  AuthenticatedFarmaciaTabelaRoute: typeof AuthenticatedFarmaciaTabelaRoute
   AuthenticatedFinanceiroRoute: typeof AuthenticatedFinanceiroRoute
   AuthenticatedGestacaoRoute: typeof AuthenticatedGestacaoRoute
   AuthenticatedHistoricoRoute: typeof AuthenticatedHistoricoRoute
@@ -845,12 +887,14 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBaiasRoute: AuthenticatedBaiasRoute,
   AuthenticatedBibliotecaSuinosRoute: AuthenticatedBibliotecaSuinosRoute,
   AuthenticatedCalculadorasRoute: AuthenticatedCalculadorasRoute,
+  AuthenticatedCartoesMatrizRoute: AuthenticatedCartoesMatrizRoute,
   AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRoute,
   AuthenticatedDesempenhoRoute: AuthenticatedDesempenhoRoute,
   AuthenticatedDesmameRoute: AuthenticatedDesmameRoute,
   AuthenticatedEstoqueRoute: AuthenticatedEstoqueRoute,
   AuthenticatedEtiquetasRoute: AuthenticatedEtiquetasRoute,
   AuthenticatedFarmaciaAiRoute: AuthenticatedFarmaciaAiRoute,
+  AuthenticatedFarmaciaTabelaRoute: AuthenticatedFarmaciaTabelaRoute,
   AuthenticatedFinanceiroRoute: AuthenticatedFinanceiroRoute,
   AuthenticatedGestacaoRoute: AuthenticatedGestacaoRoute,
   AuthenticatedHistoricoRoute: AuthenticatedHistoricoRoute,
