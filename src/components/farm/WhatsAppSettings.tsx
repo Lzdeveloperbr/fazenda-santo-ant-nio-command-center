@@ -128,14 +128,20 @@ export function WhatsAppSettings() {
           <summary className="cursor-pointer font-semibold">Como ligar o bot (uma vez só)</summary>
           <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-muted-foreground">
             <li>
+              Use um <b>chip só para o bot</b>. O número que entra na API oficial deixa de funcionar
+              no WhatsApp normal do celular. Os celulares da equipe (o seu, o do seu irmão) ficam
+              cadastrados abaixo e só mandam mensagem para o número do bot.
+            </li>
+            <li>
               No painel da Meta para desenvolvedores, crie um app do tipo Empresa e adicione o
               produto <b>WhatsApp</b>. Ligue o número do bot.
             </li>
             <li>
               No Supabase, em Edge Functions › Secrets, cadastre: <code>WHATSAPP_TOKEN</code> (token
               permanente), <code>WHATSAPP_APP_SECRET</code> (chave secreta do app),{" "}
-              <code>WHATSAPP_VERIFY_TOKEN</code> (uma senha que você inventa) e, para áudio,{" "}
-              <code>OPENAI_API_KEY</code>.
+              <code>WHATSAPP_VERIFY_TOKEN</code> (uma senha que você inventa) e, para ouvir áudios e
+              entender frases livres, <code>GEMINI_API_KEY</code> (Google Gemini, chave do Google AI
+              Studio) ou <code>OPENAI_API_KEY</code>.
             </li>
             <li>
               Publique a função <code>whatsapp-bot</code> (Lovable ou{" "}

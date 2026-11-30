@@ -238,3 +238,15 @@ export function parseQuestion(text: string): QuestionTopic | null {
   if (/\b(hoje|dia)\b/.test(s)) return "resumo_dia";
   return null;
 }
+
+/**
+ * Formas do mesmo celular brasileiro: o WhatsApp às vezes manda o número sem o 9 extra
+ * (55 + DDD + 8 dígitos). Usado para achar o contato cadastrado nas duas formas.
+ */
+export function phoneVariants(raw: string): string[] {
+  const p = raw.replace(/\D/g, "");
+  const out = [p];
+  if (p.startsWith("55") && p.length === 12 && /^[6-9]/.test(p.slice(4))) out.push(p.slice(0, 4) + "9" + p.slice(4));
+  if (p.startsWith("55") && p.length === 13 && p[4] === "9") out.push(p.slice(0, 4) + p.slice(5));
+  return out;
+}
