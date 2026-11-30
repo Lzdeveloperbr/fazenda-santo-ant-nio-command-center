@@ -248,6 +248,12 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 - Busca sem acento, capítulo por `?c=`, imprimir; funciona offline (vai no pacote do app).
 - Valores são referências gerais; não há dose de medicamento (teste garante). Cada capítulo aponta para a tela onde se registra.
 
+### Calendário automático e "Próximos 14 dias"
+
+- `src/lib/farm/reference-protocol.ts`: modelo de referência (prática comum) só com o quê e quando — porcas: reprodutiva 14 d após o parto, pré-parto −21 d, 1ª dose de leitoas −42 d, vermifugação −10 d; leitões: ferro e anticoccidiano (se indicado) no 3º dia, circovírus e Mycoplasma por volta do 21º dia. Sem produto nem dose.
+- Agenda › Protocolos: "Carregar" insere o que falta, aguardando validação; "Validar todos" com nome e CRMV. Só validados geram lembrete (agenda, "O que fazer hoje" e "Próximos 14 dias").
+- Tela inicial: aviso para ligar o calendário e quadro "Próximos 14 dias" (partos previstos, leitões, vacinas das porcas, desmames, cio/diagnóstico/maternidade), calculado pelas datas registradas (`buildUpcoming`).
+
 ## 4.10 Restauração de uma cópia de segurança
 
 A cópia nunca é aplicada sozinha pelo app, para não sobrescrever dados atuais. Procedimento para o responsável técnico:

@@ -133,3 +133,104 @@ export function buildTodayList(input: {
       a.title.localeCompare(b.title, "pt-BR", { numeric: true }),
   );
 }
+
+/** "Próximos dias": o que vem depois de hoje, agrupado, pelas datas registradas e protocolos. */
+export type UpcomingGroup = "partos" | "leitoes" | "vacinas" | "desmames" | "reproducao";
+export type UpcomingItem = {
+  id: string;
+  group: UpcomingGroup;
+  date: string;
+  inDays: number;
+  title: string;
+  detail: string | null;
+  estimated: boolean;
+  href: string;
+};
+export const UPCOMING_LABEL: Record<UpcomingGroup, string> = {
+  partos: "Próximos partos",
+  leitoes: "Leitões: ferro, vacinas e manejos",
+  vacinas: "Vacinas das porcas",
+  desmames: "Desmames",
+  reproducao: "Cio, diagnóstico e maternidade",
+};
+export const UPCOMING_ORDER: UpcomingGroup[] = [
+  "partos",
+  "leitoes",
+  "vacinas",
+  "desmames",
+  "reproducao",
+];
+const UP_KIND: Record<string, UpcomingGroup> = {
+  parto: "partos",
+  desmame: "desmames",
+  cio: "reproducao",
+  diagnostico: "reproducao",
+  transferencia: "reproducao",
+};
+const inDays = (date: string, today: string) =>
+  Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+
+export function buildUpcoming(input: {
+  today: string;
+  days: number;
+  agenda: (Agenda & { estimated?: boolean })[];
+  litterCells: LitterCellIn[];
+  sowCells: SowCellIn[];
+}): UpcomingItem[] {
+  const { today, days } = input;
+  const inside = (d: string | null): d is string => !!d && d > today && inDays(d, today) <= days;
+  const out: UpcomingItem[] = [];
+  const seen = new Set<string>();
+  for (const a of input.agenda) {
+    const group = UP_KIND[a.kind];
+    if (!group || a.done || !inside(a.date) || /^desmame realizado/i.test(a.title)) continue;
+    const key = `${group}|${a.title}|${a.date}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      id: `ag-${a.id}`,
+      group,
+      date: a.date,
+      inDays: inDays(a.date, today),
+      title: a.title,
+      detail: a.detail ?? null,
+      estimated: !!a.estimated,
+      href: a.href,
+    });
+  }
+  for (const c of input.litterCells) {
+    if (c.state !== "programada" || !inside(c.due)) continue;
+    out.push({
+      id: `lt-${c.litterId}-${c.colName}`,
+      group: "leitoes",
+      date: c.due,
+      inDays: inDays(c.due, today),
+      title:
+        c.kind === "ferro"
+          ? `${c.colName} nos leitões da ${c.sowTag}`
+          : c.kind === "vacina"
+            ? `Vacinar leitões da ${c.sowTag}: ${c.colName}`
+            : `${c.colName}: leitões da ${c.sowTag}`,
+      detail: `${c.offset}º dia de vida`,
+      estimated: false,
+      href: "/vacinas",
+    });
+  }
+  for (const c of input.sowCells) {
+    if (!["vence", "programada"].includes(c.state) || !inside(c.due)) continue;
+    out.push({
+      id: `sv-${c.sowId}-${c.colName}`,
+      group: "vacinas",
+      date: c.due,
+      inDays: inDays(c.due, today),
+      title: `Vacinar a ${c.sowTag}: ${c.colName}`,
+      detail: null,
+      estimated: false,
+      href: "/vacinas",
+    });
+  }
+  return out.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) || a.title.localeCompare(b.title, "pt-BR", { numeric: true }),
+  );
+}

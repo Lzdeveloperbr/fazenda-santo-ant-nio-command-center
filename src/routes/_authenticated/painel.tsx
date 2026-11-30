@@ -11,7 +11,8 @@ import {
 import { DashboardCommand } from "@/components/farm/DashboardCommand";
 import { QuickPanel } from "@/components/farm/Favorites";
 import { Onboarding } from "@/components/farm/Onboarding";
-import { TodayCard } from "@/components/farm/TodayCard";
+import { TodayCard, UpcomingCard } from "@/components/farm/TodayCard";
+import { ProtocolNudge } from "@/components/farm/ReferenceProtocol";
 import { CountUp } from "@/components/farm/motion";
 import {
   Activity,
@@ -276,6 +277,10 @@ function Dashboard() {
       </section>
 
       <TodayCard />
+
+      <UpcomingCard />
+
+      <ProtocolNudge />
 
       <QuickPanel />
 
