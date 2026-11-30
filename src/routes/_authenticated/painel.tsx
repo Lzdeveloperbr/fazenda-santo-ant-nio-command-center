@@ -11,6 +11,7 @@ import {
 import { DashboardCommand } from "@/components/farm/DashboardCommand";
 import { QuickPanel } from "@/components/farm/Favorites";
 import { Onboarding } from "@/components/farm/Onboarding";
+import { TodayCard } from "@/components/farm/TodayCard";
 import { CountUp } from "@/components/farm/motion";
 import {
   Activity,
@@ -274,54 +275,7 @@ function Dashboard() {
         </div>
       </section>
 
-      <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[.15em] text-muted-foreground">
-              Ação necessária
-            </p>
-            <h2 className="mt-1 text-lg font-bold">Agenda e alertas</h2>
-          </div>
-          <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-bold">
-            {alerts.length}
-          </span>
-        </div>
-        {alerts.length === 0 ? (
-          <div className="mt-6 rounded-xl bg-muted/50 p-5 text-center">
-            <CheckCircle2 className="mx-auto h-7 w-7 text-emerald-600" />
-            <p className="mt-2 text-sm font-semibold">Nenhum alerta identificado</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Isso considera somente as tarefas e previsões cadastradas.
-            </p>
-          </div>
-        ) : (
-          <ul className="mt-3 divide-y">
-            {alerts.slice(0, 7).map((alert) => (
-              <li key={alert.id}>
-                <Link to={alert.href} className="flex items-center gap-3 py-3">
-                  <span
-                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${alert.critical ? "bg-red-500" : "bg-amber-500"}`}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{alert.title}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {alert.detail}
-                    </span>
-                  </span>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        <Link
-          to="/tarefas"
-          className="mt-3 flex items-center justify-between rounded-xl border px-3 py-2.5 text-sm font-semibold transition hover:bg-muted"
-        >
-          <span>Ver rotina completa</span>
-          <ArrowRight className="h-4 w-4" />
-        </Link>
-      </section>
+      <TodayCard />
 
       <QuickPanel />
 

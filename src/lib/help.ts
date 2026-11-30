@@ -170,6 +170,17 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "o-que-fazer-hoje",
+    area: "Começo",
+    title: "O que fazer hoje (tela inicial)",
+    link: "/painel",
+    steps: [
+      "No topo da tela inicial aparece a lista do dia: ferro e vacinas dos leitões, vacinas das porcas, desmames, diagnósticos, partos previstos e tarefas.",
+      "O que está atrasado vem primeiro, em vermelho. Toque no item para abrir a tela e registrar.",
+      "A lista sai dos registros e dos protocolos do veterinário. Quando não há nada para fazer, o quadro não aparece.",
+    ],
+  },
+  {
     id: "relatorios",
     area: "Gestão",
     title: "Relatórios e exportação",
