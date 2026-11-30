@@ -1,0 +1,259 @@
+// Ponte WhatsApp → site da Fazenda Santo Antônio, rodando no Termux (Android) com Baileys.
+//
+// O que faz:
+//  - Conecta no SEU WhatsApp como "aparelho conectado" (código de pareamento, sem QR).
+//  - Repassa ao bot do site só: o que você escreve na conversa "Você" (mensagem para mim)
+//    e o que os números de ALLOWED mandam para você. Nenhuma outra conversa sai do celular.
+//  - O site entende (regras + IA), responde o resumo e só grava depois do "SIM".
+//
+// Atenção: o Baileys não é oficial do WhatsApp. O WhatsApp pode bloquear números que usam
+// automação não oficial. Use com moderação e por sua conta.
+import makeWASocket, {
+  Browsers,
+  DisconnectReason,
+  downloadMediaMessage,
+  fetchLatestBaileysVersion,
+  isJidGroup,
+  jidNormalizedUser,
+  normalizeMessageContent,
+  useMultiFileAuthState,
+} from "baileys";
+import pino from "pino";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const AUTH_DIR = join(HERE, "auth");
+
+// ---------- configuração (.env) ----------
+function loadEnv() {
+  const file = join(HERE, ".env");
+  if (!existsSync(file)) return;
+  for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
+    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+  }
+}
+loadEnv();
+
+const digits = (s) => String(s ?? "").replace(/\D/g, "");
+/** Celular brasileiro com e sem o 9 extra. */
+function variants(p) {
+  const out = [p];
+  if (p.startsWith("55") && p.length === 12 && /^[6-9]/.test(p.slice(4)))
+    out.push(p.slice(0, 4) + "9" + p.slice(4));
+  if (p.startsWith("55") && p.length === 13 && p[4] === "9") out.push(p.slice(0, 4) + p.slice(5));
+  return out;
+}
+
+const CFG = {
+  url: String(process.env.FUNCTION_URL ?? "").trim(),
+  secret: String(process.env.BRIDGE_SECRET ?? "").trim(),
+  phone: digits(process.env.PHONE),
+  allowed: new Set(
+    String(process.env.ALLOWED ?? "")
+      .split(",")
+      .map(digits)
+      .filter(Boolean)
+      .flatMap(variants),
+  ),
+  selfChat: String(process.env.SELF_CHAT ?? "1") !== "0",
+};
+
+function fail(msg) {
+  console.error(`\n❌ ${msg}\n   Abra o arquivo de configuração com:  nano .env\n`);
+  process.exit(2); // 2 = parar (o iniciar.sh não reinicia)
+}
+if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/whatsapp-bot$/.test(CFG.url))
+  fail("FUNCTION_URL inválida no .env.");
+if (CFG.secret.length < 24)
+  fail("BRIDGE_SECRET precisa ter pelo menos 24 caracteres (a mesma senha do Supabase).");
+if (CFG.phone.length < 12 || CFG.phone.length > 13)
+  fail("PHONE precisa ser o seu número com DDI e DDD (ex.: 55 + DDD + número).");
+
+const log = pino({ level: "silent" });
+const say = (...a) => console.log(new Date().toLocaleTimeString("pt-BR"), ...a);
+
+// ---------- envio ao site ----------
+async function forward(payload) {
+  let last = "";
+  for (let tent = 1; tent <= 3; tent++) {
+    try {
+      const r = await fetch(CFG.url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-bridge-secret": CFG.secret },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (r.status === 403)
+        return ["⚠️ A senha da ponte não confere com a do site (BRIDGE_SECRET)."];
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const body = await r.json();
+      return Array.isArray(body.replies) ? body.replies.map(String) : [];
+    } catch (e) {
+      last = e?.message ?? String(e);
+      await new Promise((res) => setTimeout(res, tent * 3000));
+    }
+  }
+  say("Falha ao falar com o site:", last);
+  return ["⚠️ Não consegui falar com o site agora (sem internet?). Mande de novo daqui a pouco."];
+}
+
+// ---------- WhatsApp ----------
+const BOT_TAG = "🐷 *Bot da granja*";
+const STARTED_AT = Math.floor(Date.now() / 1000);
+const sentByBot = new Set();
+const remember = (id) => {
+  if (!id) return;
+  sentByBot.add(id);
+  if (sentByBot.size > 500) sentByBot.delete(sentByBot.values().next().value);
+};
+let queue = Promise.resolve();
+let pairingAsked = false;
+
+async function phoneOf(sock, jid) {
+  if (!jid) return "";
+  if (jid.endsWith("@s.whatsapp.net")) return digits(jid.split("@")[0].split(":")[0]);
+  if (jid.endsWith("@lid")) {
+    try {
+      const pn = await sock.signalRepository?.lidMapping?.getPNForLID(jid);
+      if (pn) return digits(pn.split("@")[0].split(":")[0]);
+    } catch {
+      /* sem mapeamento ainda */
+    }
+  }
+  return "";
+}
+
+async function onMessage(sock, m) {
+  const chat = m.key.remoteJid ?? "";
+  if (!m.message || isJidGroup(chat) || chat === "status@broadcast" || chat.endsWith("@newsletter"))
+    return;
+  if (sentByBot.has(m.key.id)) return;
+  // Só mensagens novas (não reprocessa histórico ao reconectar).
+  const t = m.messageTimestamp;
+  const ts = t && typeof t === "object" ? (t.toNumber?.() ?? Number(t.low)) : Number(t ?? 0);
+  if (ts && ts < STARTED_AT - 120) return;
+
+  const me = CFG.phone;
+  const myLid = sock.user?.lid ? jidNormalizedUser(sock.user.lid) : "";
+  const chatPhone = (await phoneOf(sock, chat)) || (await phoneOf(sock, m.key.remoteJidAlt));
+  const isSelf = variants(me).includes(chatPhone) || (myLid && jidNormalizedUser(chat) === myLid);
+
+  let from;
+  if (m.key.fromMe) {
+    if (!isSelf || !CFG.selfChat) return; // o que você manda para outras pessoas não sai do celular
+    from = me;
+  } else {
+    if (!chatPhone || !CFG.allowed.has(chatPhone)) return; // só números liberados
+    from = chatPhone;
+  }
+
+  const content = normalizeMessageContent(m.message);
+  const text = content?.conversation ?? content?.extendedTextMessage?.text ?? "";
+  if (text.startsWith(BOT_TAG)) return; // resposta do próprio bot
+  const audio = content?.audioMessage;
+  let payload;
+  if (audio) {
+    if ((audio.seconds ?? 0) > 180) {
+      await reply(sock, chat, m, "Áudio muito longo. Mande até 3 minutos, por favor.");
+      return;
+    }
+    const buf = await downloadMediaMessage(
+      m,
+      "buffer",
+      {},
+      { logger: log, reuploadRequest: sock.updateMediaMessage },
+    );
+    payload = {
+      from,
+      id: m.key.id,
+      type: "audio",
+      audio_base64: buf.toString("base64"),
+      mime: audio.mimetype || "audio/ogg",
+    };
+  } else if (text.trim()) {
+    payload = { from, id: m.key.id, type: "text", text };
+  } else {
+    payload = { from, id: m.key.id, type: "other" };
+  }
+
+  say(`📩 ${isSelf ? "Você" : "+" + from}: ${audio ? "🎤 áudio" : text.slice(0, 80)}`);
+  if (!isSelf) await sock.readMessages([m.key]).catch(() => {});
+  await sock.sendPresenceUpdate("composing", chat).catch(() => {});
+  const replies = await forward(payload);
+  for (const r of replies) await reply(sock, chat, m, r);
+  await sock.sendPresenceUpdate("paused", chat).catch(() => {});
+}
+
+async function reply(sock, chat, quoted, text) {
+  const sent = await sock.sendMessage(chat, { text: `${BOT_TAG}\n${text}` }, { quoted });
+  remember(sent?.key?.id);
+  say(`↪️  ${text.split("\n")[0].slice(0, 80)}`);
+}
+
+async function start() {
+  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  const sock = makeWASocket({
+    ...(version ? { version } : {}),
+    auth: state,
+    logger: log,
+    browser: Browsers.ubuntu("Chrome"),
+    markOnlineOnConnect: false,
+    syncFullHistory: false,
+  });
+  sock.ev.on("creds.update", saveCreds);
+
+  sock.ev.on("connection.update", async ({ connection, lastDisconnect, qr }) => {
+    if (qr && !state.creds.registered && !pairingAsked) {
+      pairingAsked = true;
+      try {
+        const code = await sock.requestPairingCode(CFG.phone);
+        const pretty = code?.match(/.{1,4}/g)?.join("-") ?? code;
+        console.log("\n==============================================");
+        console.log(`  CÓDIGO DE PAREAMENTO:  ${pretty}`);
+        console.log("==============================================");
+        console.log("No celular: WhatsApp › ⋮ › Aparelhos conectados › Conectar aparelho");
+        console.log("› Conectar com número de telefone › digite o código acima.\n");
+      } catch (e) {
+        pairingAsked = false;
+        say("Não consegui pedir o código:", e?.message ?? e);
+      }
+    }
+    if (connection === "open") {
+      pairingAsked = false;
+      say(
+        `✅ Conectado como +${CFG.phone}. Liberados: ${process.env.ALLOWED || "nenhum"}${CFG.selfChat ? ' + conversa "Você"' : ""}.`,
+      );
+    }
+    if (connection === "close") {
+      const code = lastDisconnect?.error?.output?.statusCode;
+      if (code === DisconnectReason.loggedOut) {
+        console.error(
+          "\n❌ Desconectado pelo celular. Apague a pasta auth (rm -rf auth) e rode de novo para parear.\n",
+        );
+        process.exit(2);
+      }
+      say(`Conexão caiu (${code ?? "?"}). Reconectando em 5 s…`);
+      setTimeout(() => start().catch((e) => say("Erro ao reconectar:", e?.message ?? e)), 5000);
+    }
+  });
+
+  sock.ev.on("messages.upsert", ({ messages, type }) => {
+    if (type !== "notify" && type !== "append") return;
+    for (const m of messages) {
+      queue = queue
+        .then(() => onMessage(sock, m))
+        .catch((e) => say("Erro na mensagem:", e?.message ?? e));
+    }
+  });
+}
+
+process.on("unhandledRejection", (e) => say("Erro:", e?.message ?? e));
+export { onMessage };
+if (process.env.FSA_NO_START !== "1") {
+  say("Iniciando a ponte do WhatsApp da Fazenda Santo Antônio…");
+  start();
+}
