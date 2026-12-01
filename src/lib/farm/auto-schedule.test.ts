@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { autoSchedule, cycleTimeline } from "./auto-schedule";
+
+const tag = () => "10";
+describe("calendário automático", () => {
+  it("cobertura 01/08 → maternidade 18/11 e parto 23/11", () => {
+    const t = cycleTimeline("2026-08-01");
+    expect(t.find((s) => s.key === "mat")?.date).toBe("2026-11-18");
+    expect(t.find((s) => s.key === "parto")?.date).toBe("2026-11-23");
+  });
+  it("ferro no 3º dia após o parto", () => {
+    const items = autoSchedule(
+      [],
+      [{ id: "l", sow_id: "s", farrowing_date: "2026-11-27", status: "maternidade" }],
+      tag,
+      "2026-11-30",
+    );
+    expect(items.find((i) => i.id === "l-ferro")).toMatchObject({
+      date: "2026-11-30",
+      status: "hoje",
+    });
+  });
+  it("não pede diagnóstico já feito", () => {
+    const c = {
+      id: "c",
+      sow_id: "s",
+      breeding_date: "2026-11-01",
+      cycle_status: "ativo",
+      pregnancy_check: "positivo",
+      heat_check: "nao_apresentou",
+    };
+    expect(autoSchedule([c], [], tag, "2026-11-30").some((i) => i.id === "c-diag")).toBe(false);
+  });
+});
+
+describe("calendário automático: protocolo do veterinário e o que já foi feito", () => {
+  const proto = (o: Record<string, unknown>) => ({
+    id: "p",
+    name: "Ferro injetável",
+    product: null,
+    kind: "ferro",
+    target: "leitegada",
+    anchor: "nascimento",
+    offset_days: 2,
+    active: true,
+    validated_at: "2026-11-01",
+    ...o,
+  });
+  const lit = { id: "l", sow_id: "s", farrowing_date: "2026-11-27", status: "maternidade" };
+  it("protocolo validado troca a data de referência", () => {
+    const items = autoSchedule([], [lit], tag, "2026-11-30", 14, 7, { protocols: [proto({})] });
+    expect(items.some((i) => i.id === "l-ferro")).toBe(false);
+    expect(items.find((i) => i.id === "l-pp")).toMatchObject({
+      date: "2026-11-29",
+      status: "atrasado",
+    });
+  });
+  it("protocolo sem validação não vale", () => {
+    const items = autoSchedule([], [lit], tag, "2026-11-30", 14, 7, {
+      protocols: [proto({ validated_at: null })],
+    });
+    expect(items.some((i) => i.id === "l-ferro")).toBe(true);
+  });
+  it("some depois de registrado", () => {
+    const items = autoSchedule([], [lit], tag, "2026-11-30", 14, 7, {
+      protocols: [proto({})],
+      litterMeds: [
+        { litter_id: "l", product_name: "ferro injetável", administration_start: "2026-11-29" },
+      ],
+    });
+    expect(items.some((i) => i.id === "l-pp")).toBe(false);
+    const ref = autoSchedule([], [lit], tag, "2026-11-30", 14, 7, {
+      piglets: [{ litter_id: "l", status: "ativo", iron_date: "2026-11-29" }],
+    });
+    expect(ref.some((i) => i.id === "l-ferro")).toBe(false);
+  });
+  it("vacina pré-parto da porca: referência 21 dias antes, some com vacina registrada no fim da gestação", () => {
+    const c = {
+      id: "c",
+      sow_id: "s",
+      breeding_date: "2026-09-01",
+      cycle_status: "ativo",
+      pregnancy_check: "positivo",
+      heat_check: "nao_apresentou",
+    };
+    const a = autoSchedule([c], [], tag, "2026-12-02", 14, 7);
+    expect(a.find((i) => i.id === "c-vac")).toMatchObject({
+      date: "2026-12-03",
+      action: { type: "sow_vaccine" },
+    });
+    const b = autoSchedule([c], [], tag, "2026-12-02", 14, 7, {
+      sowVaccines: [{ sow_id: "s", vaccine_name: "Qualquer", vaccination_date: "2026-11-30" }],
+    });
+    expect(b.some((i) => i.id === "c-vac")).toBe(false);
+  });
+  it("gestação configurada muda o parto previsto", () => {
+    expect(cycleTimeline("2026-08-01", 115).find((s) => s.key === "parto")?.date).toBe(
+      "2026-11-24",
+    );
+  });
+});

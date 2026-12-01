@@ -141,7 +141,7 @@ export function ReferenceProtocolPanel() {
 export function ProtocolNudge() {
   const protos = useQuery({ ...healthProtocolsQuery, retry: false });
   if (!protos.data) return null;
-  const missing = missingReference(protos.data).length === REFERENCE_PROTOCOL.length;
+  const missing = !protos.data.some((p) => p.active);
   const pending = protos.data.filter((p) => p.active && !p.validated_at).length;
   if (!missing && !pending) return null;
   return (

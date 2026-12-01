@@ -10,8 +10,8 @@ import {
 } from "@/lib/farm/period";
 import { DashboardCommand } from "@/components/farm/DashboardCommand";
 import { QuickPanel } from "@/components/farm/Favorites";
-import { Onboarding } from "@/components/farm/Onboarding";
-import { TodayCard, UpcomingCard } from "@/components/farm/TodayCard";
+import { AutoSchedule } from "@/components/farm/AutoSchedule";
+import { TodayCard } from "@/components/farm/TodayCard";
 import { ProtocolNudge } from "@/components/farm/ReferenceProtocol";
 import { CountUp } from "@/components/farm/motion";
 import {
@@ -248,10 +248,6 @@ function Dashboard() {
             <h1 className="mt-4 text-2xl font-extrabold leading-tight tracking-tight sm:text-4xl">
               Central de comando <span className="text-[#E3C77F]">da suinocultura</span>
             </h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-white/75">
-              Uma visão clara do plantel, dos próximos manejos e dos resultados registrados. Os
-              números abaixo vêm dos dados da granja.
-            </p>
             <p className="mt-5 text-xs font-medium capitalize text-white/55">
               {new Date().toLocaleDateString("pt-BR", {
                 weekday: "long",
@@ -276,15 +272,13 @@ function Dashboard() {
         </div>
       </section>
 
-      <TodayCard />
-
-      <UpcomingCard />
+      <AutoSchedule />
 
       <ProtocolNudge />
 
-      <QuickPanel />
+      <TodayCard />
 
-      <Onboarding />
+      <QuickPanel />
 
       <div className="flex items-end justify-between gap-3">
         <div>

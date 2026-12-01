@@ -1,0 +1,336 @@
+/**
+ * Calendário automático: gera os manejos a partir da data da cobertura (matriz) e da
+ * data do parto (leitegada). Nada é gravado aqui.
+ * - Vacinas, ferro e vermífugo seguem os protocolos VALIDADOS pelo veterinário quando
+ *   existem; sem protocolo, usa datas de referência geral (marcadas como referência).
+ * - O que já foi registrado (vacina na porca no ciclo, ferro/vacina na leitegada) some.
+ */
+import { addDays, daysBetween } from "./gestation";
+
+export type AutoStep = { offset: number; title: string; detail: string; key: string };
+
+/** Dias contados a partir da cobertura/inseminação (gestação padrão de 114 dias). */
+export const SOW_STEPS: AutoStep[] = [
+  {
+    key: "cio",
+    offset: 18,
+    title: "Observar retorno ao cio",
+    detail: "Observar do dia 18 ao 21. Se não voltar ao cio, provável gestação.",
+  },
+  {
+    key: "diag",
+    offset: 28,
+    title: "Diagnóstico de gestação",
+    detail: "Ultrassom ou confirmação entre 28 e 35 dias.",
+  },
+  {
+    key: "vac",
+    offset: 93,
+    title: "Vacina pré-parto",
+    detail:
+      "Referência: cerca de 21 dias antes do parto (leitoas: 1ª dose ~42 dias antes). Vacina e dia: veterinário.",
+  },
+  {
+    key: "verm",
+    offset: 104,
+    title: "Vermífugo antes da maternidade",
+    detail: "Referência: cerca de 10 dias antes do parto.",
+  },
+  {
+    key: "mat",
+    offset: 109,
+    title: "Levar para a maternidade",
+    detail: "Lavar a matriz e a baia; levar cerca de 5 dias antes do parto.",
+  },
+  {
+    key: "parto",
+    offset: 114,
+    title: "Parto previsto",
+    detail: "Gestação média de 114 dias (pode variar de 112 a 117).",
+  },
+];
+
+/** Dias contados a partir do parto. */
+export const LITTER_STEPS: AutoStep[] = [
+  {
+    key: "colostro",
+    offset: 0,
+    title: "Colostro e aquecimento",
+    detail: "Garantir que todos mamem nas primeiras horas; escamoteador aquecido.",
+  },
+  {
+    key: "ferro",
+    offset: 3,
+    title: "Aplicar ferro nos leitões",
+    detail: "Ferro injetável do dia 1 ao 3 de vida.",
+  },
+  {
+    key: "castra",
+    offset: 5,
+    title: "Castração dos machos",
+    detail: "Fazer até o 7º dia de vida.",
+  },
+  {
+    key: "vac",
+    offset: 21,
+    title: "Vacina dos leitões",
+    detail: "Referência: circovírus e micoplasma por volta de 21 dias.",
+  },
+  { key: "desmame", offset: 24, title: "Desmame", detail: "Entre 21 e 28 dias de vida." },
+];
+
+/** O que o botão "Feito" registra. */
+export type AutoAction =
+  | { type: "sow_vaccine"; sowId: string; name: string }
+  | {
+      type: "litter";
+      litterId: string;
+      sowId: string;
+      kind: "vacina" | "ferro" | "medicacao";
+      name: string;
+    };
+
+export type AutoItem = {
+  id: string;
+  date: string;
+  title: string;
+  detail: string;
+  who: string;
+  href: "/gestacao" | "/maternidade";
+  status: "atrasado" | "hoje" | "proximo";
+  action?: AutoAction;
+};
+
+type Cycle = {
+  id: string;
+  sow_id: string;
+  breeding_date: string;
+  cycle_status: string;
+  pregnancy_check: string;
+  heat_check: string;
+};
+type Lit = { id: string; sow_id: string; farrowing_date: string; status: string };
+type Proto = {
+  id: string;
+  name: string;
+  product: string | null;
+  kind: string;
+  target: string;
+  anchor: string;
+  offset_days: number;
+  active: boolean;
+  validated_at: string | null;
+};
+export type AutoOptions = {
+  gestationDays?: number;
+  protocols?: Proto[];
+  sowVaccines?: { sow_id: string | null; vaccine_name: string; vaccination_date: string }[];
+  litterVaccines?: { litter_id: string | null; vaccine_name: string; vaccination_date: string }[];
+  litterMeds?: { litter_id: string | null; product_name: string; administration_start: string }[];
+  piglets?: { litter_id: string; status: string; iron_date: string | null }[];
+};
+
+const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
+const label = (p: Proto) => p.product?.trim() || p.name;
+const names = (p: Proto) => new Set([p.name, p.product].filter((x): x is string => !!x).map(norm));
+const SOW_KINDS = ["vacina", "vermifugacao"];
+const LITTER_KINDS = ["vacina", "ferro", "medicacao"];
+
+export function autoSchedule(
+  cycles: Cycle[],
+  litters: Lit[],
+  tag: (sowId: string) => string,
+  today: string,
+  ahead = 14,
+  back = 7,
+  opts: AutoOptions = {},
+): AutoItem[] {
+  const gest = opts.gestationDays ?? 114;
+  const valid = (opts.protocols ?? []).filter((p) => p.active && p.validated_at);
+  const sowProtos = valid.filter(
+    (p) =>
+      p.target === "matriz" &&
+      SOW_KINDS.includes(p.kind) &&
+      (p.anchor === "parto" || p.anchor === "cobertura"),
+  );
+  const litterProtos = valid.filter(
+    (p) =>
+      p.target === "leitegada" &&
+      LITTER_KINDS.includes(p.kind) &&
+      (p.anchor === "parto" || p.anchor === "nascimento"),
+  );
+  const out: AutoItem[] = [];
+  const push = (
+    id: string,
+    base: string,
+    s: AutoStep,
+    who: string,
+    href: AutoItem["href"],
+    action?: AutoAction,
+    stepBack = back,
+  ) => {
+    const date = addDays(base, s.offset);
+    const d = daysBetween(today, date);
+    if (d > ahead || d < -stepBack) return;
+    out.push({
+      id: `${id}-${s.key}`,
+      date,
+      title: s.title,
+      detail: s.detail,
+      who,
+      href,
+      status: d < 0 ? "atrasado" : d === 0 ? "hoje" : "proximo",
+      ...(action ? { action } : {}),
+    });
+  };
+
+  for (const c of cycles) {
+    if (c.cycle_status !== "ativo") continue;
+    const who = "Matriz " + tag(c.sow_id);
+    const mine = (opts.sowVaccines ?? []).filter(
+      (v) => v.sow_id === c.sow_id && v.vaccination_date >= c.breeding_date,
+    );
+    for (const s of SOW_STEPS) {
+      if (s.key === "cio" && c.heat_check !== "pendente") continue;
+      if (s.key === "diag" && c.pregnancy_check !== "pendente") continue;
+      if (s.key === "vac" || s.key === "verm") {
+        if (sowProtos.length) continue; // o protocolo do veterinário manda
+        if (s.key === "vac") {
+          // Referência: some quando houver vacina registrada no fim da gestação deste ciclo.
+          if (mine.some((v) => v.vaccination_date >= addDays(c.breeding_date, 60))) continue;
+          push(c.id, c.breeding_date, s, who, "/gestacao", {
+            type: "sow_vaccine",
+            sowId: c.sow_id,
+            name: "Vacina pré-parto",
+          });
+          continue;
+        }
+      }
+      const offset =
+        s.key === "parto"
+          ? gest
+          : s.key === "mat"
+            ? gest - 5
+            : s.key === "vac"
+              ? gest - 21
+              : s.key === "verm"
+                ? gest - 10
+                : s.offset;
+      push(c.id, c.breeding_date, { ...s, offset }, who, "/gestacao");
+    }
+    for (const p of sowProtos) {
+      const offset = p.anchor === "parto" ? gest + p.offset_days : p.offset_days;
+      if (p.kind === "vacina" && mine.some((v) => names(p).has(norm(v.vaccine_name)))) continue;
+      push(
+        c.id,
+        c.breeding_date,
+        { key: `p${p.id}`, offset, title: label(p), detail: "Protocolo do veterinário." },
+        who,
+        "/gestacao",
+        p.kind === "vacina" ? { type: "sow_vaccine", sowId: c.sow_id, name: label(p) } : undefined,
+      );
+    }
+  }
+
+  for (const l of litters) {
+    if (l.status !== "maternidade") continue;
+    const who = "Leitegada da " + tag(l.sow_id);
+    const vacs = (opts.litterVaccines ?? []).filter(
+      (v) => v.litter_id === l.id && v.vaccination_date >= l.farrowing_date,
+    );
+    const meds = (opts.litterMeds ?? []).filter(
+      (m) => m.litter_id === l.id && m.administration_start >= l.farrowing_date,
+    );
+    const alive = (opts.piglets ?? []).filter((p) => p.litter_id === l.id && p.status === "ativo");
+    const allIron = alive.length > 0 && alive.every((p) => p.iron_date);
+    const appliedName = (set: Set<string>) =>
+      vacs.some((v) => set.has(norm(v.vaccine_name))) ||
+      meds.some((m) => set.has(norm(m.product_name)));
+    for (const s of LITTER_STEPS) {
+      if (s.key === "ferro") {
+        if (litterProtos.some((p) => p.kind === "ferro")) continue;
+        if (allIron || meds.some((m) => norm(m.product_name).includes("ferro"))) continue;
+        push(l.id, l.farrowing_date, s, who, "/maternidade", {
+          type: "litter",
+          litterId: l.id,
+          sowId: l.sow_id,
+          kind: "ferro",
+          name: "Ferro",
+        });
+        continue;
+      }
+      if (s.key === "vac") {
+        if (litterProtos.some((p) => p.kind === "vacina")) continue;
+        if (vacs.some((v) => v.vaccination_date >= addDays(l.farrowing_date, 14))) continue;
+        push(l.id, l.farrowing_date, s, who, "/maternidade", {
+          type: "litter",
+          litterId: l.id,
+          sowId: l.sow_id,
+          kind: "vacina",
+          name: "Vacina dos leitões",
+        });
+        continue;
+      }
+      // Colostro só no dia; o resto com a janela normal.
+      push(
+        l.id,
+        l.farrowing_date,
+        s,
+        who,
+        "/maternidade",
+        undefined,
+        s.key === "colostro" ? 0 : back,
+      );
+    }
+    for (const p of litterProtos) {
+      if (appliedName(names(p)) || (p.kind === "ferro" && allIron)) continue;
+      push(
+        l.id,
+        l.farrowing_date,
+        {
+          key: `p${p.id}`,
+          offset: p.offset_days,
+          title: label(p),
+          detail: `Protocolo do veterinário · ${p.offset_days}º dia de vida.`,
+        },
+        who,
+        "/maternidade",
+        {
+          type: "litter",
+          litterId: l.id,
+          sowId: l.sow_id,
+          kind: p.kind as "vacina" | "ferro" | "medicacao",
+          name: label(p),
+        },
+      );
+    }
+  }
+  return out.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) || a.who.localeCompare(b.who, "pt-BR", { numeric: true }),
+  );
+}
+
+/** Linha do tempo completa de um ciclo (para mostrar na ficha). */
+export function cycleTimeline(breedingDate: string, gestationDays = 114) {
+  const farrow = addDays(breedingDate, gestationDays);
+  return [
+    ...SOW_STEPS.map((s) => {
+      const offset =
+        s.key === "parto"
+          ? gestationDays
+          : s.key === "mat"
+            ? gestationDays - 5
+            : s.key === "vac"
+              ? gestationDays - 21
+              : s.key === "verm"
+                ? gestationDays - 10
+                : s.offset;
+      return { ...s, offset, date: addDays(breedingDate, offset) };
+    }),
+    ...LITTER_STEPS.filter((s) => s.offset > 0).map((s) => ({
+      ...s,
+      date: addDays(farrow, s.offset),
+    })),
+  ];
+}

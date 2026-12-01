@@ -4,6 +4,17 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Baby, CheckCircle2, Ear, HeartHandshake } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+
+type Fns = Database["public"]["Functions"];
+type Nullable<T> = { [K in keyof T]: T[K] | null };
+/** As funções SQL aceitam null nos campos opcionais; os tipos gerados não mostram isso. */
+const flow = <
+  F extends "flow_register_breeding" | "flow_register_farrowing" | "flow_register_weaning",
+>(
+  fn: F,
+  args: Nullable<Fns[F]["Args"]>,
+) => supabase.rpc(fn, args as Fns[F]["Args"]);
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Field, selectCls } from "@/components/farm/FormDialog";
 import { Wizard } from "@/components/farm/Wizard";
@@ -192,7 +203,7 @@ function BreedingFlow({ onDone }: { onDone: DoneFn }) {
     }
     setBusy(true);
     setError(null);
-    const { error: e } = await supabase.rpc("flow_register_breeding", {
+    const { error: e } = await flow("flow_register_breeding", {
       p_sow_id: f.sowId,
       p_date: f.date,
       p_time: f.time || null,
@@ -418,7 +429,7 @@ function FarrowingFlow({ onDone }: { onDone: DoneFn }) {
       colostrum_checked: p.colostrum === "" ? null : p.colostrum === "sim",
       iron_date: p.iron ? f.date : null,
     }));
-    const { data, error: e } = await supabase.rpc("flow_register_farrowing", {
+    const { data, error: e } = await flow("flow_register_farrowing", {
       p_breeding_id: f.breedingId,
       p_date: f.date,
       p_start: f.start || null,
@@ -784,7 +795,7 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
     }
     setBusy(true);
     setError(null);
-    const { data, error: e } = await supabase.rpc("flow_register_weaning", {
+    const { data, error: e } = await flow("flow_register_weaning", {
       p_litter_id: f.litterId,
       p_date: f.date,
       p_males: num(f.males),

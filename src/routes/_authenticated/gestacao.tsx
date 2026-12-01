@@ -1,3 +1,4 @@
+import { AutoSchedule } from "@/components/farm/AutoSchedule";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -81,7 +82,9 @@ function Gestacao() {
     </div>
     <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Pesquisar brinco, nome, reprodutor, data de cobertura ou de parto (dd/mm/aaaa)…" className="h-11" />
 
-    <Tabs defaultValue="painel">
+    <>
+    <AutoSchedule only="/gestacao" />
+    <Tabs defaultValue="painel" className="mt-4">
       <div className="-mx-4 overflow-x-auto px-4 pb-1"><TabsList className="h-auto w-max flex-nowrap">{[["painel","Painel"],["cio","Retorno ao cio"],["dx","Diagnóstico"],["gestantes","Gestantes"],["partos","Partos previstos"],["calendario","Calendário"],["vazias","Vazias e descartadas"],["ocorrencias","Perdas"],["historico","Histórico"],["observacao-cio","Cio (início/fim)"],["semen","Sêmen"],["reprodutores","Reprodutores"],["indicadores","Indicadores e relatórios"],["config","Configurações"]].map(([v, l]) => <TabsTrigger key={v} value={v!} className="py-2">{l}</TabsTrigger>)}</TabsList></div>
 
       <TabsContent value="painel" className="space-y-6">
@@ -129,6 +132,7 @@ function Gestacao() {
 
       <TabsContent value="config"><FarmSettingsForm /></TabsContent>
     </Tabs>
+    </>
   </div>;
 }
 
