@@ -90,6 +90,7 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
   const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
   const items = autoSchedule(cycles.data ?? [], litters.data ?? [], tag, today, 14, 7, {
     gestationDays: settings.data?.gestation.gestationDays ?? 114,
+    weaningAgeDays: settings.data?.weaningAgeDays ?? 21,
     protocols: protos.data ?? [],
     sowVaccines: sowVacs.data ?? [],
     litterVaccines: health.data?.vacs ?? [],

@@ -1,0 +1,97 @@
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { CalendarDays, ChevronRight } from "lucide-react";
+import { addDaysISO, fmtDate, littersQuery, livePiglets, sowsQuery, todayISO } from "@/lib/farm";
+import { farmSettingsQuery } from "@/lib/farm/farm-settings";
+import { DEFAULT_WEANING_AGE, nextWeekday, weaningList } from "@/lib/farm/weaning-day";
+
+/** Tela inicial: porcas que vão desmamar na quinta-feira (dia de desmame da granja). */
+export function WeaningThursday() {
+  const today = todayISO();
+  const litters = useQuery(littersQuery);
+  const sows = useQuery(sowsQuery);
+  const settings = useQuery({ ...farmSettingsQuery, retry: false });
+  const minAge = settings.data?.weaningAgeDays ?? DEFAULT_WEANING_AGE;
+  const all = litters.data ?? [];
+  if (!all.some((l) => l.status === "maternidade")) return null;
+  const day = nextWeekday(today);
+  const list = weaningList(all, day, minAge);
+  const nextDay = addDaysISO(day, 7);
+  const nextList = weaningList(all, nextDay, minAge).filter(
+    (n) => !list.some((i) => i.litter.id === n.litter.id),
+  );
+  const nextCount = nextList.length;
+  const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
+  const piglets = list.reduce((a, i) => a + livePiglets(i.litter), 0);
+  const isToday = day === today;
+
+  return (
+    <section className="rounded-2xl border border-primary/30 bg-card p-4 shadow-sm sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            <CalendarDays className="h-5 w-5 text-primary" />
+            {isToday
+              ? "Desmame de hoje (quinta)"
+              : `Desmame de quinta-feira, ${fmtDate(day).slice(0, 5)}`}
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Leitegadas com {minAge} dias ou mais na quinta. As mais novas ficam para a quinta
+            seguinte.
+          </p>
+        </div>
+        <span className="rounded-full bg-primary/15 px-2.5 py-1 text-sm font-bold text-primary">
+          {list.length}
+        </span>
+      </div>
+      {list.length ? (
+        <>
+          <ul className="mt-3 divide-y">
+            {list.map(({ litter, age }) => (
+              <li key={litter.id}>
+                <Link
+                  to="/matrizes/$sowId"
+                  params={{ sowId: litter.sow_id }}
+                  className="flex items-center gap-3 py-2.5"
+                >
+                  <span className="min-w-[4.5rem] font-mono text-lg font-bold">
+                    {tag(litter.sow_id)}
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm">
+                    <b>{livePiglets(litter)} leitões</b>
+                    <span className="block text-xs text-muted-foreground">
+                      {age} dias na quinta · parto {fmtDate(litter.farrowing_date)}
+                      {age > minAge + 7 ? " · passou da quinta anterior" : ""}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 rounded-xl bg-muted/60 px-3 py-2 text-sm">
+            Total: <b>{list.length} porca(s)</b> e <b>{piglets} leitões</b> para desmamar.
+            {nextCount > 0 && (
+              <span className="block text-xs text-muted-foreground">
+                Quinta seguinte ({fmtDate(nextDay).slice(0, 5)}):{" "}
+                {nextList.map((n) => tag(n.litter.sow_id)).join(", ")}.
+              </span>
+            )}
+          </p>
+        </>
+      ) : (
+        <p className="mt-3 rounded-xl bg-muted/50 p-3 text-sm text-muted-foreground">
+          Nenhuma porca com idade de desmame nesta quinta.
+          {nextCount > 0 && (
+            <span className="mt-1 block">
+              Quinta seguinte ({fmtDate(nextDay).slice(0, 5)}):{" "}
+              <b className="text-foreground">
+                {nextList.map((n) => tag(n.litter.sow_id)).join(", ")}
+              </b>
+            </span>
+          )}
+        </p>
+      )}
+    </section>
+  );
+}
