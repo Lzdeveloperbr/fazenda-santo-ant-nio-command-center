@@ -1,96 +1,37 @@
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { ArrowRight, CalendarCheck } from "lucide-react";
 import { useAgenda } from "@/components/farm/useAgenda";
-import {
-  addDaysISO,
-  breedingsQuery,
-  healthProtocolsQuery,
-  litterHealthQuery,
-  littersQuery,
-  pigletsQuery,
-  sowsQuery,
-  sowVaccinationsQuery,
-  todayISO,
-} from "@/lib/farm";
-import { litterCell, litterColumns } from "@/lib/farm/litter-care";
-import {
-  cellForColumn,
-  columnAliases,
-  norm,
-  sowCycle,
-  vaccineColumns,
-} from "@/lib/farm/vaccine-map";
-import { isActiveSowStatus } from "@/lib/farm/reproduction";
+import { addDaysISO, todayISO } from "@/lib/farm";
 import { buildTodayList, TODAY_GROUP_LABEL } from "@/lib/farm/today-list";
+
+const COVERED = new Set([
+  "cio",
+  "cobertura",
+  "diagnostico",
+  "transferencia",
+  "parto",
+  "desmame",
+  "protocolo",
+]);
 
 /** Tela inicial: o que fazer hoje (some quando não há nada). */
 export function TodayCard() {
   const today = todayISO();
   const { items: agenda } = useAgenda(addDaysISO(today, -60), today, today);
-  const sows = useQuery(sowsQuery),
-    litters = useQuery(littersQuery),
-    breedings = useQuery(breedingsQuery);
-  const protos = useQuery({ ...healthProtocolsQuery, retry: false });
-  const health = useQuery({ ...litterHealthQuery, retry: false }),
-    piglets = useQuery(pigletsQuery);
-  const vaccs = useQuery({ ...sowVaccinationsQuery, retry: false });
+  // Cio, diagnóstico, maternidade, parto, desmame, vacinas e ferro ficam no calendário
+  // automático logo acima; aqui só o resto (tarefas, tratamentos, revisões, próximas doses).
+  const list = useMemo(
+    () =>
+      buildTodayList({
+        today,
+        agenda: agenda.filter((a) => !COVERED.has(a.kind)),
+        litterCells: [],
+        sowCells: [],
+      }),
+    [today, agenda],
+  );
   const [all, setAll] = useState(false);
-
-  const list = useMemo(() => {
-    const P = protos.data ?? [];
-    const tag = new Map((sows.data ?? []).map((s) => [s.id, s.ear_tag]));
-    // Leitões: protocolos de leitegada nas leitegadas em maternidade.
-    const lcols = litterColumns(P);
-    const data = {
-      vacs: health.data?.vacs ?? [],
-      meds: health.data?.meds ?? [],
-      piglets: piglets.data ?? [],
-    };
-    const litterCells = (litters.data ?? [])
-      .filter((l) => l.status === "maternidade")
-      .flatMap((l) =>
-        lcols.map((c) => {
-          const p = P.find((x) => x.id === c.id);
-          const names = new Set([p?.name, p?.product].filter((x): x is string => !!x).map(norm));
-          const cell = litterCell(c, names, l, data, today);
-          return {
-            litterId: l.id,
-            sowTag: tag.get(l.sow_id) ?? "?",
-            colName: c.name,
-            kind: c.kind,
-            offset: c.offset,
-            ...cell,
-          };
-        }),
-      );
-    // Vacinas das porcas pelos protocolos de matriz.
-    const R = vaccs.data ?? [];
-    const scols = vaccineColumns(P, R).filter((c) => c.protocolId);
-    const sowCells = (sows.data ?? [])
-      .filter((s) => isActiveSowStatus(s.status))
-      .flatMap((s) => {
-        const cycle = sowCycle(s.id, breedings.data ?? [], litters.data ?? []);
-        return scols.map((c) => ({
-          sowId: s.id,
-          sowTag: s.ear_tag,
-          colName: c.name,
-          ...cellForColumn(R, s.id, columnAliases(c, P), c, cycle, today),
-        }));
-      });
-    return buildTodayList({ today, agenda, litterCells, sowCells });
-  }, [
-    today,
-    agenda,
-    sows.data,
-    litters.data,
-    breedings.data,
-    protos.data,
-    health.data,
-    piglets.data,
-    vaccs.data,
-  ]);
 
   if (!list.length) return null;
   const lateCount = list.filter((i) => i.daysLate > 0).length;

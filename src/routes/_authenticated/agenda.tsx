@@ -31,6 +31,7 @@ import { addDays } from "@/lib/farm/gestation";
 import { AGENDA_KIND_LABEL, type AgendaItem, type AgendaKind } from "@/lib/farm/agenda";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
+import { ReferenceProtocolPanel } from "@/components/farm/ReferenceProtocol";
 
 export const Route = createFileRoute("/_authenticated/agenda")({
   head: () => ({
@@ -124,7 +125,14 @@ function Agenda() {
           </Link>
         }
       />
-      <Tabs defaultValue="agenda">
+      <Tabs
+        defaultValue={
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("tab") === "protocolos"
+            ? "protocolos"
+            : "agenda"
+        }
+      >
         <TabsList>
           <TabsTrigger value="agenda">Agenda</TabsTrigger>
           <TabsTrigger value="protocolos">Protocolos sanitários</TabsTrigger>
@@ -410,13 +418,14 @@ function Protocols() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-3xl text-sm text-muted-foreground">
-          Protocolos da granja (vacinação, vermifugação, ferro…). O sistema{" "}
-          <b>não traz nenhum protocolo, produto ou dose pronto</b>: tudo é escrito e validado pelo
-          médico-veterinário responsável. Só protocolos validados geram lembretes na agenda, e
-          qualquer alteração de conteúdo exige nova validação.
+          Protocolos da granja (vacinação, vermifugação, ferro…). O sistema oferece um modelo de
+          referência só com os dias; <b>nenhum produto ou dose</b>: o médico-veterinário responsável
+          confere, ajusta e valida. Só protocolos validados geram lembretes na agenda, e qualquer
+          alteração de conteúdo exige nova validação.
         </p>
         {perms?.canManageHealth && <ProtocolDialog />}
       </div>
+      <ReferenceProtocolPanel />
       {protocols.isError ? (
         <Empty>Protocolos indisponíveis: aplique a migration 0019 no banco.</Empty>
       ) : (protocols.data ?? []).length === 0 ? (
