@@ -61,6 +61,10 @@ export const Route = createFileRoute("/_authenticated/manejo-guiado")({
 });
 
 type Flow = "cobertura" | "parto" | "desmame";
+/** Abrir já no fluxo e com a matriz/leitegada escolhida (?fluxo=&matriz=&leitegada=). */
+const param = (k: string) =>
+  typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get(k) ?? "");
+const FLOW_IDS: Flow[] = ["cobertura", "parto", "desmame"];
 const FLOWS: { id: Flow; title: string; text: string; icon: typeof Baby }[] = [
   {
     id: "cobertura",
@@ -86,7 +90,10 @@ const errMsg = (e: unknown) => friendlyError(e);
 
 function ManejoGuiado() {
   const perms = usePermissions();
-  const [flow, setFlow] = useState<Flow | null>(null);
+  const [flow, setFlow] = useState<Flow | null>(() => {
+    const f = param("fluxo") as Flow;
+    return FLOW_IDS.includes(f) ? f : null;
+  });
   const [done, setDone] = useState<{ title: string; lines: string[] } | null>(null);
   if (perms && !perms.canWrite) return <Empty>Seu perfil é somente leitura.</Empty>;
   return (
@@ -163,7 +170,7 @@ function BreedingFlow({ onDone }: { onDone: DoneFn }) {
     settings = useQuery(farmSettingsQuery);
   const cfg = settings.data ?? DEFAULT_FARM_SETTINGS;
   const [f, setF] = useState({
-    sowId: "",
+    sowId: param("matriz"),
     date: today,
     time: "",
     type: "inseminacao",
@@ -754,7 +761,7 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
   const tag = useMemo(() => new Map((sows.data ?? []).map((s) => [s.id, s.ear_tag])), [sows.data]);
   const nursing = (litters.data ?? []).filter((l) => l.status === "maternidade");
   const [f, setF] = useState({
-    litterId: "",
+    litterId: param("leitegada"),
     date: today,
     males: "",
     females: "",

@@ -11,6 +11,7 @@ import { FavoriteButton } from "@/components/farm/Favorites";
 import { SowHealthSummary } from "@/components/farm/SowCare";
 import { ArchiveSowButton, SowPhoto, SowQrCode, SowTimeline } from "@/components/farm/SowRecordExtras";
 import { SowConditionSection } from "@/components/farm/ReproExtras";
+import { SowActions } from "@/components/farm/SowActions";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -92,6 +93,8 @@ function SowRecord() {
         <div className="flex flex-wrap gap-2"><SowFormDialog sow={sow} onDone={() => void qc.invalidateQueries({ queryKey: ["sows"] })} trigger={<Button variant="outline"><Pencil className="mr-2 h-4 w-4" />Editar cadastro</Button>} /><ArchiveSowButton sow={sow} /><DeleteSowButton sow={sow} /><Button onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Imprimir / salvar PDF</Button></div>
       </div>
 
+      <SowActions sow={sow} health={<><NewAnimalVaccine sow={sow} litters={countedLitters} onDone={() => void qc.invalidateQueries()} /><NewAnimalMedication sow={sow} litters={countedLitters} onDone={() => void qc.invalidateQueries()} /></>} />
+
       <section className="panel p-5 sm:p-6">
         {sow.archived_at && <p className="mb-4 rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm">Cadastro arquivado em {fmtDate(sow.archived_at)}: {sow.archived_reason}. Fora das listas e indicadores; histórico preservado.</p>}
         <div className="flex flex-wrap items-start gap-4">
@@ -106,7 +109,7 @@ function SowRecord() {
             </div>
             <p className="mt-2 text-xs text-muted-foreground">{situation.reason}</p>
           </div>
-          <SowQrCode sow={sow} />
+          <div className="hidden sm:block print:block"><SowQrCode sow={sow} /></div>
         </div>
         <dl className="mt-5 grid gap-3 border-t pt-5 text-sm sm:grid-cols-3 lg:grid-cols-4">
           {info.map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold">{value}</dd></div>)}
