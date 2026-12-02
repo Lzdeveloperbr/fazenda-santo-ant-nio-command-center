@@ -254,6 +254,11 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 - Agenda › Protocolos: "Carregar" insere o que falta, aguardando validação; "Validar todos" com nome e CRMV. Só validados geram lembrete (agenda, "O que fazer hoje" e "Próximos 14 dias").
 - Tela inicial: "Próximos manejos (automático)" (`auto-schedule.ts`) junta reprodução, maternidade, vacinas e ferro; usa os protocolos validados quando existem (senão, datas de referência), a gestação configurada, esconde o que já foi registrado e tem botão **Feito** (grava a aplicação com a data de hoje). "O que fazer hoje" ficou só com tarefas, tratamentos, revisões e próximas doses anotadas, sem repetir o calendário.
 
+### Leitura para o assistente (`farm-readonly`)
+
+- Edge Function só de leitura (GET), sem login, protegida pelo cabeçalho `x-readonly-token` = secret `FARM_READONLY_TOKEN` (mín. 32 caracteres, comparação em tempo constante). Sem o secret, fica desligada.
+- Lê só tabelas de manejo (matrizes, leitegadas, coberturas, eventos, vacinas, medicamentos, leitões, protocolos, configurações, tarefas, pesagens, baias); nada de usuários, contatos, WhatsApp ou auditoria. `?tables=` filtra. Para cortar o acesso, apague o secret.
+
 ## 4.10 Restauração de uma cópia de segurança
 
 A cópia nunca é aplicada sozinha pelo app, para não sobrescrever dados atuais. Procedimento para o responsável técnico:

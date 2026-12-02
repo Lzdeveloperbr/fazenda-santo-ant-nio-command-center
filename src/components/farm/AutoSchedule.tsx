@@ -18,6 +18,7 @@ import {
   todayISO,
 } from "@/lib/farm";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
+import { BulkIron } from "@/components/farm/BulkIron";
 import { autoSchedule, type AutoAction, type AutoItem } from "@/lib/farm/auto-schedule";
 
 const TONE: Record<AutoItem["status"], string> = {
@@ -90,6 +91,7 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
   const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
   const items = autoSchedule(cycles.data ?? [], litters.data ?? [], tag, today, 14, 7, {
     gestationDays: settings.data?.gestation.gestationDays ?? 114,
+    weaningAgeDays: settings.data?.weaningAgeDays ?? 21,
     protocols: protos.data ?? [],
     sowVaccines: sowVacs.data ?? [],
     litterVaccines: health.data?.vacs ?? [],
@@ -129,6 +131,11 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
           </p>
         </div>
       </div>
+      {only !== "/gestacao" && (
+        <div className="mt-3 empty:hidden">
+          <BulkIron compact />
+        </div>
+      )}
       {items.length === 0 ? (
         <p className="mt-4 rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
           Nenhum manejo nos próximos 14 dias. Registre uma cobertura ou um parto e as datas aparecem

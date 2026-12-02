@@ -6,6 +6,7 @@
  * - O que já foi registrado (vacina na porca no ciclo, ferro/vacina na leitegada) some.
  */
 import { addDays, daysBetween } from "./gestation";
+import { weaningDateFor } from "./weaning-day";
 
 export type AutoStep = { offset: number; title: string; detail: string; key: string };
 
@@ -76,7 +77,12 @@ export const LITTER_STEPS: AutoStep[] = [
     title: "Vacina dos leitões",
     detail: "Referência: circovírus e micoplasma por volta de 21 dias.",
   },
-  { key: "desmame", offset: 24, title: "Desmame", detail: "Entre 21 e 28 dias de vida." },
+  {
+    key: "desmame",
+    offset: 24,
+    title: "Desmame (quinta-feira)",
+    detail: "Na quinta em que a leitegada tiver a idade mínima de desmame.",
+  },
 ];
 
 /** O que o botão "Feito" registra. */
@@ -123,6 +129,8 @@ type Proto = {
 };
 export type AutoOptions = {
   gestationDays?: number;
+  /** Idade mínima de desmame (dias); o desmame cai na quinta seguinte. */
+  weaningAgeDays?: number;
   protocols?: Proto[];
   sowVaccines?: { sow_id: string | null; vaccine_name: string; vaccination_date: string }[];
   litterVaccines?: { litter_id: string | null; vaccine_name: string; vaccination_date: string }[];
@@ -249,7 +257,7 @@ export function autoSchedule(
     for (const s of LITTER_STEPS) {
       if (s.key === "ferro") {
         if (litterProtos.some((p) => p.kind === "ferro")) continue;
-        if (allIron || meds.some((m) => norm(m.product_name).includes("ferro"))) continue;
+        if (allIron || meds.some((m) => norm(m.product_name).includes("ferr"))) continue;
         push(l.id, l.farrowing_date, s, who, "/maternidade", {
           type: "litter",
           litterId: l.id,
@@ -271,6 +279,19 @@ export function autoSchedule(
         });
         continue;
       }
+      if (s.key === "desmame") {
+        const wd = weaningDateFor(l.farrowing_date, opts.weaningAgeDays ?? 21);
+        push(
+          l.id,
+          l.farrowing_date,
+          { ...s, offset: daysBetween(l.farrowing_date, wd) },
+          who,
+          "/maternidade",
+          undefined,
+          60, // desmame atrasado continua aparecendo até ser feito
+        );
+        continue;
+      }
       // Colostro só no dia; o resto com a janela normal.
       push(
         l.id,
@@ -283,7 +304,11 @@ export function autoSchedule(
       );
     }
     for (const p of litterProtos) {
-      if (appliedName(names(p)) || (p.kind === "ferro" && allIron)) continue;
+      if (
+        appliedName(names(p)) ||
+        (p.kind === "ferro" && (allIron || meds.some((m) => norm(m.product_name).includes("ferr"))))
+      )
+        continue;
       push(
         l.id,
         l.farrowing_date,

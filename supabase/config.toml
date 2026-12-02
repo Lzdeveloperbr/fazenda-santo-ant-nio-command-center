@@ -2,3 +2,6 @@ project_id = "aiyzwmfqageblmiamrav"
 # Bot do WhatsApp: a Meta chama sem login; a função confere a assinatura da Meta.
 [functions.whatsapp-bot]
 verify_jwt = false
+# Leitura para o assistente: sem login, protegida pelo secret FARM_READONLY_TOKEN.
+[functions.farm-readonly]
+verify_jwt = false
