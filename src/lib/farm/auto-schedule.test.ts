@@ -99,3 +99,32 @@ describe("calendário automático: protocolo do veterinário e o que já foi fei
     );
   });
 });
+
+describe("ferro registrado com outro nome (Ferron)", () => {
+  it("some do calendário mesmo com protocolo de nome diferente", () => {
+    const lit = { id: "l", sow_id: "s", farrowing_date: "2026-11-27", status: "maternidade" };
+    const proto = {
+      id: "p",
+      name: "Ferro injetável nos leitões",
+      product: null,
+      kind: "ferro",
+      target: "leitegada",
+      anchor: "nascimento",
+      offset_days: 3,
+      active: true,
+      validated_at: "2026-11-01",
+    };
+    const meds = [{ litter_id: "l", product_name: "Ferron", administration_start: "2026-12-02" }];
+    expect(
+      autoSchedule([], [lit], tag, "2026-12-02", 14, 7, {
+        protocols: [proto],
+        litterMeds: meds,
+      }).some((i) => i.id === "l-pp"),
+    ).toBe(false);
+    expect(
+      autoSchedule([], [lit], tag, "2026-12-02", 14, 7, { litterMeds: meds }).some(
+        (i) => i.id === "l-ferro",
+      ),
+    ).toBe(false);
+  });
+});

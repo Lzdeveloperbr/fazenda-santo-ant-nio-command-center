@@ -58,6 +58,33 @@ export function litterColumns(protocols: Proto[]): LitterColumn[] {
     }));
 }
 
+/** Ferro já aplicado na leitegada: produto com "ferr" no nome (ferro, Ferron…) registrado
+ * depois do parto, ou todos os leitões identificados com data de ferro. */
+export function ironDoneOn(
+  litter: { id: string; farrowing_date: string },
+  meds: Med[],
+  piglets: Pig[],
+): string | null {
+  const m = meds
+    .filter(
+      (x) =>
+        x.litter_id === litter.id &&
+        x.administration_start >= litter.farrowing_date &&
+        norm(x.product_name).includes("ferr"),
+    )
+    .map((x) => x.administration_start)
+    .sort()
+    .at(-1);
+  if (m) return m;
+  const alive = piglets.filter((p) => p.litter_id === litter.id && p.status === "ativo");
+  if (alive.length && alive.every((p) => p.iron_date))
+    return alive
+      .map((p) => p.iron_date!)
+      .sort()
+      .at(-1)!;
+  return null;
+}
+
 export function litterCell(
   col: LitterColumn,
   protoNames: Set<string>,
@@ -85,6 +112,9 @@ export function litterCell(
       done: alive.length,
       total: alive.length,
     };
+  const ironOn = col.kind === "ferro" ? ironDoneOn(litter, d.meds, d.piglets) : null;
+  if (ironOn)
+    return { state: "feito", due, doneOn: ironOn, done: alive.length, total: alive.length };
   if (col.kind === "ferro" && alive.length) {
     const ironed = alive.filter((p) => p.iron_date);
     if (ironed.length === alive.length)

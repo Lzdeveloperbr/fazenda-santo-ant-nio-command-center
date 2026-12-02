@@ -257,7 +257,7 @@ export function autoSchedule(
     for (const s of LITTER_STEPS) {
       if (s.key === "ferro") {
         if (litterProtos.some((p) => p.kind === "ferro")) continue;
-        if (allIron || meds.some((m) => norm(m.product_name).includes("ferro"))) continue;
+        if (allIron || meds.some((m) => norm(m.product_name).includes("ferr"))) continue;
         push(l.id, l.farrowing_date, s, who, "/maternidade", {
           type: "litter",
           litterId: l.id,
@@ -304,7 +304,11 @@ export function autoSchedule(
       );
     }
     for (const p of litterProtos) {
-      if (appliedName(names(p)) || (p.kind === "ferro" && allIron)) continue;
+      if (
+        appliedName(names(p)) ||
+        (p.kind === "ferro" && (allIron || meds.some((m) => norm(m.product_name).includes("ferr"))))
+      )
+        continue;
       push(
         l.id,
         l.farrowing_date,
