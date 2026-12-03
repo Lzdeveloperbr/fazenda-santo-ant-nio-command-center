@@ -323,6 +323,11 @@ export const CHAPTERS: Chapter[] = [
             text: "O cio dura em média 2 a 3 dias e volta a cada cerca de 21 dias (18 a 24) quando a porca não emprenha. Depois do desmame, costuma voltar em 3 a 7 dias.",
           },
           { t: "fig", id: "cycle", caption: "O ciclo da porca." },
+          {
+            t: "tip",
+            title: "Leitoa: quando cobrir pela 1ª vez",
+            text: "Referência geral: por volta de 210 dias de vida e 135 a 150 kg, no 2º ou 3º cio (anote o 1º cio). O app avisa no calendário quando a leitoa com data de nascimento chega nessa idade. O técnico define a regra da granja.",
+          },
         ],
       },
       {

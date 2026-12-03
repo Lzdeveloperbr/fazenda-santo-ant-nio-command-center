@@ -190,3 +190,35 @@ describe("cio pós-desmame", () => {
     expect(cio([], { sows: [{ id: "s", status: "vazia" }] })).toBeDefined();
   });
 });
+
+describe("leitoa na idade da 1ª cobertura", () => {
+  const g = (o: Record<string, unknown> = {}) => ({
+    id: "g1",
+    status: "vazia",
+    category: "leitoa",
+    birth_date: "2026-05-10",
+    weight_kg: 140,
+    ...o,
+  });
+  const find = (sow: ReturnType<typeof g>, cycles: Parameters<typeof autoSchedule>[0] = []) =>
+    autoSchedule(cycles, [], tag, "2026-12-02", 14, 7, { sows: [sow] }).find(
+      (i) => i.id === "gg1-leitoa",
+    );
+  it("aparece aos 210 dias com o último peso", () => {
+    expect(find(g())).toMatchObject({ date: "2026-12-06", status: "proximo" });
+    expect(find(g())?.detail).toContain("140 kg");
+  });
+  it("não aparece sem nascimento, para matriz ou depois da 1ª cobertura", () => {
+    expect(find(g({ birth_date: null }))).toBeUndefined();
+    expect(find(g({ category: "matriz" }))).toBeUndefined();
+    const c = {
+      id: "c",
+      sow_id: "g1",
+      breeding_date: "2026-11-30",
+      cycle_status: "ativo",
+      pregnancy_check: "pendente",
+      heat_check: "pendente",
+    };
+    expect(find(g(), [c])).toBeUndefined();
+  });
+});

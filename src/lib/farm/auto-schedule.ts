@@ -85,6 +85,9 @@ export const LITTER_STEPS: AutoStep[] = [
   },
 ];
 
+/** Referência geral para a 1ª cobertura da leitoa (dias de vida). */
+export const GILT_FIRST_SERVICE_DAYS = 210;
+
 /** O que o botão "Feito" registra. */
 export type AutoAction =
   | { type: "sow_vaccine"; sowId: string; name: string }
@@ -135,7 +138,14 @@ type Proto = {
 };
 export type AutoOptions = {
   /** Plantel ativo: porca fora da lista (arquivada), descartada ou morta não gera lembrete. */
-  sows?: { id: string; status: string; archived_at?: string | null }[];
+  sows?: {
+    id: string;
+    status: string;
+    archived_at?: string | null;
+    category?: string | null;
+    birth_date?: string | null;
+    weight_kg?: number | null;
+  }[];
   gestationDays?: number;
   /** Idade mínima de desmame (dias); o desmame cai na quinta seguinte. */
   weaningAgeDays?: number;
@@ -388,6 +398,26 @@ export function autoSchedule(
       "/gestacao",
       undefined,
       14, // continua aparecendo até duas semanas: porca sem cobertura chama atenção
+    );
+  }
+  // Leitoa nunca coberta: referência de 1ª cobertura por volta de 210 dias de vida.
+  for (const s of opts.sows ?? []) {
+    if (gone.has(s.id) || !s.birth_date) continue;
+    if (s.category !== "leitoa" && s.category !== "em_preparacao") continue;
+    if (cycles.some((c) => c.sow_id === s.id) || litters.some((l) => l.sow_id === s.id)) continue;
+    push(
+      `g${s.id}`,
+      s.birth_date,
+      {
+        key: "leitoa",
+        offset: GILT_FIRST_SERVICE_DAYS,
+        title: "Leitoa: idade da 1ª cobertura",
+        detail: `Referência: cerca de ${GILT_FIRST_SERVICE_DAYS} dias de vida e 135–150 kg, no 2º ou 3º cio${s.weight_kg ? ` (último peso: ${s.weight_kg} kg)` : ""}. O técnico define.`,
+      },
+      "Leitoa " + tag(s.id),
+      "/gestacao",
+      undefined,
+      45,
     );
   }
   return out.sort(
