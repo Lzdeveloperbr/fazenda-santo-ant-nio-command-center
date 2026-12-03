@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { addDaysISO, fmtDate, littersQuery, livePiglets, sowsQuery, todayISO } from "@/lib/farm";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
+import { BulkWeaning } from "@/components/farm/BulkWeaning";
 import { DEFAULT_WEANING_AGE, nextWeekday, weaningList } from "@/lib/farm/weaning-day";
 
 /** Tela inicial: porcas que vão desmamar na quinta-feira (dia de desmame da granja). */
@@ -78,6 +79,7 @@ export function WeaningThursday() {
               </span>
             )}
           </p>
+          {isToday && <BulkWeaning litters={list} tag={tag} />}
         </>
       ) : (
         <p className="mt-3 rounded-xl bg-muted/50 p-3 text-sm text-muted-foreground">
