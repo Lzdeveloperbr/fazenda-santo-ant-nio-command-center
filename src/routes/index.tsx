@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { getArea, homeOf } from "@/lib/area";
 import { useEffect } from "react";
 import {
   ArrowRight,
@@ -92,7 +93,7 @@ function Index() {
   const navigate = useNavigate();
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/painel", replace: true });
+      if (data.session) navigate({ to: homeOf(getArea()), replace: true });
     });
   }, [navigate]);
 
@@ -103,17 +104,46 @@ function Index() {
         <div className="relative z-10 mx-auto max-w-7xl px-5 pb-28 pt-6 sm:px-8 lg:pb-36">
           <header className="flex items-center justify-between gap-4">
             <BrandLockup animated={false} />
-            <Button asChild variant="outline" className="h-10 rounded-full border-white/25 bg-white/10 px-5 text-white hover:bg-white/20 hover:text-white"><Link to="/auth">Entrar</Link></Button>
+            <Button
+              asChild
+              variant="outline"
+              className="h-10 rounded-full border-white/25 bg-white/10 px-5 text-white hover:bg-white/20 hover:text-white"
+            >
+              <Link to="/auth">Entrar</Link>
+            </Button>
           </header>
           <div className="grid items-center gap-12 pt-14 lg:grid-cols-[1.15fr_.85fr] lg:pt-24">
             <div className="max-w-2xl">
-              <Reveal><span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-[#EEDBA6]">Gestão completa da suinocultura</span></Reveal>
-              <Reveal delay={80}><h1 className="mt-6 text-4xl font-extrabold leading-[1.05] tracking-[-.035em] sm:text-6xl">Cada matriz, cada leitão, <span className="text-[#E3C77F]">cada decisão.</span></h1></Reveal>
-              <Reveal delay={160}><p className="mt-6 max-w-xl text-base leading-7 text-white/80 sm:text-lg">Reprodução, maternidade, sanidade, estoque, financeiro e relatórios da Fazenda Santo Antônio em um só lugar — no computador e no celular.</p></Reveal>
+              <Reveal>
+                <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-[#EEDBA6]">
+                  Gestão completa da suinocultura
+                </span>
+              </Reveal>
+              <Reveal delay={80}>
+                <h1 className="mt-6 text-4xl font-extrabold leading-[1.05] tracking-[-.035em] sm:text-6xl">
+                  Cada matriz, cada leitão, <span className="text-[#E3C77F]">cada decisão.</span>
+                </h1>
+              </Reveal>
+              <Reveal delay={160}>
+                <p className="mt-6 max-w-xl text-base leading-7 text-white/80 sm:text-lg">
+                  Reprodução, maternidade, sanidade, estoque, financeiro e relatórios da Fazenda
+                  Santo Antônio em um só lugar — no computador e no celular.
+                </p>
+              </Reveal>
               <Reveal delay={240}>
                 <div className="mt-9 flex flex-wrap items-center gap-4">
-                  <Button asChild size="lg" className="h-12 rounded-xl bg-[#E3C77F] px-7 text-base font-extrabold text-[#123B28] hover:bg-[#F0D891]"><Link to="/auth">Entrar no sistema <ArrowRight className="ml-2 h-5 w-5" /></Link></Button>
-                  <span className="text-xs text-white/60">Acesso exclusivo à equipe autorizada</span>
+                  <Button
+                    asChild
+                    size="lg"
+                    className="h-12 rounded-xl bg-[#E3C77F] px-7 text-base font-extrabold text-[#123B28] hover:bg-[#F0D891]"
+                  >
+                    <Link to="/auth">
+                      Entrar no sistema <ArrowRight className="ml-2 h-5 w-5" />
+                    </Link>
+                  </Button>
+                  <span className="text-xs text-white/60">
+                    Acesso exclusivo à equipe autorizada
+                  </span>
                 </div>
               </Reveal>
             </div>
@@ -121,8 +151,18 @@ function Index() {
               <div className="rounded-3xl bg-white/[.06] p-8 ring-1 ring-white/12">
                 <LogoMark className="mx-auto h-40 w-40 drop-shadow-[0_18px_40px_rgba(0,0,0,.35)]" />
                 <ul className="mt-8 space-y-3 text-sm text-white/85">
-                  {["Prontuário completo de cada matriz", "Partos, leitegadas e desmames sem perder histórico", "Alertas de parto, vacina, estoque e contas", "Relatórios em PDF, Excel e CSV"].map((t) => (
-                    <li key={t} className="flex items-center gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#E3C77F] text-[#123B28]"><Check className="h-3.5 w-3.5" /></span>{t}</li>
+                  {[
+                    "Prontuário completo de cada matriz",
+                    "Partos, leitegadas e desmames sem perder histórico",
+                    "Alertas de parto, vacina, estoque e contas",
+                    "Relatórios em PDF, Excel e CSV",
+                  ].map((t) => (
+                    <li key={t} className="flex items-center gap-3">
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#E3C77F] text-[#123B28]">
+                        <Check className="h-3.5 w-3.5" />
+                      </span>
+                      {t}
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -163,13 +203,13 @@ function Index() {
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {MODULES.map((m, i) => (
             <Reveal key={m.title} delay={(i % 4) * 90}>
-                <div className="group h-full rounded-3xl border border-[#E3DFD2] bg-white p-6 shadow-[0_14px_40px_-34px_rgba(18,59,40,.6)] transition hover:border-[#1E5A3C]/30 hover:shadow-[0_24px_60px_-36px_rgba(18,59,40,.6)]">
-                  <span className="inline-grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-[#1E5A3C] to-[#0E3322] text-[#E3C77F] shadow-lg shadow-[#1E5A3C]/20 transition ">
-                    <m.icon className="h-6 w-6" />
-                  </span>
-                  <h3 className="mt-5 text-lg font-bold">{m.title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-[#66736A]">{m.text}</p>
-                </div>
+              <div className="group h-full rounded-3xl border border-[#E3DFD2] bg-white p-6 shadow-[0_14px_40px_-34px_rgba(18,59,40,.6)] transition hover:border-[#1E5A3C]/30 hover:shadow-[0_24px_60px_-36px_rgba(18,59,40,.6)]">
+                <span className="inline-grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-[#1E5A3C] to-[#0E3322] text-[#E3C77F] shadow-lg shadow-[#1E5A3C]/20 transition ">
+                  <m.icon className="h-6 w-6" />
+                </span>
+                <h3 className="mt-5 text-lg font-bold">{m.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-[#66736A]">{m.text}</p>
+              </div>
             </Reveal>
           ))}
         </div>
