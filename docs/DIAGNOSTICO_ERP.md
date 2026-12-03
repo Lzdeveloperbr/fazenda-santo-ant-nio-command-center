@@ -254,6 +254,10 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 - Agenda › Protocolos: "Carregar" insere o que falta, aguardando validação; "Validar todos" com nome e CRMV. Só validados geram lembrete (agenda, "O que fazer hoje" e "Próximos 14 dias").
 - Tela inicial: "Próximos manejos (automático)" (`auto-schedule.ts`) junta reprodução, maternidade, vacinas e ferro; usa os protocolos validados quando existem (senão, datas de referência), a gestação configurada, esconde o que já foi registrado e tem botão **Feito** (grava a aplicação com a data de hoje). "O que fazer hoje" ficou só com tarefas, tratamentos, revisões e próximas doses anotadas, sem repetir o calendário.
 
+- Também no calendário: **castração** com Feito (anota na leitegada e preenche a data nos machos identificados), **cio pós-desmame** (4 dias depois do desmame, some com a cobertura, aparece por até 14 dias) e **leitoa na idade da 1ª cobertura** (referência de 210 dias de vida, só com data de nascimento). Quando o mesmo manejo está vencido em várias porcas/leitegadas, "feito em todas" registra de uma vez (com confirmação).
+- Desmame de quinta (`WeaningThursday`): no dia, **Desmamar todas** grava um evento de desmame por leitegada (todos os vivos), com destino, baia e responsável em comum, uma por vez.
+- Perguntas "quais porcas vou desmamar (amanhã/quinta/semana que vem)?" respondidas pelo assistente do app (`assistant.ts`) e pelo bot do WhatsApp (`_shared/weaning-answer.ts`; o bot confere o acesso do número com `whatsapp_answer` antes de ler, só da granja dele). Sem migration nova.
+
 ### Leitura para o assistente (`farm-readonly`)
 
 - Edge Function só de leitura (GET), sem login, protegida pelo cabeçalho `x-readonly-token` = secret `FARM_READONLY_TOKEN` (mín. 32 caracteres, comparação em tempo constante). Sem o secret, fica desligada.
