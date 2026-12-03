@@ -227,7 +227,7 @@ export type QuestionTopic = (typeof QUESTION_TOPICS)[number];
 /** Reconhece pergunta (antes de tentar entender como lançamento). */
 export function parseQuestion(text: string): QuestionTopic | null {
   const s = normalize(text);
-  const asking = /\?\s*$/.test(text.trim()) || /^(quantas?|quantos?|quais|qual|quem|tem|como|me (?:fala|diz|mostra|passa)|mostra|lista|ver|resumo|situacao|status)\b/.test(s);
+  const asking = /\?\s*$/.test(text.trim()) || /^(quantas?|quantos?|quais|qual|quem|tem|como|o que|oq|que|me (?:fala|diz|mostra|passa)|mostra|lista|ver|resumo|situacao|status)\b/.test(s);
   if (/\bresumo\b/.test(s) && !/\bresumo do turno\b/.test(s)) return "resumo_dia";
   if (!asking) return null;
   if (/\b(parir|parto|partos|parindo|vao parir|vai parir|previs\w*)\b/.test(s) && !/\b(pariu|pariram)\b/.test(s)) return "partos_semana";
@@ -236,7 +236,7 @@ export function parseQuestion(text: string): QuestionTopic | null {
   if (/\b(pariu|pariram|nasce\w*|morre\w*|desmam\w*|cobri\w*)\b/.test(s)) return "resumo_dia";
   if (/\bvacin\w*/.test(s)) return "vacinas_atrasadas";
   if (/\b(maternidade|leitoes|leitegada\w*|mamando)\b/.test(s)) return "maternidade";
-  if (/\b(tarefa\w*|pendenc\w*|fazer hoje|afazer\w*|atrasad\w*)\b/.test(s)) return "tarefas";
+  if (/\b(tarefa\w*|pendenc\w*|fazer hoje|afazer\w*|atrasad\w*|manejos?|(?:pra|para|a|de) fazer)\b/.test(s)) return "tarefas";
   if (/\b(porcas?|matriz(?:es)?|plantel|gestantes?|vazias?|cobertas?|lactantes?)\b/.test(s)) return "plantel";
   if (/\b(hoje|dia)\b/.test(s)) return "resumo_dia";
   return null;

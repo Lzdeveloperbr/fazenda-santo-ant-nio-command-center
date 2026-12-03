@@ -59,3 +59,18 @@ describe("desmame de quinta no WhatsApp", () => {
     expect(parseQuestion("desmamei a 131")).toBeNull();
   });
 });
+
+describe("o que fazer hoje", () => {
+  it("vai para tarefas + calendário", () => {
+    expect(parseQuestion("o que tem pra fazer hoje?")).toBe("tarefas");
+    expect(parseQuestion("quais manejos de hoje?")).toBe("tarefas");
+    expect(parseQuestion("o que tem de tarefa pra hoje?")).toBe("tarefas");
+  });
+});
+
+describe("pergunta sem ponto de interrogação", () => {
+  it("o que fazer hoje", () => {
+    expect(parseQuestion("o que fazer hoje")).toBe("tarefas");
+    expect(parseQuestion("oq tem pra fazer")).toBe("tarefas");
+  });
+});
