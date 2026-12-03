@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { getArea, homeOf } from "@/lib/area";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, KeyRound, Lock, Mail, ShieldCheck, Sparkles, UserPlus } from "lucide-react";
@@ -51,7 +52,7 @@ function AuthPage() {
         new URLSearchParams(window.location.search).get("reset") === "1");
     if (recovering) setMode("reset");
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session && !recovering) navigate({ to: "/painel", replace: true });
+      if (data.session && !recovering) navigate({ to: homeOf(getArea()), replace: true });
     });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") {
@@ -59,7 +60,7 @@ function AuthPage() {
         return;
       }
       if (session && event === "SIGNED_IN" && !recovering)
-        navigate({ to: "/painel", replace: true });
+        navigate({ to: homeOf(getArea()), replace: true });
     });
     return () => data.subscription.unsubscribe();
   }, [navigate]);
@@ -113,7 +114,7 @@ function AuthPage() {
           );
         else {
           toast.success("Senha alterada.");
-          navigate({ to: "/painel", replace: true });
+          navigate({ to: homeOf(getArea()), replace: true });
         }
       }
     } finally {

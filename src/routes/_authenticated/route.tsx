@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { getArea, type Area } from "@/lib/area";
 import {
   IdCard,
   Pill,
@@ -100,6 +101,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 const MENU_KEYWORDS: Record<string, string> = {
   "/gestacao": "cobertura inseminacao cio diagnostico prenhez parto previsto semen",
+  "/reproducao": "reproducao cobrir cobertura inseminar cio diagnostico vazia gestante irmao",
   "/manejo-guiado": "cobertura inseminacao parto desmame passo a passo",
   "/parto": "parto nascidos vivos natimortos mumificados morte leitoes registrar",
   "/maternidade": "parto leitegada leitoes morte pesagem adocao transferencia",
@@ -185,6 +187,13 @@ const NAV = [
     label: "Mutirão de Organização",
     short: "Mutirão",
     icon: ClipboardCheck,
+    group: "Dia a dia",
+  },
+  {
+    to: "/reproducao",
+    label: "Reprodução (cobrir, cio, diagnóstico)",
+    short: "Reprodução",
+    icon: HeartHandshake,
     group: "Dia a dia",
   },
   { to: "/matrizes", label: "Matrizes", short: "Matrizes", icon: PiggyBank, group: "Rebanho" },
@@ -347,7 +356,9 @@ const NAV = [
   },
 ] as const;
 const OFFLINE_PATHS = NAV.map((n) => n.to as string);
-const BOTTOM = ["/painel", "/matrizes", "/parto", "/maternidade"] as const;
+const BOTTOM_GERAL = ["/painel", "/matrizes", "/parto", "/maternidade"] as const;
+// Quem cuida da reprodução: quadro, cobertura guiada, gestação e matrizes.
+const BOTTOM_REPRO = ["/reproducao", "/manejo-guiado", "/gestacao", "/matrizes"] as const;
 function useClock() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -363,6 +374,13 @@ function Shell() {
   const navigate = useNavigate();
   const now = useClock();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const [area, setAreaState] = useState<Area>(getArea);
+  useEffect(() => {
+    const on = () => setAreaState(getArea());
+    window.addEventListener("fsa:area", on);
+    return () => window.removeEventListener("fsa:area", on);
+  }, []);
+  const BOTTOM: readonly string[] = area === "reproducao" ? BOTTOM_REPRO : BOTTOM_GERAL;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQ, setSearchQ] = useState("");
