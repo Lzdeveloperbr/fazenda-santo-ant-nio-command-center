@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, CheckCheck, CalendarCheck2, ChevronRight } from "lucide-react";
+import { Check, CheckCheck, CalendarCheck2, ChevronRight, HeartHandshake } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
@@ -235,10 +235,21 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
                     {i.who} · {i.detail}
                   </p>
                 </div>
-                {!(i.action && i.status !== "proximo" && canWrite) && (
+                {!(i.action && i.status !== "proximo" && canWrite) && !(i.shortcut && canWrite) && (
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                 )}
               </Link>
+              {i.shortcut && canWrite && (
+                <Link
+                  to="/manejo-guiado"
+                  search={i.shortcut as never}
+                  className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
+                  aria-label={`Registrar cobertura: ${i.who}`}
+                >
+                  <HeartHandshake className="h-3.5 w-3.5" />
+                  Cobrir
+                </Link>
+              )}
               {i.action && i.status !== "proximo" && canWrite && (
                 <button
                   type="button"

@@ -106,6 +106,8 @@ export type AutoItem = {
   detail: string;
   who: string;
   href: "/gestacao" | "/maternidade";
+  /** Atalho para registrar direto (ex.: cobertura da porca no manejo guiado). */
+  shortcut?: { fluxo: "cobertura"; matriz: string };
   status: "atrasado" | "hoje" | "proximo";
   action?: AutoAction;
 };
@@ -200,6 +202,7 @@ export function autoSchedule(
     href: AutoItem["href"],
     action?: AutoAction,
     stepBack = back,
+    shortcut?: AutoItem["shortcut"],
   ) => {
     const date = addDays(base, s.offset);
     const d = daysBetween(today, date);
@@ -213,6 +216,7 @@ export function autoSchedule(
       href,
       status: d < 0 ? "atrasado" : d === 0 ? "hoje" : "proximo",
       ...(action ? { action } : {}),
+      ...(shortcut ? { shortcut } : {}),
     });
   };
 
@@ -398,6 +402,7 @@ export function autoSchedule(
       "/gestacao",
       undefined,
       14, // continua aparecendo até duas semanas: porca sem cobertura chama atenção
+      { fluxo: "cobertura", matriz: sowId },
     );
   }
   // Leitoa nunca coberta: referência de 1ª cobertura por volta de 210 dias de vida.
@@ -418,6 +423,7 @@ export function autoSchedule(
       "/gestacao",
       undefined,
       45,
+      { fluxo: "cobertura", matriz: s.id },
     );
   }
   return out.sort(
