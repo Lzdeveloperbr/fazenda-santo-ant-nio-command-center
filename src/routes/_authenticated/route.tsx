@@ -371,7 +371,7 @@ const SIMPLE = [
 ] as const;
 const ADV_KEY = "fsa:menu-avancado";
 const OFFLINE_PATHS = NAV.map((n) => n.to as string);
-const BOTTOM_GERAL = ["/painel", "/matrizes", "/parto", "/maternidade"] as const;
+const BOTTOM_GERAL = ["/painel", "/matrizes", "/parto", "/gestacao", "/maternidade"] as const;
 // Quem cuida da reprodução: quadro, cobertura guiada, gestação e matrizes.
 const BOTTOM_REPRO = ["/reproducao", "/manejo-guiado", "/gestacao", "/matrizes"] as const;
 function useClock() {
@@ -841,7 +841,7 @@ function Shell() {
 
         <nav
           aria-label="Navegação principal"
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+          className={`fixed inset-x-0 bottom-0 z-30 grid ${BOTTOM.length > 4 ? "grid-cols-6" : "grid-cols-5"} border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden`}
         >
           {BOTTOM.map((to) => {
             const n = NAV.find((x) => x.to === to)!;
