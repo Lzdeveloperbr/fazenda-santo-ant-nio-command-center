@@ -188,6 +188,7 @@ Eu mostro o que entendi e só gravo quando você responder *SIM*.
 Também respondo perguntas:
 • "quais porcas vão parir essa semana?"
 • "quais porcas desmamo quinta?"
+• "o que tem pra fazer hoje?"
 • "tem vacina atrasada?"
 • "resumo de hoje"
 • "quantas porcas tem?" · "como tá a maternidade?" · "o que tem de tarefa?"`;

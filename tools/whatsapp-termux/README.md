@@ -67,7 +67,7 @@ Mande na conversa "Você" (ou seu irmão manda para o seu número):
 - `morreu um leitão da 131, esmagado`
 - `vacinei as porcas 131 e 132 com parvovirose`
 - `inseminei a 141 hoje` · `desmamei a 131` · `pesei a 131 deu 215 kg`
-- perguntas: `quais porcas vão parir essa semana?` · `quais porcas desmamo quinta?` · `resumo de hoje`
+- perguntas: `quais porcas vão parir essa semana?` · `quais porcas desmamo quinta?` · `o que tem pra fazer hoje?` · `resumo de hoje`
 - áudio também funciona (até 3 minutos)
 
 O bot responde com o resumo. Responda **SIM** para gravar ou **NÃO** para cancelar.
