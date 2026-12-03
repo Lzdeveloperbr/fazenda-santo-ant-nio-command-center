@@ -9,6 +9,7 @@ import { sowSituation, SOW_SITUATIONS, type SowSituation } from "./sow-profile";
 import { maternityIndicators } from "./maternity";
 import { sowVsHerd } from "./zootech";
 import { normalize } from "../search";
+import { DEFAULT_WEANING_AGE, nextWeekday, weaningList } from "./weaning-day";
 
 type Sow = {
   id: string;
@@ -62,6 +63,8 @@ export type AssistantData = {
   }[];
   gestation: GestationConfig;
   maternityTransferDay: number | null;
+  /** Idade mínima de desmame (Configurações); vazio = padrão de 21 dias. */
+  weaningAgeDays?: number | null;
   today: string;
 };
 
@@ -207,6 +210,29 @@ export function answerLocal(question: string, d: AssistantData): Answer | null {
         : "Nenhum item abaixo do mínimo, sem estoque ou com validade próxima.",
       items: list.map((s) => `${s.module}: ${s.title}`),
       source: src,
+    };
+  }
+  // Futuro ("vou desmamar quinta / amanhã") × o que já foi desmamado.
+  if (has("desmam") && !/\bdesmam(ei|ou|aram|amos|ados?|adas?)\b/.test(q)) {
+    const age = d.weaningAgeDays ?? DEFAULT_WEANING_AGE;
+    const from = has("amanha") ? addDays(d.today, 1) : d.today;
+    let day = nextWeekday(from);
+    if (has("semana que vem", "proxima semana"))
+      day = nextWeekday(addDays(nextWeekday(d.today), 1));
+    const list = weaningList(counted(d), day, age);
+    const alive = (l: Litter) =>
+      Math.max(0, l.born_alive - l.deaths + l.transfers_in - l.transfers_out);
+    const total = list.reduce((a, x) => a + alive(x.litter), 0);
+    const br = `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+    return {
+      text: list.length
+        ? `Desmame de quinta, ${br}: ${plural(list.length, "porca", "porcas")}, ${plural(total, "leitão", "leitões")}.`
+        : `Nenhuma leitegada com idade para desmamar na quinta ${br}.`,
+      items: list.map(
+        (x) =>
+          `${tag(x.litter.sow_id)} — ${plural(alive(x.litter), "leitão", "leitões")}, ${x.age} dias`,
+      ),
+      source: `Leitegadas em maternidade que completam ${age} dias até a quinta${d.weaningAgeDays ? "" : " (padrão; ajuste em Configurações)"}.`,
     };
   }
   if (has("desmam")) {

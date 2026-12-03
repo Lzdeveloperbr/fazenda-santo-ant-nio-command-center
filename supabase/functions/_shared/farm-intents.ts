@@ -187,6 +187,7 @@ Eu mostro o que entendi e só gravo quando você responder *SIM*.
 
 Também respondo perguntas:
 • "quais porcas vão parir essa semana?"
+• "quais porcas desmamo quinta?"
 • "tem vacina atrasada?"
 • "resumo de hoje"
 • "quantas porcas tem?" · "como tá a maternidade?" · "o que tem de tarefa?"`;
@@ -220,7 +221,7 @@ export function intentFromJson(raw: unknown, today: string): Intent | null {
 }
 
 /** Perguntas que o bot responde na hora, só lendo os dados (não grava nada). */
-export const QUESTION_TOPICS = ["partos_semana", "vacinas_atrasadas", "resumo_dia", "plantel", "maternidade", "tarefas"] as const;
+export const QUESTION_TOPICS = ["desmame_quinta", "partos_semana", "vacinas_atrasadas", "resumo_dia", "plantel", "maternidade", "tarefas"] as const;
 export type QuestionTopic = (typeof QUESTION_TOPICS)[number];
 
 /** Reconhece pergunta (antes de tentar entender como lançamento). */
@@ -230,6 +231,8 @@ export function parseQuestion(text: string): QuestionTopic | null {
   if (/\bresumo\b/.test(s) && !/\bresumo do turno\b/.test(s)) return "resumo_dia";
   if (!asking) return null;
   if (/\b(parir|parto|partos|parindo|vao parir|vai parir|previs\w*)\b/.test(s) && !/\b(pariu|pariram)\b/.test(s)) return "partos_semana";
+  // "quais porcas vou desmamar quinta?" (futuro) × "quantas desmamei hoje?" (já feito)
+  if (/\bdesmam\w*/.test(s) && !/\bdesmam(ei|ou|aram|amos|ados?|adas?)\b/.test(s)) return "desmame_quinta";
   if (/\b(pariu|pariram|nasce\w*|morre\w*|desmam\w*|cobri\w*)\b/.test(s)) return "resumo_dia";
   if (/\bvacin\w*/.test(s)) return "vacinas_atrasadas";
   if (/\b(maternidade|leitoes|leitegada\w*|mamando)\b/.test(s)) return "maternidade";

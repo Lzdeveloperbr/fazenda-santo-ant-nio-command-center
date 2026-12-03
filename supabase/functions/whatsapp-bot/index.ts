@@ -14,6 +14,7 @@
 //   OPENAI_API_KEY          (opcional, alternativa) usada só se não houver GEMINI_API_KEY
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  já existem no projeto
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { askedThursday, weaningAnswer } from "../_shared/weaning-answer.ts";
 import { confirmation, HELP_TEXT, phoneVariants, INTENT_TYPES, intentFromJson, normalize, parseMessage, parseQuestion, summarize, validateIntent, type Intent } from "../_shared/farm-intents.ts";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -222,6 +223,12 @@ async function handle(msg: Record<string, any>, ch: Channel) {
 
   // Pergunta: responde na hora, só lendo (não precisa de SIM).
   const topic = parseQuestion(text);
+  if (topic === "desmame_quinta") {
+    const answer = await weaningReply(contactId, farmId, normalize(text), day);
+    await finish(answer.ok ? "resposta" : "erro", answer.ok ? topic : answer.text);
+    await ch.reply(phone, answer.ok ? answer.text : `⚠️ ${answer.text}`, contactId, farmId);
+    return;
+  }
   if (topic) {
     const { data, error } = await db.rpc("whatsapp_answer", { p_contact: contactId, p_topic: topic });
     if (error) { await finish("erro", errText(error)); await ch.reply(phone, `⚠️ ${errText(error)}`, contactId, farmId); return; }
@@ -241,6 +248,28 @@ async function handle(msg: Record<string, any>, ch: Channel) {
   await finish("aguardando", undefined, intent);
   const note = String(check.data ?? "").trim();
   await ch.reply(phone, `Entendi assim:\n${summarize(intent)}${note ? `\n\nℹ️ ${note}` : ""}${kind === "audio" ? `\n\n🎤 Ouvi: "${text.slice(0, 300)}"` : ""}\n\nResponda *SIM* para salvar ou *NÃO* para cancelar.`, contactId, farmId);
+}
+
+/**
+ * Desmame de quinta. Primeiro confere no banco se o número ainda pode ler (mesma checagem
+ * das outras perguntas: contato ativo, membro ativo, mesma granja); depois lê só a granja dele.
+ */
+async function weaningReply(contactId: string, farmId: string | null, text: string, day: string): Promise<{ ok: boolean; text: string }> {
+  const gate = await db.rpc("whatsapp_answer", { p_contact: contactId, p_topic: "maternidade" });
+  if (gate.error) return { ok: false, text: errText(gate.error) };
+  if (!farmId) return { ok: false, text: "Número sem granja cadastrada." };
+  const [lit, cfg] = await Promise.all([
+    db.from("litters").select("farrowing_date, born_alive, deaths, transfers_in, transfers_out, sows(ear_tag)").eq("farm_id", farmId).eq("status", "maternidade").limit(500),
+    db.from("farm_settings").select("weaning_age_days").eq("farm_id", farmId).maybeSingle(),
+  ]);
+  if (lit.error) return { ok: false, text: errText(lit.error) };
+  const rows = (lit.data ?? []).map((l: Record<string, any>) => ({
+    tag: String((Array.isArray(l.sows) ? l.sows[0] : l.sows)?.ear_tag ?? "?"),
+    farrowing_date: String(l.farrowing_date),
+    alive: Number(l.born_alive ?? 0) - Number(l.deaths ?? 0) + Number(l.transfers_in ?? 0) - Number(l.transfers_out ?? 0),
+  }));
+  const age = cfg.data?.weaning_age_days;
+  return { ok: true, text: weaningAnswer(rows, askedThursday(text, day), day, typeof age === "number" ? age : null) };
 }
 
 function sameSecret(a: string, b: string): boolean {
