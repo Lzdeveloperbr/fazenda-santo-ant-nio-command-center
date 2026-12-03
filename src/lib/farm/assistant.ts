@@ -445,6 +445,23 @@ export function snapshotForAI(d: AssistantData) {
         vivos_no_parto: l.born_alive,
         mortes: l.deaths,
       })),
+    // A granja desmama às quintas; idade mínima configurada (padrão 21 dias).
+    desmame_proxima_quinta: (() => {
+      const age = d.weaningAgeDays ?? DEFAULT_WEANING_AGE;
+      const day = nextWeekday(d.today);
+      return {
+        quinta: day,
+        idade_minima_dias: age,
+        porcas: weaningList(counted(d), day, age).map((x) => ({
+          matriz: tagOf(d)(x.litter.sow_id),
+          leitoes_vivos: Math.max(
+            0,
+            x.litter.born_alive - x.litter.deaths + x.litter.transfers_in - x.litter.transfers_out,
+          ),
+          idade_na_quinta: x.age,
+        })),
+      };
+    })(),
     indicadores_90_dias: maternityIndicators(
       d.litters,
       d.piglets,
