@@ -167,8 +167,10 @@ function BreedingFlow({ onDone }: { onDone: DoneFn }) {
   const sows = useQuery(sowsQuery),
     boars = useQuery(boarsQuery),
     semen = useQuery({ ...semenBatchesQuery, retry: false }),
-    settings = useQuery(farmSettingsQuery);
+    settings = useQuery(farmSettingsQuery),
+    litters = useQuery(littersQuery);
   const cfg = settings.data ?? DEFAULT_FARM_SETTINGS;
+  const [weanFirst, setWeanFirst] = useState(true);
   const [f, setF] = useState({
     sowId: param("matriz"),
     date: today,
@@ -184,11 +186,20 @@ function BreedingFlow({ onDone }: { onDone: DoneFn }) {
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const eligible = (sows.data ?? []).filter((s) => ["vazia", "coberta"].includes(s.status));
+  // Leitegada ainda contada com a porca: os leitões saem (desmame) junto com a cobertura.
+  const nursingOf = (sowId: string) =>
+    (litters.data ?? []).find((l) => l.sow_id === sowId && l.status === "maternidade");
+  const eligible = (sows.data ?? []).filter(
+    (s) =>
+      ["vazia", "coberta"].includes(s.status) || (s.status === "lactante" && !!nursingOf(s.id)),
+  );
   const sow = eligible.find((s) => s.id === f.sowId);
+  const nursing = sow ? nursingOf(sow.id) : undefined;
+  const nursingLive = nursing ? livePiglets(nursing) : 0;
   const form = {
     sowId: f.sowId,
-    sowStatus: sow?.status ?? null,
+    // Porca lactante pode ser coberta se os leitões saírem antes (desmame no mesmo passo).
+    sowStatus: sow?.status === "lactante" && weanFirst ? "vazia" : (sow?.status ?? null),
     date: f.date,
     type: f.type,
     semenBatchId: f.semenBatchId,
@@ -210,6 +221,30 @@ function BreedingFlow({ onDone }: { onDone: DoneFn }) {
     }
     setBusy(true);
     setError(null);
+    if (nursing && weanFirst && nursingLive > 0) {
+      if (f.date < nursing.farrowing_date) {
+        setBusy(false);
+        setError("A data da cobertura é antes do parto da leitegada.");
+        return;
+      }
+      const w = await supabase.from("litter_events").insert({
+        litter_id: nursing.id,
+        event_type: "desmame",
+        quantity: nursingLive,
+        event_date: f.date,
+        note: "Desmame registrado ao cobrir a porca (saiu da maternidade).",
+      } as never);
+      if (w.error) {
+        setBusy(false);
+        setError(`Não consegui tirar os leitões: ${errMsg(w.error)}`);
+        return;
+      }
+      await supabase
+        .from("sows")
+        .update({ status: "vazia" })
+        .eq("id", nursing.sow_id)
+        .eq("status", "lactante");
+    }
     const { error: e } = await flow("flow_register_breeding", {
       p_sow_id: f.sowId,
       p_date: f.date,
@@ -252,17 +287,35 @@ function BreedingFlow({ onDone }: { onDone: DoneFn }) {
           title: "Matriz",
           validate: () => (f.sowId ? null : "Escolha a matriz."),
           content: (
-            <Field label="Matriz (vazias ou cobertas) *">
-              <select className={selectCls} value={f.sowId} onChange={set("sowId")}>
-                <option value="">Selecione…</option>
-                {eligible.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.ear_tag}
-                    {s.name ? ` · ${s.name}` : ""} — {s.status}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <div className="space-y-3">
+              <Field label="Matriz *">
+                <select className={selectCls} value={f.sowId} onChange={set("sowId")}>
+                  <option value="">Selecione…</option>
+                  {eligible.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.ear_tag}
+                      {s.name ? ` · ${s.name}` : ""} —{" "}
+                      {nursingOf(s.id) ? "ainda com leitões na maternidade" : s.status}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {nursing && nursingLive > 0 && (
+                <label className="flex gap-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-5 w-5 shrink-0"
+                    checked={weanFirst}
+                    onChange={(e) => setWeanFirst(e.target.checked)}
+                  />
+                  <span>
+                    <b>Tirar os {nursingLive} leitões dela</b> (registrar o desmame na data da
+                    cobertura). A leitegada do parto de {fmtDate(nursing.farrowing_date)} ainda está
+                    contada com esta porca.
+                  </span>
+                </label>
+              )}
+            </div>
           ),
         },
         {

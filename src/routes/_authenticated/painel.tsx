@@ -11,6 +11,7 @@ import {
 import { DashboardCommand } from "@/components/farm/DashboardCommand";
 import { QuickPanel } from "@/components/farm/Favorites";
 import { AutoSchedule } from "@/components/farm/AutoSchedule";
+import { StrandedLitters } from "@/components/farm/StrandedLitters";
 import { WeaningThursday } from "@/components/farm/WeaningThursday";
 import { TodayCard } from "@/components/farm/TodayCard";
 import { ProtocolNudge } from "@/components/farm/ReferenceProtocol";
@@ -272,6 +273,8 @@ function Dashboard() {
           </div>
         </div>
       </section>
+
+      <StrandedLitters />
 
       <WeaningThursday />
 

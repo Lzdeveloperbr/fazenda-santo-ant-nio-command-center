@@ -31,7 +31,7 @@ describe("quadro da reprodução", () => {
         sow("e"),
         sow("f"),
         sow("g", { category: "leitoa", birth_date: "2026-05-01" }),
-        sow("h"),
+        sow("h", { status: "lactante" }),
       ],
       [
         cyc("b", "2026-11-28"), // dia 5
@@ -83,5 +83,28 @@ describe("quadro da reprodução", () => {
       late: false,
     });
     expect(reproBoard(s, c, [], T)[0]!.late).toBe(true);
+  });
+});
+
+describe("leitegadas presas na maternidade", () => {
+  it("acha a leitegada de porca que já voltou para a reprodução", async () => {
+    const { strandedLitters } = await import("./repro-board");
+    const L = (id: string, sow_id: string) => ({
+      id,
+      sow_id,
+      farrowing_date: "2026-11-01",
+      status: "maternidade",
+    });
+    const out = strandedLitters(
+      [L("l1", "a"), L("l2", "b"), L("l3", "c"), L("l4", "d")],
+      [
+        sow("a", { status: "lactante" }),
+        sow("b", { status: "vazia" }),
+        sow("c", { status: "lactante" }),
+        sow("d", { status: "descartada" }),
+      ],
+      [cyc("c", "2026-11-28")],
+    );
+    expect(out.map((l) => l.id)).toEqual(["l2", "l3"]);
   });
 });

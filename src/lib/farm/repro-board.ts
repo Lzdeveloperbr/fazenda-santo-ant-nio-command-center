@@ -82,7 +82,9 @@ export function reproBoard(
   for (const s of sows) {
     if (s.archived_at || OUT.includes(s.status)) continue;
     const mine = litters.filter((l) => l.sow_id === s.id && l.status !== "cancelada");
-    if (mine.some((l) => l.status === "maternidade")) continue; // está com a maternidade
+    // Mamando fica com a maternidade, a menos que a porca já tenha voltado para a reprodução.
+    const nursing = mine.filter((l) => l.status === "maternidade");
+    if (nursing.length && !strandedLitters(nursing, [s], cycles).length) continue;
     const c = cycles.find((x) => x.sow_id === s.id && x.cycle_status === "ativo");
     const base = { sowId: s.id, tag: s.ear_tag };
     if (c) {
@@ -184,4 +186,19 @@ export function reproBoard(
   return out.sort(
     (a, b) => order(b) - order(a) || a.tag.localeCompare(b.tag, "pt-BR", { numeric: true }),
   );
+}
+
+/**
+ * Leitegadas ainda "na maternidade" cuja porca já voltou para a reprodução (vazia,
+ * coberta, gestante ou com cobertura depois do parto): os leitões precisam sair dela
+ * com o registro de desmame.
+ */
+export function strandedLitters<L extends Lit>(litters: L[], sows: Sow[], cycles: Cycle[]): L[] {
+  return litters.filter((l) => {
+    if (l.status !== "maternidade") return false;
+    const s = sows.find((x) => x.id === l.sow_id);
+    if (!s || s.archived_at || OUT.includes(s.status)) return false;
+    if (["vazia", "coberta", "gestante"].includes(s.status)) return true;
+    return cycles.some((c) => c.sow_id === l.sow_id && c.breeding_date > l.farrowing_date);
+  });
 }
