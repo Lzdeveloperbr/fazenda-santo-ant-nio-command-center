@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoSchedule, cycleTimeline } from "./auto-schedule";
+import { autoSchedule, cycleTimeline, isMaternityPen } from "./auto-schedule";
 
 const tag = () => "10";
 describe("calendário automático", () => {
@@ -126,5 +126,176 @@ describe("ferro registrado com outro nome (Ferron)", () => {
         (i) => i.id === "l-ferro",
       ),
     ).toBe(false);
+  });
+});
+
+describe("castração no calendário", () => {
+  const lit = [{ id: "l", sow_id: "s", farrowing_date: "2026-11-27", status: "maternidade" }];
+  const castra = (opts = {}) =>
+    autoSchedule([], lit, tag, "2026-12-02", 14, 7, opts).find((i) => i.id === "l-castra");
+  it("tem botão Feito no 5º dia", () => {
+    expect(castra()).toMatchObject({ status: "hoje", action: { kind: "castracao" } });
+  });
+  it("some com os machos castrados ou anotação na leitegada", () => {
+    const p = (castration_date: string | null) => ({
+      litter_id: "l",
+      status: "ativo",
+      iron_date: null,
+      sex: "macho",
+      castration_date,
+    });
+    expect(castra({ piglets: [p("2026-12-01"), p("2026-12-01")] })).toBeUndefined();
+    expect(castra({ piglets: [p("2026-12-01"), p(null)] })).toBeDefined();
+    expect(
+      castra({
+        litterMeds: [
+          {
+            litter_id: "l",
+            product_name: "Castração dos machos",
+            administration_start: "2026-12-01",
+          },
+        ],
+      }),
+    ).toBeUndefined();
+  });
+});
+
+describe("cio pós-desmame", () => {
+  const weaned = {
+    id: "l",
+    sow_id: "s",
+    farrowing_date: "2026-11-05",
+    status: "desmamada",
+    weaning_date: "2026-11-26",
+  };
+  const cio = (cycles: Parameters<typeof autoSchedule>[0] = [], opts = {}) =>
+    autoSchedule(cycles, [weaned], tag, "2026-12-02", 14, 7, opts).find((i) => i.id === "wl-cio");
+  it("lembra 4 dias depois do desmame e continua até cobrir", () => {
+    expect(cio()).toMatchObject({ date: "2026-11-30", status: "atrasado", href: "/gestacao" });
+  });
+  it("some com a cobertura registrada", () => {
+    const c = {
+      id: "c",
+      sow_id: "s",
+      breeding_date: "2026-12-01",
+      cycle_status: "ativo",
+      pregnancy_check: "pendente",
+      heat_check: "pendente",
+    };
+    expect(cio([c])).toBeUndefined();
+  });
+  it("não lembra de porca descartada ou arquivada", () => {
+    expect(cio([], { sows: [{ id: "s", status: "descartada" }] })).toBeUndefined();
+    expect(cio([], { sows: [] })).toBeUndefined();
+    expect(cio([], { sows: [{ id: "s", status: "vazia" }] })).toBeDefined();
+  });
+});
+
+describe("leitoa na idade da 1ª cobertura", () => {
+  const g = (o: Record<string, unknown> = {}) => ({
+    id: "g1",
+    status: "vazia",
+    category: "leitoa",
+    birth_date: "2026-05-10",
+    weight_kg: 140,
+    ...o,
+  });
+  const find = (sow: ReturnType<typeof g>, cycles: Parameters<typeof autoSchedule>[0] = []) =>
+    autoSchedule(cycles, [], tag, "2026-12-02", 14, 7, { sows: [sow] }).find(
+      (i) => i.id === "gg1-leitoa",
+    );
+  it("aparece aos 210 dias com o último peso", () => {
+    expect(find(g())).toMatchObject({ date: "2026-12-06", status: "proximo" });
+    expect(find(g())?.detail).toContain("140 kg");
+  });
+  it("não aparece sem nascimento, para matriz ou depois da 1ª cobertura", () => {
+    expect(find(g({ birth_date: null }))).toBeUndefined();
+    expect(find(g({ category: "matriz" }))).toBeUndefined();
+    const c = {
+      id: "c",
+      sow_id: "g1",
+      breeding_date: "2026-11-30",
+      cycle_status: "ativo",
+      pregnancy_check: "pendente",
+      heat_check: "pendente",
+    };
+    expect(find(g(), [c])).toBeUndefined();
+  });
+});
+
+describe("atalhos do calendário", () => {
+  it("diagnóstico pendente leva o ciclo; parto e desmame levam o atalho", () => {
+    const c = {
+      id: "c",
+      sow_id: "s",
+      breeding_date: "2026-11-01",
+      cycle_status: "ativo",
+      pregnancy_check: "pendente",
+      heat_check: "nao_apresentou",
+    };
+    const diag = autoSchedule([c], [], tag, "2026-11-29").find((i) => i.id === "c-diag");
+    expect(diag?.diagnose).toEqual({ breedingId: "c", sowId: "s", breedingDate: "2026-11-01" });
+    const parto = autoSchedule([{ ...c, breeding_date: "2026-08-11" }], [], tag, "2026-12-02").find(
+      (i) => i.id === "c-parto",
+    );
+    expect(parto).toMatchObject({ shortcut: { fluxo: "parto", ciclo: "c" } });
+    expect(parto?.diagnose).toBeUndefined();
+    const cio = autoSchedule(
+      [{ ...c, heat_check: "pendente", breeding_date: "2026-11-14" }],
+      [],
+      tag,
+      "2026-12-02",
+    ).find((i) => i.id === "c-cio");
+    expect(cio?.heat).toEqual({ breedingId: "c", sowId: "s", breedingDate: "2026-11-14" });
+  });
+});
+
+describe("levar para a maternidade", () => {
+  const c = {
+    id: "c",
+    sow_id: "s",
+    breeding_date: "2026-08-11",
+    cycle_status: "ativo",
+    pregnancy_check: "positivo",
+    heat_check: "nao_apresentou",
+  };
+  const mat = (opts = {}) =>
+    autoSchedule([c], [], tag, "2026-12-02", 14, 7, opts).find((i) => i.id === "c-mat");
+  it("tem o botão Levar e some com a porca numa baia da maternidade", () => {
+    expect(mat()?.move).toEqual({ sowId: "s" });
+    expect(
+      mat({ sows: [{ id: "s", status: "gestante", pen_id: "m1" }], maternityPens: ["m1"] }),
+    ).toBeUndefined();
+    expect(
+      mat({ sows: [{ id: "s", status: "gestante", pen_id: "g1" }], maternityPens: ["m1"] }),
+    ).toBeDefined();
+  });
+  it("reconhece o setor pelo nome", () => {
+    expect(isMaternityPen({ sector: "Sala de Maternidade 2" })).toBe(true);
+    expect(isMaternityPen({ sector: "Gestação" })).toBe(false);
+  });
+});
+
+describe("vermífugo e vacina pré-parto de referência", () => {
+  const c = {
+    id: "c",
+    sow_id: "s",
+    breeding_date: "2026-08-20",
+    cycle_status: "ativo",
+    pregnancy_check: "positivo",
+    heat_check: "nao_apresentou",
+  };
+  const get = (id: string, opts = {}) =>
+    autoSchedule([c], [], tag, "2026-12-02", 14, 7, opts).find((i) => i.id === id);
+  it("vermífugo 10 dias antes do parto com Feito; some com o registrado", () => {
+    expect(get("c-verm")).toMatchObject({
+      date: "2026-12-02",
+      action: { type: "sow_med", name: "Vermífugo" },
+    });
+    const sowMeds = [{ sow_id: "s", product_name: "Ivomec", administration_start: "2026-11-30" }];
+    expect(get("c-verm", { sowMeds })).toBeUndefined();
+  });
+  it("vacina pré-parto segue a gestação configurada", () => {
+    expect(get("c-vac", { gestationDays: 118 })?.date).toBe("2026-11-25");
   });
 });

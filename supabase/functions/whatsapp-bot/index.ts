@@ -14,6 +14,8 @@
 //   OPENAI_API_KEY          (opcional, alternativa) usada só se não houver GEMINI_API_KEY
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  já existem no projeto
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { askedThursday, weaningAnswer } from "../_shared/weaning-answer.ts";
+import { autoSchedule, isMaternityPen } from "../_shared/auto-schedule.ts";
 import { confirmation, HELP_TEXT, phoneVariants, INTENT_TYPES, intentFromJson, normalize, parseMessage, parseQuestion, summarize, validateIntent, type Intent } from "../_shared/farm-intents.ts";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -222,11 +224,22 @@ async function handle(msg: Record<string, any>, ch: Channel) {
 
   // Pergunta: responde na hora, só lendo (não precisa de SIM).
   const topic = parseQuestion(text);
+  if (topic === "desmame_quinta") {
+    const answer = await weaningReply(contactId, farmId, normalize(text), day);
+    await finish(answer.ok ? "resposta" : "erro", answer.ok ? topic : answer.text);
+    await ch.reply(phone, answer.ok ? answer.text : `⚠️ ${answer.text}`, contactId, farmId);
+    return;
+  }
   if (topic) {
     const { data, error } = await db.rpc("whatsapp_answer", { p_contact: contactId, p_topic: topic });
     if (error) { await finish("erro", errText(error)); await ch.reply(phone, `⚠️ ${errText(error)}`, contactId, farmId); return; }
+    // "O que fazer hoje": junta as tarefas com o calendário automático (o acesso já foi conferido acima).
+    let extra = "";
+    if (topic === "tarefas" && farmId) {
+      try { extra = await todayPlan(farmId, day); } catch (e) { console.error("whatsapp-bot plano", errText(e)); }
+    }
     await finish("resposta", topic);
-    await ch.reply(phone, String(data), contactId, farmId);
+    await ch.reply(phone, extra ? `${extra}\n\n${String(data)}` : String(data), contactId, farmId);
     return;
   }
 
@@ -241,6 +254,63 @@ async function handle(msg: Record<string, any>, ch: Channel) {
   await finish("aguardando", undefined, intent);
   const note = String(check.data ?? "").trim();
   await ch.reply(phone, `Entendi assim:\n${summarize(intent)}${note ? `\n\nℹ️ ${note}` : ""}${kind === "audio" ? `\n\n🎤 Ouvi: "${text.slice(0, 300)}"` : ""}\n\nResponda *SIM* para salvar ou *NÃO* para cancelar.`, contactId, farmId);
+}
+
+/**
+ * Desmame de quinta. Primeiro confere no banco se o número ainda pode ler (mesma checagem
+ * das outras perguntas: contato ativo, membro ativo, mesma granja); depois lê só a granja dele.
+ */
+async function weaningReply(contactId: string, farmId: string | null, text: string, day: string): Promise<{ ok: boolean; text: string }> {
+  const gate = await db.rpc("whatsapp_answer", { p_contact: contactId, p_topic: "maternidade" });
+  if (gate.error) return { ok: false, text: errText(gate.error) };
+  if (!farmId) return { ok: false, text: "Número sem granja cadastrada." };
+  const [lit, cfg] = await Promise.all([
+    db.from("litters").select("farrowing_date, born_alive, deaths, transfers_in, transfers_out, sows(ear_tag)").eq("farm_id", farmId).eq("status", "maternidade").limit(500),
+    db.from("farm_settings").select("weaning_age_days").eq("farm_id", farmId).maybeSingle(),
+  ]);
+  if (lit.error) return { ok: false, text: errText(lit.error) };
+  const rows = (lit.data ?? []).map((l: Record<string, any>) => ({
+    tag: String((Array.isArray(l.sows) ? l.sows[0] : l.sows)?.ear_tag ?? "?"),
+    farrowing_date: String(l.farrowing_date),
+    alive: Number(l.born_alive ?? 0) - Number(l.deaths ?? 0) + Number(l.transfers_in ?? 0) - Number(l.transfers_out ?? 0),
+  }));
+  const age = cfg.data?.weaning_age_days;
+  return { ok: true, text: weaningAnswer(rows, askedThursday(text, day), day, typeof age === "number" ? age : null) };
+}
+
+/** Manejos de hoje e atrasados pelo calendário automático (mesma regra da tela inicial). */
+async function todayPlan(farmId: string, day: string): Promise<string> {
+  const q = <T,>(p: PromiseLike<{ data: T[] | null; error: unknown }>) => p.then((r) => { if (r.error) throw r.error; return r.data ?? []; });
+  const [sows, cycles, litters, protos, vacs, meds, piglets, pens, cfg] = await Promise.all([
+    q(db.from("sows").select("id, ear_tag, status, archived_at, category, birth_date, weight_kg, pen_id").eq("farm_id", farmId).is("archived_at", null).limit(5000)),
+    q(db.from("breedings").select("id, sow_id, breeding_date, cycle_status, pregnancy_check, heat_check").eq("farm_id", farmId).eq("cycle_status", "ativo").limit(5000)),
+    q(db.from("litters").select("id, sow_id, farrowing_date, status, weaning_date").eq("farm_id", farmId).gte("farrowing_date", new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10)).limit(5000)),
+    q(db.from("health_protocols").select("id, name, product, kind, target, anchor, offset_days, active, validated_at").eq("farm_id", farmId).limit(500)),
+    q(db.from("vaccination_records").select("sow_id, litter_id, animal_scope, vaccine_name, vaccination_date").eq("farm_id", farmId).gte("vaccination_date", new Date(Date.now() - 200 * 86_400_000).toISOString().slice(0, 10)).limit(5000)),
+    q(db.from("medication_records").select("sow_id, litter_id, animal_scope, product_name, administration_start").eq("farm_id", farmId).gte("administration_start", new Date(Date.now() - 200 * 86_400_000).toISOString().slice(0, 10)).limit(5000)),
+    q(db.from("piglet_identifications").select("litter_id, status, iron_date, sex, castration_date").eq("farm_id", farmId).eq("status", "ativo").limit(10000)),
+    q(db.from("farm_pens").select("id, sector").eq("farm_id", farmId).limit(2000)),
+    db.from("farm_settings").select("*").eq("farm_id", farmId).maybeSingle(),
+  ]);
+  const tags = new Map((sows as { id: string; ear_tag: string }[]).map((x) => [x.id, x.ear_tag]));
+  const c = (cfg.data ?? {}) as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === "number" ? v : undefined);
+  const items = autoSchedule(cycles as never, litters as never, (id) => tags.get(id) ?? "?", day, 0, 30, {
+    sows: sows as never,
+    maternityPens: (pens as { id: string; sector: string }[]).filter(isMaternityPen).map((p) => p.id),
+    ...(num(c["gestation_days"]) ? { gestationDays: num(c["gestation_days"])! } : {}),
+    ...(num(c["weaning_age_days"]) ? { weaningAgeDays: num(c["weaning_age_days"])! } : {}),
+    protocols: protos as never,
+    sowVaccines: (vacs as Record<string, any>[]).filter((v) => v.animal_scope === "matriz") as never,
+    litterVaccines: (vacs as Record<string, any>[]).filter((v) => v.litter_id) as never,
+    sowMeds: (meds as Record<string, any>[]).filter((m) => m.animal_scope === "matriz") as never,
+    litterMeds: (meds as Record<string, any>[]).filter((m) => m.litter_id) as never,
+    piglets: piglets as never,
+  });
+  if (!items.length) return "📅 *Calendário automático*: nada para hoje nem atrasado.";
+  const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  const lines = items.slice(0, 25).map((i) => `• ${i.status === "atrasado" ? `⚠️ ${br(i.date)}` : "hoje"} — ${i.title}: ${i.who.replace(/^(Matriz|Leitegada da|Leitoa) /, "")}`);
+  return `📅 *Manejos de hoje* (${items.length}):\n${lines.join("\n")}${items.length > 25 ? `\n… e mais ${items.length - 25} no app.` : ""}`;
 }
 
 function sameSecret(a: string, b: string): boolean {

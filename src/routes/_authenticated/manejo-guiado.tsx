@@ -385,7 +385,7 @@ function FarrowingFlow({ onDone }: { onDone: DoneFn }) {
   const tag = useMemo(() => new Map((sows.data ?? []).map((s) => [s.id, s.ear_tag])), [sows.data]);
   const active = (breedings.data ?? []).filter((b) => b.cycle_status === "ativo");
   const [f, setF] = useState({
-    breedingId: "",
+    breedingId: param("ciclo"),
     date: today,
     start: "",
     end: "",

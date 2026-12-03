@@ -61,6 +61,7 @@ const SUGGESTIONS = [
   "Qual foi a mortalidade da maternidade?",
   "Qual matriz teve melhor desempenho?",
   "Quais medicamentos estão acabando?",
+  "Quais porcas vou desmamar quinta?",
   "Quantos leitões foram desmamados?",
   "Qual foi o consumo de ração?",
   "Quais tarefas estão pendentes?",
@@ -135,6 +136,7 @@ function Assistente() {
       piglets: piglets.data ?? [],
       gestation: cfg.gestation,
       maternityTransferDay: cfg.maternityTransferDay,
+      weaningAgeDays: cfg.weaningAgeDays,
       today,
     };
   }, [

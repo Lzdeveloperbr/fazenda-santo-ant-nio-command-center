@@ -122,3 +122,23 @@ describe("conferência de dados e resumo", () => {
     expect(JSON.stringify(snap)).not.toMatch(/@/);
   });
 });
+
+describe("desmame de quinta", () => {
+  // Parto 10/11 + 21 dias = 01/12 (terça) → desmame na quinta 03/12.
+  const d = { ...base, today: "2026-12-02" };
+  it("lista as porcas da quinta pedida com os leitões vivos", () => {
+    const a = answerLocal("Quais porcas vou desmamar amanhã?", d)!;
+    expect(a.text).toBe("Desmame de quinta, 03/12: 1 porca, 10 leitões.");
+    expect(a.items).toEqual(["M-1 — 10 leitões, 23 dias"]);
+  });
+  it("respeita a idade configurada e não inventa", () => {
+    const a = answerLocal("quem desmama quinta?", { ...d, weaningAgeDays: 28 })!;
+    expect(a.text).toContain("Nenhuma leitegada");
+    expect(a.items).toEqual([]);
+  });
+  it("o que já foi desmamado continua no total do mês", () => {
+    expect(answerLocal("Quantos leitões foram desmamados?", d)!.text).toContain(
+      "Nenhum desmame registrado",
+    );
+  });
+});
