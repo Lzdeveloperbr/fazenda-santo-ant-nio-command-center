@@ -17,7 +17,7 @@ export type Database = {
       ai_health_analyses: {
         Row: {
           affected_count: number | null
-          ai_response: Json
+          ai_response: NonNullable<Json>
           animal_category: string | null
           animal_count: number | null
           created_at: string
@@ -37,9 +37,10 @@ export type Database = {
           veterinarian_review_date: string | null
           veterinarian_reviewed: boolean
         }
+        ComputedFields: never
         Insert: {
           affected_count?: number | null
-          ai_response: Json
+          ai_response: NonNullable<Json>
           animal_category?: string | null
           animal_count?: number | null
           created_at?: string
@@ -61,7 +62,7 @@ export type Database = {
         }
         Update: {
           affected_count?: number | null
-          ai_response?: Json
+          ai_response?: NonNullable<Json>
           animal_category?: string | null
           animal_count?: number | null
           created_at?: string
@@ -115,6 +116,7 @@ export type Database = {
           mode: string
           question: string
         }
+        ComputedFields: never
         Insert: {
           answer?: string | null
           created_at?: string
@@ -158,6 +160,7 @@ export type Database = {
           record_id: string | null
           table_name: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -208,6 +211,7 @@ export type Database = {
           notes: string | null
           quantity: number
         }
+        ComputedFields: never
         Insert: {
           batch_id: string
           created_at?: string
@@ -261,6 +265,7 @@ export type Database = {
           quantity: number
           unit_cost: number | null
         }
+        ComputedFields: never
         Insert: {
           batch_id?: string | null
           created_at?: string
@@ -325,6 +330,7 @@ export type Database = {
           supplier: string | null
           unit: string
         }
+        ComputedFields: never
         Insert: {
           cost_per_unit?: number
           created_at?: string
@@ -373,6 +379,7 @@ export type Database = {
           sample_size: number
           weigh_date: string
         }
+        ComputedFields: never
         Insert: {
           average_weight_kg: number
           batch_id: string
@@ -428,6 +435,7 @@ export type Database = {
           sector: string | null
           verified_at: string | null
         }
+        ComputedFields: never
         Insert: {
           check_date?: string
           check_point: string
@@ -482,6 +490,7 @@ export type Database = {
           origin: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           birth_date?: string | null
           breed?: string | null
@@ -538,7 +547,7 @@ export type Database = {
           id: string
           notes: string | null
           pregnancy_check: string
-          prep_checklist: Json
+          prep_checklist: NonNullable<Json>
           responsible: string | null
           semen_batch_id: string | null
           semen_code: string | null
@@ -548,6 +557,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           boar?: string | null
           boar_id?: string | null
@@ -559,7 +569,7 @@ export type Database = {
           created_by?: string | null
           cycle_status?: string
           dose_number?: string | null
-          expected_farrowing?: string | null
+          expected_farrowing?: never
           farm_id?: string
           heat_check?: string
           heat_check_date?: string | null
@@ -567,7 +577,7 @@ export type Database = {
           id?: string
           notes?: string | null
           pregnancy_check?: string
-          prep_checklist?: Json
+          prep_checklist?: NonNullable<Json>
           responsible?: string | null
           semen_batch_id?: string | null
           semen_code?: string | null
@@ -588,7 +598,7 @@ export type Database = {
           created_by?: string | null
           cycle_status?: string
           dose_number?: string | null
-          expected_farrowing?: string | null
+          expected_farrowing?: never
           farm_id?: string
           heat_check?: string
           heat_check_date?: string | null
@@ -596,7 +606,7 @@ export type Database = {
           id?: string
           notes?: string | null
           pregnancy_check?: string
-          prep_checklist?: Json
+          prep_checklist?: NonNullable<Json>
           responsible?: string | null
           semen_batch_id?: string | null
           semen_code?: string | null
@@ -646,6 +656,7 @@ export type Database = {
           farm_id: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code_hash: string
@@ -687,6 +698,7 @@ export type Database = {
           supplier: string | null
           unit: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expiry_date?: string | null
@@ -751,6 +763,7 @@ export type Database = {
           unit: string
           unit_cost: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -848,6 +861,7 @@ export type Database = {
           vet_dose_by_name: string | null
           warnings: string | null
         }
+        ComputedFields: never
         Insert: {
           active_ingredient?: string | null
           administration_routes?: string[]
@@ -930,6 +944,7 @@ export type Database = {
           sector: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           animal_type?: string | null
           building?: string | null
@@ -984,6 +999,7 @@ export type Database = {
           updated_by: string | null
           weaning_age_days: number | null
         }
+        ComputedFields: never
         Insert: {
           approach_day?: number
           attention_start_day?: number
@@ -1044,6 +1060,7 @@ export type Database = {
           visitor_name: string
           visitor_role: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1096,6 +1113,7 @@ export type Database = {
           phone: string | null
           state: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           created_at?: string
@@ -1137,6 +1155,7 @@ export type Database = {
           supplier_id: string | null
           unit_cost: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1225,6 +1244,7 @@ export type Database = {
           validated_at: string | null
           validated_by_name: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           category: string
@@ -1289,6 +1309,7 @@ export type Database = {
           stock_kg: number
           supplier: string | null
         }
+        ComputedFields: never
         Insert: {
           bag_weight_kg?: number | null
           cost_per_kg?: number | null
@@ -1344,6 +1365,7 @@ export type Database = {
           status: string
           supplier_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           batch_id?: string | null
@@ -1426,6 +1448,7 @@ export type Database = {
           sow_id: string
           vet_evaluation: string | null
         }
+        ComputedFields: never
         Insert: {
           breeding_id?: string | null
           confirmed?: boolean
@@ -1512,6 +1535,7 @@ export type Database = {
           veterinarian_notified: boolean
           water_change: boolean
         }
+        ComputedFields: never
         Insert: {
           action_taken?: string | null
           affected_count?: number
@@ -1604,6 +1628,7 @@ export type Database = {
           validated_by: string | null
           validated_by_name: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           anchor: string
@@ -1672,6 +1697,7 @@ export type Database = {
           sow_id: string | null
           withdrawal_days: number
         }
+        ComputedFields: never
         Insert: {
           animal_group: string
           batch_id?: string | null
@@ -1757,6 +1783,7 @@ export type Database = {
           sample_type: string
           storage_condition: string | null
         }
+        ComputedFields: never
         Insert: {
           collected_by?: string | null
           created_at?: string
@@ -1826,6 +1853,7 @@ export type Database = {
           sow_id: string
           started_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1883,6 +1911,7 @@ export type Database = {
           piglets_counted: number | null
           sow_id: string | null
         }
+        ComputedFields: never
         Insert: {
           check_date?: string
           confidence?: string
@@ -1940,6 +1969,7 @@ export type Database = {
           status: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -1998,6 +2028,7 @@ export type Database = {
           value: number | null
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           cause?: string | null
           created_at?: string
@@ -2106,6 +2137,7 @@ export type Database = {
           weaned: number | null
           weaning_date: string | null
         }
+        ComputedFields: never
         Insert: {
           avg_weight?: number | null
           born_alive?: number
@@ -2221,6 +2253,7 @@ export type Database = {
           water_amount_liters: number | null
           withdrawal_days: number
         }
+        ComputedFields: never
         Insert: {
           active_ingredient?: string | null
           administration_end?: string | null
@@ -2328,6 +2361,7 @@ export type Database = {
           production_phase: string | null
           score: string | null
         }
+        ComputedFields: never
         Insert: {
           animals_affected?: number
           animals_observed?: number
@@ -2395,6 +2429,7 @@ export type Database = {
           temperature_c: number | null
           water_liters: number | null
         }
+        ComputedFields: never
         Insert: {
           animal_count?: number | null
           created_at?: string
@@ -2475,6 +2510,7 @@ export type Database = {
           weaning_date: string | null
           weaning_weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           australian_number?: number | null
           birth_condition?: string | null
@@ -2564,6 +2600,7 @@ export type Database = {
           result: string
           sow_id: string
         }
+        ComputedFields: never
         Insert: {
           breeding_id: string
           created_at?: string
@@ -2631,6 +2668,7 @@ export type Database = {
           phase: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           current_headcount: number
@@ -2675,6 +2713,7 @@ export type Database = {
           display_name: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string
@@ -2705,6 +2744,7 @@ export type Database = {
           storage: string | null
           supplier_id: string | null
         }
+        ComputedFields: never
         Insert: {
           boar_description?: string | null
           boar_id?: string | null
@@ -2778,6 +2818,7 @@ export type Database = {
           shift_date: string
           summary: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string
@@ -2831,6 +2872,7 @@ export type Database = {
           responsible: string | null
           sow_id: string
         }
+        ComputedFields: never
         Insert: {
           backfat_mm?: number | null
           body_condition_score?: number | null
@@ -2896,6 +2938,7 @@ export type Database = {
           sale_value: number | null
           sow_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -2948,6 +2991,7 @@ export type Database = {
           weighed_on: string
           weight_kg: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -3012,6 +3056,7 @@ export type Database = {
           weight_date: string | null
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           archived_by?: string | null
@@ -3097,6 +3142,7 @@ export type Database = {
           supplier_id: string | null
           unit: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           category: string
@@ -3165,6 +3211,7 @@ export type Database = {
           to_location: string | null
           unit_cost: number | null
         }
+        ComputedFields: never
         Insert: {
           balance_after?: number | null
           created_at?: string
@@ -3243,6 +3290,7 @@ export type Database = {
           notes: string | null
           phone: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           category?: string | null
@@ -3297,6 +3345,7 @@ export type Database = {
           status: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           assignee_id?: string | null
           completed_at?: string | null
@@ -3372,6 +3421,7 @@ export type Database = {
           updated_by: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           farm_id?: string
@@ -3410,6 +3460,7 @@ export type Database = {
           ref: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           farm_id?: string
@@ -3444,6 +3495,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -3482,6 +3534,7 @@ export type Database = {
           vaccine_name: string
           veterinarian: string | null
         }
+        ComputedFields: never
         Insert: {
           animal_scope?: string
           animals_planned?: number
@@ -3588,6 +3641,7 @@ export type Database = {
           withdrawal_meat_until: string | null
           withdrawal_milk_until: string | null
         }
+        ComputedFields: never
         Insert: {
           administration_route?: string | null
           animal_group?: string | null
@@ -3699,6 +3753,7 @@ export type Database = {
           updated_at: string
           weaning_date: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -3775,6 +3830,7 @@ export type Database = {
           phone: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -3820,6 +3876,7 @@ export type Database = {
           status: string
           wa_message_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action?: Json | null
           body?: string | null
@@ -3867,19 +3924,20 @@ export type Database = {
       }
       whatsapp_pending: {
         Row: {
-          action: Json
+          action: NonNullable<Json>
           contact_id: string
           expires_at: string
           message_id: string | null
         }
+        ComputedFields: never
         Insert: {
-          action: Json
+          action: NonNullable<Json>
           contact_id: string
           expires_at?: string
           message_id?: string | null
         }
         Update: {
-          action?: Json
+          action?: NonNullable<Json>
           contact_id?: string
           expires_at?: string
           message_id?: string | null
@@ -3906,22 +3964,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      access_role: { Args: never; Returns: string }
-      can_delete: { Args: never; Returns: boolean }
-      can_manage_farm: { Args: never; Returns: boolean }
-      can_manage_health: { Args: never; Returns: boolean }
-      can_view_audit: { Args: never; Returns: boolean }
-      can_write: { Args: never; Returns: boolean }
+      access_role: { Args: Record<PropertyKey, never>; Returns: string }
+      can_delete: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_manage_farm: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_manage_health: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_view_audit: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_write: { Args: Record<PropertyKey, never>; Returns: boolean }
       create_farm_access_code: { Args: { p_code: string }; Returns: undefined }
       create_farm_with_owner: {
         Args: { p_name: string; p_owner: string }
         Returns: string
       }
-      current_farm_id: { Args: never; Returns: string }
-      default_farm_id: { Args: never; Returns: string }
+      current_farm_id: { Args: Record<PropertyKey, never>; Returns: string }
+      default_farm_id: { Args: Record<PropertyKey, never>; Returns: string }
       delete_sow: { Args: { p_sow_id: string }; Returns: undefined }
       farm_users: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active: boolean
           display_name: string
@@ -3989,13 +4047,13 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_farm_admin: { Args: never; Returns: boolean }
-      is_member: { Args: never; Returns: boolean }
+      is_farm_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_member: { Args: Record<PropertyKey, never>; Returns: boolean }
       set_user_access: {
         Args: { p_active: boolean; p_role: string; p_user_id: string }
         Returns: undefined
       }
-      touch_last_seen: { Args: never; Returns: undefined }
+      touch_last_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
       transfer_piglets: {
         Args: {
           p_date: string
