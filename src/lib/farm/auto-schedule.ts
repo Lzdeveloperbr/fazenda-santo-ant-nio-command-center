@@ -95,6 +95,7 @@ export const GILT_FIRST_SERVICE_DAYS = 210;
 /** O que o botão "Feito" registra. */
 export type AutoAction =
   | { type: "sow_vaccine"; sowId: string; name: string }
+  | { type: "sow_med"; sowId: string; name: string }
   | {
       type: "litter";
       litterId: string;
@@ -169,6 +170,7 @@ export type AutoOptions = {
   weaningAgeDays?: number;
   protocols?: Proto[];
   sowVaccines?: { sow_id: string | null; vaccine_name: string; vaccination_date: string }[];
+  sowMeds?: { sow_id: string | null; product_name: string; administration_start: string }[];
   litterVaccines?: { litter_id: string | null; vaccine_name: string; vaccination_date: string }[];
   litterMeds?: { litter_id: string | null; product_name: string; administration_start: string }[];
   piglets?: {
@@ -247,6 +249,9 @@ export function autoSchedule(
     const mine = (opts.sowVaccines ?? []).filter(
       (v) => v.sow_id === c.sow_id && v.vaccination_date >= c.breeding_date,
     );
+    const myMeds = (opts.sowMeds ?? []).filter(
+      (m) => m.sow_id === c.sow_id && m.administration_start >= c.breeding_date,
+    );
     for (const s of SOW_STEPS) {
       if (s.key === "cio" && c.heat_check !== "pendente") continue;
       if (s.key === "diag" && c.pregnancy_check !== "pendente") continue;
@@ -256,10 +261,29 @@ export function autoSchedule(
       }
       if (s.key === "vac" || s.key === "verm") {
         if (sowProtos.length) continue; // o protocolo do veterinário manda
+        if (s.key === "verm") {
+          // Referência: some com vermífugo registrado no fim da gestação deste ciclo.
+          if (
+            myMeds.some(
+              (m) =>
+                m.administration_start >= addDays(c.breeding_date, 60) &&
+                /verm|ivomec|dectomax|doramec|abamec|fenbend|albend|levamis|panacur/.test(
+                  norm(m.product_name),
+                ),
+            )
+          )
+            continue;
+          push(c.id, c.breeding_date, { ...s, offset: gest - 10 }, who, "/gestacao", {
+            type: "sow_med",
+            sowId: c.sow_id,
+            name: "Vermífugo",
+          });
+          continue;
+        }
         if (s.key === "vac") {
           // Referência: some quando houver vacina registrada no fim da gestação deste ciclo.
           if (mine.some((v) => v.vaccination_date >= addDays(c.breeding_date, 60))) continue;
-          push(c.id, c.breeding_date, s, who, "/gestacao", {
+          push(c.id, c.breeding_date, { ...s, offset: gest - 21 }, who, "/gestacao", {
             type: "sow_vaccine",
             sowId: c.sow_id,
             name: "Vacina pré-parto",
@@ -292,13 +316,16 @@ export function autoSchedule(
     for (const p of sowProtos) {
       const offset = p.anchor === "parto" ? gest + p.offset_days : p.offset_days;
       if (p.kind === "vacina" && mine.some((v) => names(p).has(norm(v.vaccine_name)))) continue;
+      if (p.kind !== "vacina" && myMeds.some((m) => names(p).has(norm(m.product_name)))) continue;
       push(
         c.id,
         c.breeding_date,
         { key: `p${p.id}`, offset, title: label(p), detail: "Protocolo do veterinário." },
         who,
         "/gestacao",
-        p.kind === "vacina" ? { type: "sow_vaccine", sowId: c.sow_id, name: label(p) } : undefined,
+        p.kind === "vacina"
+          ? { type: "sow_vaccine", sowId: c.sow_id, name: label(p) }
+          : { type: "sow_med", sowId: c.sow_id, name: label(p) },
       );
     }
   }

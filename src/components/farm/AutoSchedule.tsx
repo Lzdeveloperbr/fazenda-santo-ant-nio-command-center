@@ -23,6 +23,7 @@ import {
   pensQuery,
   pigletsQuery,
   sowsQuery,
+  sowMedicationsQuery,
   sowVaccinationsQuery,
   todayISO,
 } from "@/lib/farm";
@@ -71,6 +72,15 @@ async function markDone(a: AutoAction, today: string) {
       protocol_reference: a.name,
       notes: "Marcado como feito no calendário automático.",
     });
+  if (a.type === "sow_med")
+    return supabase.from("medication_records").insert({
+      animal_scope: "matriz",
+      sow_id: a.sowId,
+      product_name: a.name,
+      administration_start: today,
+      animals_treated: 1,
+      notes: "Marcado como feito no calendário automático.",
+    });
   if (a.kind === "vacina")
     return supabase.from("vaccination_records").insert({
       animal_scope: "leitegada",
@@ -116,6 +126,7 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
   const litters = useQuery(littersQuery);
   const protos = useQuery({ ...healthProtocolsQuery, retry: false });
   const sowVacs = useQuery({ ...sowVaccinationsQuery, retry: false });
+  const sowMeds = useQuery({ ...sowMedicationsQuery, retry: false });
   const health = useQuery({ ...litterHealthQuery, retry: false });
   const piglets = useQuery({ ...pigletsQuery, retry: false });
   const settings = useQuery({ ...farmSettingsQuery, retry: false });
@@ -130,6 +141,7 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
     weaningAgeDays: settings.data?.weaningAgeDays ?? 21,
     protocols: protos.data ?? [],
     sowVaccines: sowVacs.data ?? [],
+    sowMeds: sowMeds.data ?? [],
     litterVaccines: health.data?.vacs ?? [],
     litterMeds: health.data?.meds ?? [],
     piglets: piglets.data ?? [],

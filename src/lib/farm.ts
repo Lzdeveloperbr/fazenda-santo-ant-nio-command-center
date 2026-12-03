@@ -392,6 +392,20 @@ export const sowWeighingsQuery = queryOptions({
     unwrap<SowWeighing[]>(supabase.from("sow_weighings").select("*").order("weighed_on", { ascending: false }).limit(10000)),
 });
 
+/** Tratamentos das matrizes (vermífugo etc.), para o calendário automático. */
+export const sowMedicationsQuery = queryOptions({
+  queryKey: ["medication_records", "matrizes"],
+  queryFn: () =>
+    unwrap<{ sow_id: string | null; product_name: string; administration_start: string }[]>(
+      supabase
+        .from("medication_records")
+        .select("sow_id, product_name, administration_start")
+        .eq("animal_scope", "matriz")
+        .order("administration_start", { ascending: false })
+        .limit(5000),
+    ),
+});
+
 /** Aplicações feitas em leitegadas (vacinas e tratamentos), para o mapa das leitegadas. */
 export const litterHealthQuery = queryOptions({
   queryKey: ["vaccination_records", "leitegadas"],

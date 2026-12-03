@@ -275,3 +275,27 @@ describe("levar para a maternidade", () => {
     expect(isMaternityPen({ sector: "Gestação" })).toBe(false);
   });
 });
+
+describe("vermífugo e vacina pré-parto de referência", () => {
+  const c = {
+    id: "c",
+    sow_id: "s",
+    breeding_date: "2026-08-20",
+    cycle_status: "ativo",
+    pregnancy_check: "positivo",
+    heat_check: "nao_apresentou",
+  };
+  const get = (id: string, opts = {}) =>
+    autoSchedule([c], [], tag, "2026-12-02", 14, 7, opts).find((i) => i.id === id);
+  it("vermífugo 10 dias antes do parto com Feito; some com o registrado", () => {
+    expect(get("c-verm")).toMatchObject({
+      date: "2026-12-02",
+      action: { type: "sow_med", name: "Vermífugo" },
+    });
+    const sowMeds = [{ sow_id: "s", product_name: "Ivomec", administration_start: "2026-11-30" }];
+    expect(get("c-verm", { sowMeds })).toBeUndefined();
+  });
+  it("vacina pré-parto segue a gestação configurada", () => {
+    expect(get("c-vac", { gestationDays: 118 })?.date).toBe("2026-11-25");
+  });
+});
