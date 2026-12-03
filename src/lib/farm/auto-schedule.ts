@@ -107,7 +107,10 @@ export type AutoItem = {
   who: string;
   href: "/gestacao" | "/maternidade";
   /** Atalho para registrar direto (ex.: cobertura da porca no manejo guiado). */
-  shortcut?: { fluxo: "cobertura"; matriz: string };
+  shortcut?:
+    | { fluxo: "cobertura"; matriz: string }
+    | { fluxo: "parto"; ciclo: string }
+    | { fluxo: "desmame"; leitegada: string };
   status: "atrasado" | "hoje" | "proximo";
   action?: AutoAction;
 };
@@ -252,7 +255,16 @@ export function autoSchedule(
               : s.key === "verm"
                 ? gest - 10
                 : s.offset;
-      push(c.id, c.breeding_date, { ...s, offset }, who, "/gestacao");
+      push(
+        c.id,
+        c.breeding_date,
+        { ...s, offset },
+        who,
+        "/gestacao",
+        undefined,
+        back,
+        s.key === "parto" ? { fluxo: "parto", ciclo: c.id } : undefined,
+      );
     }
     for (const p of sowProtos) {
       const offset = p.anchor === "parto" ? gest + p.offset_days : p.offset_days;
@@ -331,6 +343,7 @@ export function autoSchedule(
           "/maternidade",
           undefined,
           60, // desmame atrasado continua aparecendo até ser feito
+          { fluxo: "desmame", leitegada: l.id },
         );
         continue;
       }

@@ -2,7 +2,15 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, CheckCheck, CalendarCheck2, ChevronRight, HeartHandshake } from "lucide-react";
+import {
+  Check,
+  CheckCheck,
+  CalendarCheck2,
+  ChevronRight,
+  HeartHandshake,
+  Baby,
+  PackageCheck,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
@@ -26,6 +34,12 @@ const TONE: Record<AutoItem["status"], string> = {
   hoje: "bg-primary/10 text-primary border-primary/30",
   proximo: "bg-muted text-muted-foreground border-border",
 };
+const SHORT = { cobertura: "Cobrir", parto: "Pariu", desmame: "Desmamar" } as const;
+/** Cobrir aparece desde o aviso; parto e desmame só no dia ou atrasados. */
+const showShortcut = (
+  i: AutoItem,
+): i is AutoItem & { shortcut: NonNullable<AutoItem["shortcut"]> } =>
+  !!i.shortcut && (i.shortcut.fluxo === "cobertura" || i.status !== "proximo");
 const LABEL: Record<AutoItem["status"], string> = {
   atrasado: "Atrasado",
   hoje: "Hoje",
@@ -235,19 +249,26 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
                     {i.who} · {i.detail}
                   </p>
                 </div>
-                {!(i.action && i.status !== "proximo" && canWrite) && !(i.shortcut && canWrite) && (
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                )}
+                {!(i.action && i.status !== "proximo" && canWrite) &&
+                  !(showShortcut(i) && canWrite) && (
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  )}
               </Link>
-              {i.shortcut && canWrite && (
+              {showShortcut(i) && canWrite && (
                 <Link
                   to="/manejo-guiado"
                   search={i.shortcut as never}
                   className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
-                  aria-label={`Registrar cobertura: ${i.who}`}
+                  aria-label={`${SHORT[i.shortcut.fluxo]}: ${i.who}`}
                 >
-                  <HeartHandshake className="h-3.5 w-3.5" />
-                  Cobrir
+                  {i.shortcut.fluxo === "cobertura" ? (
+                    <HeartHandshake className="h-3.5 w-3.5" />
+                  ) : i.shortcut.fluxo === "parto" ? (
+                    <Baby className="h-3.5 w-3.5" />
+                  ) : (
+                    <PackageCheck className="h-3.5 w-3.5" />
+                  )}
+                  {SHORT[i.shortcut.fluxo]}
                 </Link>
               )}
               {i.action && i.status !== "proximo" && canWrite && (
