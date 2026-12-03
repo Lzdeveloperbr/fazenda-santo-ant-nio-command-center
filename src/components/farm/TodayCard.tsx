@@ -40,12 +40,12 @@ export function TodayCard() {
     <section className="rounded-2xl border border-primary/30 bg-card p-4 shadow-sm sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold">
-            <CalendarCheck className="h-5 w-5 text-primary" />O que fazer hoje
+          <h2 className="flex items-center gap-2 text-base font-bold">
+            <CalendarCheck className="h-5 w-5 text-primary" />
+            Outras tarefas
           </h2>
           <p className="text-xs text-muted-foreground">
-            {list.length} manejo(s){lateCount ? ` · ${lateCount} atrasado(s)` : ""} · pelos
-            registros e protocolos
+            {list.length} para hoje{lateCount ? ` · ${lateCount} atrasada(s)` : ""}
           </p>
         </div>
         <span

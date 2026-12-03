@@ -118,7 +118,14 @@ async function markDone(a: AutoAction, today: string) {
   return res;
 }
 
-export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
+export function AutoSchedule({
+  only,
+  home = false,
+}: {
+  only?: AutoItem["href"];
+  /** Tela inicial: só o que é para hoje/atrasado; desmame fica no cartão da quinta. */
+  home?: boolean;
+}) {
   const qc = useQueryClient();
   const perms = usePermissions();
   const sows = useQuery(sowsQuery);
@@ -132,6 +139,7 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
   const settings = useQuery({ ...farmSettingsQuery, retry: false });
   const pens = useQuery({ ...pensQuery, retry: false });
   const [busy, setBusy] = useState<string | null>(null);
+  const [showNext, setShowNext] = useState(false);
   const today = todayISO();
   const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
   const items = autoSchedule(cycles.data ?? [], litters.data ?? [], tag, today, 14, 7, {
@@ -145,7 +153,11 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
     litterVaccines: health.data?.vacs ?? [],
     litterMeds: health.data?.meds ?? [],
     piglets: piglets.data ?? [],
-  }).filter((i) => !only || i.href === only);
+  })
+    .filter((i) => !only || i.href === only)
+    .filter((i) => !home || i.shortcut?.fluxo !== "desmame");
+  const upcoming = home ? items.filter((i) => i.status === "proximo") : [];
+  const shown = home && !showNext ? items.filter((i) => i.status !== "proximo") : items;
   const canWrite = perms ? perms.canWrite : false;
 
   // Mesmo manejo vencido em várias porcas/leitegadas: um toque para todas.
@@ -219,10 +231,13 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
           <CalendarCheck2 className="h-5 w-5" />
         </span>
         <div>
-          <h2 className="text-base font-bold">Próximos manejos (automático)</h2>
+          <h2 className="text-base font-bold">
+            {home ? "Para fazer hoje" : "Próximos manejos (automático)"}
+          </h2>
           <p className="text-xs text-muted-foreground">
-            Calculado pela data da cobertura e do parto. Vacinas seguem o protocolo validado pelo
-            veterinário; sem protocolo, datas de referência. Toque em <b>Feito</b> e pronto.
+            {home
+              ? "Calculado sozinho pelas coberturas e partos. Terminou? Toque em Feito."
+              : "Calculado pela data da cobertura e do parto. Vacinas seguem o protocolo validado pelo veterinário; sem protocolo, datas de referência. Toque em Feito e pronto."}
           </p>
         </div>
       </div>
@@ -247,14 +262,15 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
           ))}
         </div>
       )}
-      {items.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="mt-4 rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
-          Nenhum manejo nos próximos 14 dias. Registre uma cobertura ou um parto e as datas aparecem
-          aqui sozinhas.
+          {home
+            ? "Nada atrasado nem para hoje. 👍"
+            : "Nenhum manejo nos próximos 14 dias. Registre uma cobertura ou um parto e as datas aparecem aqui sozinhas."}
         </p>
       ) : (
         <ul className="mt-4 divide-y">
-          {items.map((i) => (
+          {shown.map((i) => (
             <li key={i.id} className="flex items-center gap-2">
               <Link
                 to={i.href}
@@ -321,6 +337,15 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
             </li>
           ))}
         </ul>
+      )}
+      {home && upcoming.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowNext(!showNext)}
+          className="mt-3 w-full rounded-xl border py-2.5 text-sm font-semibold text-muted-foreground hover:bg-muted/50"
+        >
+          {showNext ? "Esconder os próximos dias" : `Ver os próximos dias (${upcoming.length})`}
+        </button>
       )}
     </section>
   );
