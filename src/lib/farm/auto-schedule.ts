@@ -115,6 +115,8 @@ export type AutoItem = {
   action?: AutoAction;
   /** Diagnóstico de gestação pendente deste ciclo. */
   diagnose?: { breedingId: string; sowId: string; breedingDate: string };
+  /** Observação do retorno ao cio deste ciclo. */
+  heat?: { breedingId: string; sowId: string; breedingDate: string };
 };
 
 type Cycle = {
@@ -208,7 +210,8 @@ export function autoSchedule(
     action?: AutoAction,
     stepBack = back,
     shortcut?: AutoItem["shortcut"],
-    diagnose?: AutoItem["diagnose"],
+    /** Ciclo da porca: habilita diagnóstico/observação de cio direto no aviso. */
+    cycle?: AutoItem["diagnose"],
   ) => {
     const date = addDays(base, s.offset);
     const d = daysBetween(today, date);
@@ -223,7 +226,8 @@ export function autoSchedule(
       status: d < 0 ? "atrasado" : d === 0 ? "hoje" : "proximo",
       ...(action ? { action } : {}),
       ...(shortcut ? { shortcut } : {}),
-      ...(s.key === "diag" && diagnose ? { diagnose } : {}),
+      ...(s.key === "diag" && cycle ? { diagnose: cycle } : {}),
+      ...(s.key === "cio" && cycle ? { heat: cycle } : {}),
     });
   };
 

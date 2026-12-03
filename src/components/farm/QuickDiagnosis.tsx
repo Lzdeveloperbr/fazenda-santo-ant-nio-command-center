@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Stethoscope } from "lucide-react";
+import { Eye, Stethoscope } from "lucide-react";
 import { Field, FormDialog, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
@@ -131,6 +131,110 @@ export function QuickDiagnosis({
           </Field>
           <SubmitRow busy={busy} label="Salvar diagnóstico" />
         </form>
+      )}
+    </FormDialog>
+  );
+}
+
+/** Observação do retorno ao cio (dia 18 a 21) direto do calendário, igual à tela de Gestação. */
+export function QuickHeatCheck({
+  breedingId,
+  sowId,
+  breedingDate,
+  who,
+}: {
+  breedingId: string;
+  sowId: string;
+  breedingDate: string;
+  who: string;
+}) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [notes, setNotes] = useState("");
+  const today = todayISO();
+  const day = Math.round(
+    (new Date(`${today}T12:00:00Z`).getTime() - new Date(`${breedingDate}T12:00:00Z`).getTime()) /
+      86_400_000,
+  );
+  async function act(back: boolean, close: () => void) {
+    setBusy(true);
+    const { error } = back
+      ? await supabase.from("sow_events").insert({
+          sow_id: sowId,
+          event_type: "retorno_cio",
+          event_date: today,
+          notes: `Retorno ao cio ${day} dias após cobertura. ${notes}`.trim(),
+        })
+      : await supabase
+          .from("breedings")
+          .update({
+            heat_check: "nao_apresentou",
+            heat_check_date: today,
+            heat_notes: notes || null,
+          })
+          .eq("id", breedingId);
+    setBusy(false);
+    if (error) {
+      toast.error(friendlyError(error));
+      return;
+    }
+    toast.success(
+      back
+        ? `${who}: retorno ao cio registrado; ciclo encerrado, histórico preservado.`
+        : `${who}: não voltou ao cio, provável gestante. Diagnóstico pendente.`,
+    );
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["breedings"] }),
+      qc.invalidateQueries({ queryKey: ["sows"] }),
+      qc.invalidateQueries({ queryKey: ["sow_events"] }),
+    ]);
+    close();
+  }
+  return (
+    <FormDialog
+      title={`Retorno ao cio · ${who}`}
+      trigger={
+        <button
+          type="button"
+          className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
+          aria-label={`Observar cio: ${who}`}
+        >
+          <Eye className="h-3.5 w-3.5" />
+          Cio?
+        </button>
+      }
+    >
+      {(close) => (
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Cobertura em {fmtDate(breedingDate)} ({day} dias). Fez o teste do lombo com o cachaço
+            por perto?
+          </p>
+          <Input
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="O que viu (opcional)"
+            className="h-11"
+          />
+          <div className="grid gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void act(false, close)}
+              className="h-12 rounded-xl bg-primary text-sm font-bold text-primary-foreground disabled:opacity-50"
+            >
+              Não voltou ao cio (provável prenha)
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void act(true, close)}
+              className="h-12 rounded-xl border border-destructive/50 text-sm font-bold text-destructive disabled:opacity-50"
+            >
+              Voltou ao cio (encerra o ciclo)
+            </button>
+          </div>
+        </div>
       )}
     </FormDialog>
   );

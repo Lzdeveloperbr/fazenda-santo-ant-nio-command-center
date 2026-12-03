@@ -240,5 +240,12 @@ describe("atalhos do calendário", () => {
     );
     expect(parto).toMatchObject({ shortcut: { fluxo: "parto", ciclo: "c" } });
     expect(parto?.diagnose).toBeUndefined();
+    const cio = autoSchedule(
+      [{ ...c, heat_check: "pendente", breeding_date: "2026-11-14" }],
+      [],
+      tag,
+      "2026-12-02",
+    ).find((i) => i.id === "c-cio");
+    expect(cio?.heat).toEqual({ breedingId: "c", sowId: "s", breedingDate: "2026-11-14" });
   });
 });
