@@ -283,84 +283,77 @@ function Dashboard() {
 
       <QuickPanel />
 
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[.16em] text-muted-foreground">
-            Resumo operacional
-          </p>
-          <h2 className="mt-1 text-xl font-bold tracking-tight">Indicadores principais</h2>
+      <Fold
+        title="Números da granja"
+        hint="Partos, nascidos, desmames, mortes, tarefas e alertas calculados dos registros"
+      >
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <Metric
+            label="Partos em 7 dias"
+            value={data.dueSoon.length}
+            hint="Previsões cadastradas"
+            icon={<CalendarClock />}
+            tone="gold"
+            href="/gestacao"
+          />
+          <Metric
+            label="Leitões na maternidade"
+            value={data.liveInMaternity}
+            hint={data.maternityCount + " leitegadas"}
+            icon={<Baby />}
+            tone="green"
+            href="/maternidade"
+          />
+          <Metric
+            label="Leitões desmamados"
+            value={data.weaned}
+            hint="Total registrado"
+            icon={<Sprout />}
+            tone="blue"
+            href="/desmame"
+          />
+          <Metric
+            label="Mortalidade no mês"
+            value={data.deathsThisMonth}
+            hint="Óbitos registrados"
+            icon={<Skull />}
+            tone="red"
+            href="/maternidade"
+          />
+          <Metric
+            label="Tarefas em aberto"
+            value={data.openTasks.length}
+            hint="Manejos pendentes"
+            icon={<ClipboardList />}
+            tone="blue"
+            href="/tarefas"
+          />
+          <Metric
+            label="Tarefas atrasadas"
+            value={data.overdueTasks.length}
+            hint="Exigem conferência"
+            icon={<AlertTriangle />}
+            tone="red"
+            href="/tarefas"
+          />
+          <Metric
+            label="Previsões vencidas"
+            value={data.overdueFarrowings.length}
+            hint="Conferir situação da matriz"
+            icon={<CalendarClock />}
+            tone="red"
+            href="/gestacao"
+          />
+          <Metric
+            label="Matrizes no plantel"
+            value={data.activeSows}
+            hint="Situação ativa"
+            icon={<TrendingUp />}
+            tone="green"
+            href="/matrizes"
+          />
         </div>
-        <span className="hidden rounded-full bg-muted px-3 py-1.5 text-[11px] font-semibold text-muted-foreground sm:inline-flex">
-          Atualizado a partir dos registros
-        </span>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Metric
-          label="Partos em 7 dias"
-          value={data.dueSoon.length}
-          hint="Previsões cadastradas"
-          icon={<CalendarClock />}
-          tone="gold"
-          href="/gestacao"
-        />
-        <Metric
-          label="Leitões na maternidade"
-          value={data.liveInMaternity}
-          hint={data.maternityCount + " leitegadas"}
-          icon={<Baby />}
-          tone="green"
-          href="/maternidade"
-        />
-        <Metric
-          label="Leitões desmamados"
-          value={data.weaned}
-          hint="Total registrado"
-          icon={<Sprout />}
-          tone="blue"
-          href="/desmame"
-        />
-        <Metric
-          label="Mortalidade no mês"
-          value={data.deathsThisMonth}
-          hint="Óbitos registrados"
-          icon={<Skull />}
-          tone="red"
-          href="/maternidade"
-        />
-        <Metric
-          label="Tarefas em aberto"
-          value={data.openTasks.length}
-          hint="Manejos pendentes"
-          icon={<ClipboardList />}
-          tone="blue"
-          href="/tarefas"
-        />
-        <Metric
-          label="Tarefas atrasadas"
-          value={data.overdueTasks.length}
-          hint="Exigem conferência"
-          icon={<AlertTriangle />}
-          tone="red"
-          href="/tarefas"
-        />
-        <Metric
-          label="Previsões vencidas"
-          value={data.overdueFarrowings.length}
-          hint="Conferir situação da matriz"
-          icon={<CalendarClock />}
-          tone="red"
-          href="/gestacao"
-        />
-        <Metric
-          label="Matrizes no plantel"
-          value={data.activeSows}
-          hint="Situação ativa"
-          icon={<TrendingUp />}
-          tone="green"
-          href="/matrizes"
-        />
-      </div>
+      </Fold>
 
       <Fold
         title="Resultados do período"

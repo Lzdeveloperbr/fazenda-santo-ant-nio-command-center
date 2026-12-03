@@ -191,7 +191,7 @@ const NAV = [
   },
   {
     to: "/reproducao",
-    label: "Reprodução (cobrir, cio, diagnóstico)",
+    label: "Reprodução",
     short: "Reprodução",
     icon: HeartHandshake,
     group: "Dia a dia",
@@ -355,6 +355,21 @@ const NAV = [
     group: "Configurações",
   },
 ] as const;
+// Menu simples: o que a equipe usa todo dia. O resto fica em "Ferramentas avançadas"
+// (nada foi removido; a busca do menu e o Ctrl+K continuam achando tudo).
+const SIMPLE = [
+  "/painel",
+  "/reproducao",
+  "/maternidade",
+  "/parto",
+  "/matrizes",
+  "/vacinas",
+  "/agenda",
+  "/assistente",
+  "/manual",
+  "/configuracoes",
+] as const;
+const ADV_KEY = "fsa:menu-avancado";
 const OFFLINE_PATHS = NAV.map((n) => n.to as string);
 const BOTTOM_GERAL = ["/painel", "/matrizes", "/parto", "/maternidade"] as const;
 // Quem cuida da reprodução: quadro, cobertura guiada, gestação e matrizes.
@@ -386,6 +401,14 @@ function Shell() {
   const [searchQ, setSearchQ] = useState("");
   const [menuQ, setMenuQ] = useState("");
   const [collapsed, setCollapsed] = useState(false);
+  const [advanced, setAdvanced] = useState(
+    () => typeof window !== "undefined" && window.localStorage.getItem(ADV_KEY) === "1",
+  );
+  const toggleAdvanced = () => {
+    const next = !advanced;
+    setAdvanced(next);
+    window.localStorage.setItem(ADV_KEY, next ? "1" : "0");
+  };
   const { theme, toggle } = useTheme(user.id);
   useEffect(() => {
     setCollapsed(localStorage.getItem("fsa-sidebar") === "1");
@@ -488,51 +511,80 @@ function Shell() {
       />
     </div>
   );
+  const navLink = (n: (typeof nav)[number], mini: boolean) => {
+    const on = path.startsWith(n.to);
+    const link = (
+      <Link
+        key={n.to}
+        to={n.to}
+        aria-current={on ? "page" : undefined}
+        className={`group relative flex items-center gap-3 rounded-lg py-2.5 text-[.84rem] transition-colors ${mini ? "justify-center px-0" : "px-3"} ${on ? "nav-on font-semibold text-sidebar-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground hover:translate-x-0.5"}`}
+      >
+        {on && (
+          <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r bg-sidebar-primary" />
+        )}
+        <n.icon className={`h-[18px] w-[18px] shrink-0 ${on ? "text-sidebar-primary" : ""}`} />
+        {!mini && <span className="min-w-0 flex-1 truncate">{n.label}</span>}
+      </Link>
+    );
+    return mini ? (
+      <Tooltip key={n.to}>
+        <TooltipTrigger asChild>{link}</TooltipTrigger>
+        <TooltipContent side="right">{n.label}</TooltipContent>
+      </Tooltip>
+    ) : (
+      link
+    );
+  };
+  const searching = menuQ.trim() !== "";
+  const showAdv = advanced;
+  const simpleItems = SIMPLE.map((to) => nav.find((n) => n.to === to)).filter(
+    (n): n is (typeof nav)[number] => !!n,
+  );
+  // Fora da busca: a lista avançada não repete o que já está no menu simples.
+  const advFor = (group: string, mini: boolean) =>
+    navFor(group, mini).filter((n) => searching || !SIMPLE.includes(n.to as never));
   const navList = (mini: boolean) => (
     <>
-      {!mini && menuQ.trim() && !GROUPS.some((g) => navFor(g, false).length) && (
+      {!mini && searching && !GROUPS.some((g) => navFor(g, false).length) && (
         <p className="px-3 text-sm text-sidebar-foreground/60">Nada encontrado.</p>
       )}
-      {GROUPS.filter((g) => navFor(g, mini).length).map((group) => (
-        <div key={group} className="mb-5">
-          {mini ? (
-            <div className="mx-auto mb-2 h-px w-6 bg-sidebar-border" />
-          ) : (
+      {!searching && (
+        <div className="mb-4">
+          {!mini && (
             <p className="mb-1.5 px-3 text-[.62rem] font-bold uppercase tracking-[.16em] text-sidebar-foreground/45">
-              {group}
+              Principal
             </p>
           )}
-          <nav className="space-y-0.5">
-            {navFor(group, mini).map((n) => {
-              const on = path.startsWith(n.to);
-              const link = (
-                <Link
-                  key={n.to}
-                  to={n.to}
-                  aria-current={on ? "page" : undefined}
-                  className={`group relative flex items-center gap-3 rounded-lg py-2.5 text-[.84rem] transition-colors ${mini ? "justify-center px-0" : "px-3"} ${on ? "nav-on font-semibold text-sidebar-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground hover:translate-x-0.5"}`}
-                >
-                  {on && (
-                    <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r bg-sidebar-primary" />
-                  )}
-                  <n.icon
-                    className={`h-[18px] w-[18px] shrink-0 ${on ? "text-sidebar-primary" : ""}`}
-                  />
-                  {!mini && <span className="min-w-0 flex-1 truncate">{n.label}</span>}
-                </Link>
-              );
-              return mini ? (
-                <Tooltip key={n.to}>
-                  <TooltipTrigger asChild>{link}</TooltipTrigger>
-                  <TooltipContent side="right">{n.label}</TooltipContent>
-                </Tooltip>
-              ) : (
-                link
-              );
-            })}
-          </nav>
+          <nav className="space-y-0.5">{simpleItems.map((n) => navLink(n, mini))}</nav>
+          <button
+            type="button"
+            onClick={toggleAdvanced}
+            aria-expanded={showAdv}
+            className={`mt-3 flex w-full items-center gap-3 rounded-lg py-2.5 text-[.8rem] text-sidebar-foreground/60 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground ${mini ? "justify-center px-0" : "px-3"}`}
+          >
+            <LayoutGrid className="h-[18px] w-[18px] shrink-0" />
+            {!mini && (
+              <span className="flex-1 text-left">
+                {showAdv ? "Esconder ferramentas avançadas" : "Ferramentas avançadas"}
+              </span>
+            )}
+          </button>
         </div>
-      ))}
+      )}
+      {(searching || advanced) &&
+        GROUPS.filter((g) => advFor(g, mini).length).map((group) => (
+          <div key={group} className="mb-5">
+            {mini ? (
+              <div className="mx-auto mb-2 h-px w-6 bg-sidebar-border" />
+            ) : (
+              <p className="mb-1.5 px-3 text-[.62rem] font-bold uppercase tracking-[.16em] text-sidebar-foreground/45">
+                {group}
+              </p>
+            )}
+            <nav className="space-y-0.5">{advFor(group, mini).map((n) => navLink(n, mini))}</nav>
+          </div>
+        ))}
     </>
   );
 
