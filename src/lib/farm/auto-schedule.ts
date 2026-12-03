@@ -92,7 +92,7 @@ export type AutoAction =
       type: "litter";
       litterId: string;
       sowId: string;
-      kind: "vacina" | "ferro" | "medicacao";
+      kind: "vacina" | "ferro" | "medicacao" | "castracao";
       name: string;
     };
 
@@ -135,7 +135,13 @@ export type AutoOptions = {
   sowVaccines?: { sow_id: string | null; vaccine_name: string; vaccination_date: string }[];
   litterVaccines?: { litter_id: string | null; vaccine_name: string; vaccination_date: string }[];
   litterMeds?: { litter_id: string | null; product_name: string; administration_start: string }[];
-  piglets?: { litter_id: string; status: string; iron_date: string | null }[];
+  piglets?: {
+    litter_id: string;
+    status: string;
+    iron_date: string | null;
+    sex?: string | null;
+    castration_date?: string | null;
+  }[];
 };
 
 const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
@@ -264,6 +270,20 @@ export function autoSchedule(
           sowId: l.sow_id,
           kind: "ferro",
           name: "Ferro",
+        });
+        continue;
+      }
+      if (s.key === "castra") {
+        // Some quando houver castração anotada na leitegada ou todos os machos identificados castrados.
+        const males = alive.filter((p) => p.sex === "macho");
+        if (males.length > 0 && males.every((p) => p.castration_date)) continue;
+        if (meds.some((m) => norm(m.product_name).includes("castra"))) continue;
+        push(l.id, l.farrowing_date, s, who, "/maternidade", {
+          type: "litter",
+          litterId: l.id,
+          sowId: l.sow_id,
+          kind: "castracao",
+          name: "Castração dos machos",
         });
         continue;
       }

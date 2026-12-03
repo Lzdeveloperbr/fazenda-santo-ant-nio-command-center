@@ -128,3 +128,34 @@ describe("ferro registrado com outro nome (Ferron)", () => {
     ).toBe(false);
   });
 });
+
+describe("castração no calendário", () => {
+  const lit = [{ id: "l", sow_id: "s", farrowing_date: "2026-11-27", status: "maternidade" }];
+  const castra = (opts = {}) =>
+    autoSchedule([], lit, tag, "2026-12-02", 14, 7, opts).find((i) => i.id === "l-castra");
+  it("tem botão Feito no 5º dia", () => {
+    expect(castra()).toMatchObject({ status: "hoje", action: { kind: "castracao" } });
+  });
+  it("some com os machos castrados ou anotação na leitegada", () => {
+    const p = (castration_date: string | null) => ({
+      litter_id: "l",
+      status: "ativo",
+      iron_date: null,
+      sex: "macho",
+      castration_date,
+    });
+    expect(castra({ piglets: [p("2026-12-01"), p("2026-12-01")] })).toBeUndefined();
+    expect(castra({ piglets: [p("2026-12-01"), p(null)] })).toBeDefined();
+    expect(
+      castra({
+        litterMeds: [
+          {
+            litter_id: "l",
+            product_name: "Castração dos machos",
+            administration_start: "2026-12-01",
+          },
+        ],
+      }),
+    ).toBeUndefined();
+  });
+});

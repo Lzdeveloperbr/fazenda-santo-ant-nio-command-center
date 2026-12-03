@@ -65,6 +65,14 @@ async function markDone(a: AutoAction, today: string) {
     administration_start: today,
     notes: "Marcado como feito no calendário automático.",
   });
+  if (!res.error && a.kind === "castracao")
+    await supabase
+      .from("piglet_identifications")
+      .update({ castration_date: today })
+      .eq("litter_id", a.litterId)
+      .eq("status", "ativo")
+      .eq("sex", "macho")
+      .is("castration_date", null);
   if (!res.error && a.kind === "ferro")
     await supabase
       .from("piglet_identifications")
