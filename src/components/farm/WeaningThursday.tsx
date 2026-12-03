@@ -25,6 +25,15 @@ export function WeaningThursday() {
   const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
   const piglets = list.reduce((a, i) => a + livePiglets(i.litter), 0);
   const isToday = day === today;
+  // Leitegadas da maternidade que ficaram fora desta quinta (mais novas que a idade mínima).
+  const younger = all
+    .filter((l) => l.status === "maternidade" && !list.some((i) => i.litter.id === l.id))
+    .map((l) => ({
+      l,
+      age: Math.round((Date.parse(day) - Date.parse(l.farrowing_date)) / 86_400_000),
+    }))
+    .sort((a, b) => b.age - a.age);
+  const nursing = list.length + younger.length;
 
   return (
     <section className="rounded-2xl border border-primary/30 bg-card p-4 shadow-sm sm:p-5">
@@ -45,6 +54,13 @@ export function WeaningThursday() {
           {list.length}
         </span>
       </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Na maternidade agora: <b className="text-foreground">{nursing} leitegada(s)</b>. Saem nesta
+        quinta as que terão {minAge} dias ou mais.{" "}
+        <Link to="/configuracoes" search={{ aba: "parametros" } as never} className="underline">
+          Mudar idade mínima
+        </Link>
+      </p>
       {list.length ? (
         <>
           <ul className="mt-3 divide-y">
@@ -80,6 +96,7 @@ export function WeaningThursday() {
             )}
           </p>
           {isToday && <BulkWeaning litters={list} tag={tag} />}
+          {younger.length > 0 && <YoungerList younger={younger} tag={tag} minAge={minAge} />}
         </>
       ) : (
         <p className="mt-3 rounded-xl bg-muted/50 p-3 text-sm text-muted-foreground">
@@ -94,6 +111,35 @@ export function WeaningThursday() {
           )}
         </p>
       )}
+      {!list.length && younger.length > 0 && (
+        <YoungerList younger={younger} tag={tag} minAge={minAge} />
+      )}
     </section>
+  );
+}
+
+function YoungerList({
+  younger,
+  tag,
+  minAge,
+}: {
+  younger: { l: { id: string; sow_id: string; farrowing_date: string }; age: number }[];
+  tag: (id: string) => string;
+  minAge: number;
+}) {
+  return (
+    <details className="mt-2 rounded-xl border px-3 py-2 text-sm">
+      <summary className="cursor-pointer font-medium">
+        Ficam para depois: {younger.length} (menos de {minAge} dias na quinta)
+      </summary>
+      <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+        {younger.map(({ l, age }) => (
+          <li key={l.id}>
+            <b className="font-mono text-foreground">{tag(l.sow_id)}</b> · {age} dias na quinta ·
+            parto {fmtDate(l.farrowing_date)}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
