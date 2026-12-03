@@ -26,6 +26,7 @@ import {
   todayISO,
 } from "@/lib/farm";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
+import { QuickDiagnosis } from "@/components/farm/QuickDiagnosis";
 import { BulkIron } from "@/components/farm/BulkIron";
 import { autoSchedule, type AutoAction, type AutoItem } from "@/lib/farm/auto-schedule";
 
@@ -250,10 +251,14 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
                   </p>
                 </div>
                 {!(i.action && i.status !== "proximo" && canWrite) &&
-                  !(showShortcut(i) && canWrite) && (
+                  !(showShortcut(i) && canWrite) &&
+                  !(i.diagnose && i.status !== "proximo" && canWrite) && (
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                   )}
               </Link>
+              {i.diagnose && i.status !== "proximo" && canWrite && (
+                <QuickDiagnosis {...i.diagnose} who={i.who} />
+              )}
               {showShortcut(i) && canWrite && (
                 <Link
                   to="/manejo-guiado"

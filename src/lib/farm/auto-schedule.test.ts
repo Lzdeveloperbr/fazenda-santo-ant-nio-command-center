@@ -222,3 +222,23 @@ describe("leitoa na idade da 1ª cobertura", () => {
     expect(find(g(), [c])).toBeUndefined();
   });
 });
+
+describe("atalhos do calendário", () => {
+  it("diagnóstico pendente leva o ciclo; parto e desmame levam o atalho", () => {
+    const c = {
+      id: "c",
+      sow_id: "s",
+      breeding_date: "2026-11-01",
+      cycle_status: "ativo",
+      pregnancy_check: "pendente",
+      heat_check: "nao_apresentou",
+    };
+    const diag = autoSchedule([c], [], tag, "2026-11-29").find((i) => i.id === "c-diag");
+    expect(diag?.diagnose).toEqual({ breedingId: "c", sowId: "s", breedingDate: "2026-11-01" });
+    const parto = autoSchedule([{ ...c, breeding_date: "2026-08-11" }], [], tag, "2026-12-02").find(
+      (i) => i.id === "c-parto",
+    );
+    expect(parto).toMatchObject({ shortcut: { fluxo: "parto", ciclo: "c" } });
+    expect(parto?.diagnose).toBeUndefined();
+  });
+});
