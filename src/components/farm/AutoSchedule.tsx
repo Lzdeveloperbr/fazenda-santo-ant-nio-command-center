@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, CalendarCheck2, ChevronRight } from "lucide-react";
+import { Check, CheckCheck, CalendarCheck2, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
@@ -100,6 +100,53 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
   }).filter((i) => !only || i.href === only);
   const canWrite = perms ? perms.canWrite : false;
 
+  // Mesmo manejo vencido em várias porcas/leitegadas: um toque para todas.
+  const groups = canWrite
+    ? [
+        ...items
+          // ferro já tem o "Já dei ferro em todos"
+          .filter(
+            (i) =>
+              i.action &&
+              i.status !== "proximo" &&
+              !(i.action.type === "litter" && i.action.kind === "ferro"),
+          )
+          .reduce(
+            (m, i) => m.set(i.title, [...(m.get(i.title) ?? []), i]),
+            new Map<string, AutoItem[]>(),
+          )
+          .entries(),
+      ].filter(([, list]) => list.length > 1)
+    : [];
+
+  const doneAll = async (title: string, list: AutoItem[]) => {
+    if (
+      !window.confirm(
+        `Registrar "${title}" como feito hoje em ${list.length}: ${list.map((i) => i.who).join(", ")}?`,
+      )
+    )
+      return;
+    setBusy(`all-${title}`);
+    let ok = 0;
+    let fail: string | null = null;
+    for (const i of list) {
+      const { error } = await markDone(i.action!, today);
+      if (error) {
+        fail = `${i.who}: ${friendlyError(error)}`;
+        break;
+      }
+      ok++;
+    }
+    setBusy(null);
+    if (ok) toast.success(`${title} registrado hoje em ${ok}.`);
+    if (fail) toast.error(`Parou em ${fail}`);
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["vaccination_records"] }),
+      qc.invalidateQueries({ queryKey: ["medication_records"] }),
+      qc.invalidateQueries({ queryKey: ["piglet_identifications"] }),
+    ]);
+  };
+
   const done = async (i: AutoItem) => {
     if (!i.action) return;
     setBusy(i.id);
@@ -134,6 +181,22 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
       {only !== "/gestacao" && (
         <div className="mt-3 empty:hidden">
           <BulkIron compact />
+        </div>
+      )}
+      {groups.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {groups.map(([title, list]) => (
+            <button
+              key={title}
+              type="button"
+              onClick={() => void doneAll(title, list)}
+              disabled={busy === `all-${title}`}
+              className="flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
+            >
+              <CheckCheck className="h-4 w-4" />
+              {title}: feito em todas ({list.length})
+            </button>
+          ))}
         </div>
       )}
       {items.length === 0 ? (
