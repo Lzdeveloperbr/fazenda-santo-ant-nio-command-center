@@ -20,15 +20,25 @@ import {
   healthProtocolsQuery,
   litterHealthQuery,
   littersQuery,
+  pensQuery,
   pigletsQuery,
   sowsQuery,
   sowVaccinationsQuery,
   todayISO,
 } from "@/lib/farm";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
-import { QuickDiagnosis, QuickHeatCheck } from "@/components/farm/QuickDiagnosis";
+import {
+  QuickDiagnosis,
+  QuickHeatCheck,
+  QuickMaternityMove,
+} from "@/components/farm/QuickCycleActions";
 import { BulkIron } from "@/components/farm/BulkIron";
-import { autoSchedule, type AutoAction, type AutoItem } from "@/lib/farm/auto-schedule";
+import {
+  autoSchedule,
+  isMaternityPen,
+  type AutoAction,
+  type AutoItem,
+} from "@/lib/farm/auto-schedule";
 
 const TONE: Record<AutoItem["status"], string> = {
   atrasado: "bg-destructive/10 text-destructive border-destructive/30",
@@ -109,11 +119,13 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
   const health = useQuery({ ...litterHealthQuery, retry: false });
   const piglets = useQuery({ ...pigletsQuery, retry: false });
   const settings = useQuery({ ...farmSettingsQuery, retry: false });
+  const pens = useQuery({ ...pensQuery, retry: false });
   const [busy, setBusy] = useState<string | null>(null);
   const today = todayISO();
   const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
   const items = autoSchedule(cycles.data ?? [], litters.data ?? [], tag, today, 14, 7, {
     sows: sows.data ?? [],
+    maternityPens: (pens.data ?? []).filter(isMaternityPen).map((p) => p.id),
     gestationDays: settings.data?.gestation.gestationDays ?? 114,
     weaningAgeDays: settings.data?.weaningAgeDays ?? 21,
     protocols: protos.data ?? [],
@@ -252,7 +264,7 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
                 </div>
                 {!(i.action && i.status !== "proximo" && canWrite) &&
                   !(showShortcut(i) && canWrite) &&
-                  !((i.diagnose || i.heat) && i.status !== "proximo" && canWrite) && (
+                  !((i.diagnose || i.heat || i.move) && i.status !== "proximo" && canWrite) && (
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                   )}
               </Link>
@@ -261,6 +273,9 @@ export function AutoSchedule({ only }: { only?: AutoItem["href"] }) {
               )}
               {i.heat && i.status !== "proximo" && canWrite && (
                 <QuickHeatCheck {...i.heat} who={i.who} />
+              )}
+              {i.move && i.status !== "proximo" && canWrite && (
+                <QuickMaternityMove sowId={i.move.sowId} who={i.who} />
               )}
               {showShortcut(i) && canWrite && (
                 <Link

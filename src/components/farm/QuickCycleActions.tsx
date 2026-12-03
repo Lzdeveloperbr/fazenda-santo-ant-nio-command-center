@@ -1,12 +1,13 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Eye, Stethoscope } from "lucide-react";
+import { Eye, MoveRight, Stethoscope } from "lucide-react";
 import { Field, FormDialog, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { friendlyError } from "@/lib/errors";
-import { fmtDate, todayISO } from "@/lib/farm";
+import { fmtDate, pensQuery, sowsQuery, todayISO } from "@/lib/farm";
+import { isMaternityPen } from "@/lib/farm/auto-schedule";
 
 const RESULTS = [
   ["positivo", "Prenha (positivo)"],
@@ -235,6 +236,84 @@ export function QuickHeatCheck({
             </button>
           </div>
         </div>
+      )}
+    </FormDialog>
+  );
+}
+
+/** Levar a porca para uma baia da maternidade (muda a baia da ficha; fica no histórico). */
+export function QuickMaternityMove({ sowId, who }: { sowId: string; who: string }) {
+  const qc = useQueryClient();
+  const pens = useQuery({ ...pensQuery, retry: false });
+  const sows = useQuery(sowsQuery);
+  const [busy, setBusy] = useState(false);
+  const all = pens.data ?? [];
+  const mat = all.filter(isMaternityPen);
+  const list = mat.length ? mat : all;
+  const used = (penId: string) =>
+    (sows.data ?? []).filter(
+      (s) => s.pen_id === penId && !["morta", "descartada", "transferida"].includes(s.status),
+    ).length;
+  return (
+    <FormDialog
+      title={`Levar para a maternidade · ${who}`}
+      trigger={
+        <button
+          type="button"
+          className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
+          aria-label={`Levar para a maternidade: ${who}`}
+        >
+          <MoveRight className="h-3.5 w-3.5" />
+          Levar
+        </button>
+      }
+    >
+      {(close) => (
+        <form
+          className="space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const pen = String(new FormData(e.currentTarget).get("pen") ?? "");
+            if (!pen) {
+              toast.error("Escolha a baia.");
+              return;
+            }
+            setBusy(true);
+            const { error } = await supabase.from("sows").update({ pen_id: pen }).eq("id", sowId);
+            setBusy(false);
+            if (error) {
+              toast.error(friendlyError(error));
+              return;
+            }
+            toast.success(`${who} na baia ${all.find((p) => p.id === pen)?.code ?? ""}.`);
+            await qc.invalidateQueries({ queryKey: ["sows"] });
+            close();
+          }}
+        >
+          {!all.length ? (
+            <p className="text-sm text-muted-foreground">
+              Nenhuma baia cadastrada. Cadastre as baias em Baias para usar este atalho.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Lave a porca e a baia antes. A mudança fica no histórico da ficha.
+                {!mat.length && ' Nenhum setor com o nome "Maternidade": mostrando todas as baias.'}
+              </p>
+              <Field label="Baia">
+                <select name="pen" className={selectCls} defaultValue="" required>
+                  <option value="">Escolha…</option>
+                  {list.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} · {p.sector} · {used(p.id)}/{p.capacity}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <SubmitRow busy={busy} label="Levar" />
+            </>
+          )}
+        </form>
       )}
     </FormDialog>
   );

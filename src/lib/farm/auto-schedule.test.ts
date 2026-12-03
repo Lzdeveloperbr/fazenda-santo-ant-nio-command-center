@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoSchedule, cycleTimeline } from "./auto-schedule";
+import { autoSchedule, cycleTimeline, isMaternityPen } from "./auto-schedule";
 
 const tag = () => "10";
 describe("calendário automático", () => {
@@ -247,5 +247,31 @@ describe("atalhos do calendário", () => {
       "2026-12-02",
     ).find((i) => i.id === "c-cio");
     expect(cio?.heat).toEqual({ breedingId: "c", sowId: "s", breedingDate: "2026-11-14" });
+  });
+});
+
+describe("levar para a maternidade", () => {
+  const c = {
+    id: "c",
+    sow_id: "s",
+    breeding_date: "2026-08-11",
+    cycle_status: "ativo",
+    pregnancy_check: "positivo",
+    heat_check: "nao_apresentou",
+  };
+  const mat = (opts = {}) =>
+    autoSchedule([c], [], tag, "2026-12-02", 14, 7, opts).find((i) => i.id === "c-mat");
+  it("tem o botão Levar e some com a porca numa baia da maternidade", () => {
+    expect(mat()?.move).toEqual({ sowId: "s" });
+    expect(
+      mat({ sows: [{ id: "s", status: "gestante", pen_id: "m1" }], maternityPens: ["m1"] }),
+    ).toBeUndefined();
+    expect(
+      mat({ sows: [{ id: "s", status: "gestante", pen_id: "g1" }], maternityPens: ["m1"] }),
+    ).toBeDefined();
+  });
+  it("reconhece o setor pelo nome", () => {
+    expect(isMaternityPen({ sector: "Sala de Maternidade 2" })).toBe(true);
+    expect(isMaternityPen({ sector: "Gestação" })).toBe(false);
   });
 });

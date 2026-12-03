@@ -85,6 +85,10 @@ export const LITTER_STEPS: AutoStep[] = [
   },
 ];
 
+/** Setor de maternidade pelo nome (ex.: "Maternidade", "Sala de maternidade 2"). */
+export const isMaternityPen = (p: { sector: string }) =>
+  p.sector.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().includes("matern");
+
 /** Referência geral para a 1ª cobertura da leitoa (dias de vida). */
 export const GILT_FIRST_SERVICE_DAYS = 210;
 
@@ -113,6 +117,8 @@ export type AutoItem = {
     | { fluxo: "desmame"; leitegada: string };
   status: "atrasado" | "hoje" | "proximo";
   action?: AutoAction;
+  /** Levar a porca para uma baia da maternidade. */
+  move?: { sowId: string };
   /** Diagnóstico de gestação pendente deste ciclo. */
   diagnose?: { breedingId: string; sowId: string; breedingDate: string };
   /** Observação do retorno ao cio deste ciclo. */
@@ -154,7 +160,10 @@ export type AutoOptions = {
     category?: string | null;
     birth_date?: string | null;
     weight_kg?: number | null;
+    pen_id?: string | null;
   }[];
+  /** Baias do setor de maternidade: porca já numa delas não precisa do aviso "Levar". */
+  maternityPens?: string[];
   gestationDays?: number;
   /** Idade mínima de desmame (dias); o desmame cai na quinta seguinte. */
   weaningAgeDays?: number;
@@ -228,6 +237,7 @@ export function autoSchedule(
       ...(shortcut ? { shortcut } : {}),
       ...(s.key === "diag" && cycle ? { diagnose: cycle } : {}),
       ...(s.key === "cio" && cycle ? { heat: cycle } : {}),
+      ...(s.key === "mat" && cycle ? { move: { sowId: cycle.sowId } } : {}),
     });
   };
 
@@ -240,6 +250,10 @@ export function autoSchedule(
     for (const s of SOW_STEPS) {
       if (s.key === "cio" && c.heat_check !== "pendente") continue;
       if (s.key === "diag" && c.pregnancy_check !== "pendente") continue;
+      if (s.key === "mat") {
+        const pen = opts.sows?.find((x) => x.id === c.sow_id)?.pen_id;
+        if (pen && opts.maternityPens?.includes(pen)) continue;
+      }
       if (s.key === "vac" || s.key === "verm") {
         if (sowProtos.length) continue; // o protocolo do veterinário manda
         if (s.key === "vac") {
