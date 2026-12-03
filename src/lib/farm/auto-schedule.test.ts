@@ -159,3 +159,34 @@ describe("castração no calendário", () => {
     ).toBeUndefined();
   });
 });
+
+describe("cio pós-desmame", () => {
+  const weaned = {
+    id: "l",
+    sow_id: "s",
+    farrowing_date: "2026-11-05",
+    status: "desmamada",
+    weaning_date: "2026-11-26",
+  };
+  const cio = (cycles: Parameters<typeof autoSchedule>[0] = [], opts = {}) =>
+    autoSchedule(cycles, [weaned], tag, "2026-12-02", 14, 7, opts).find((i) => i.id === "wl-cio");
+  it("lembra 4 dias depois do desmame e continua até cobrir", () => {
+    expect(cio()).toMatchObject({ date: "2026-11-30", status: "atrasado", href: "/gestacao" });
+  });
+  it("some com a cobertura registrada", () => {
+    const c = {
+      id: "c",
+      sow_id: "s",
+      breeding_date: "2026-12-01",
+      cycle_status: "ativo",
+      pregnancy_check: "pendente",
+      heat_check: "pendente",
+    };
+    expect(cio([c])).toBeUndefined();
+  });
+  it("não lembra de porca descartada ou arquivada", () => {
+    expect(cio([], { sows: [{ id: "s", status: "descartada" }] })).toBeUndefined();
+    expect(cio([], { sows: [] })).toBeUndefined();
+    expect(cio([], { sows: [{ id: "s", status: "vazia" }] })).toBeDefined();
+  });
+});

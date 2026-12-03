@@ -115,7 +115,13 @@ type Cycle = {
   pregnancy_check: string;
   heat_check: string;
 };
-type Lit = { id: string; sow_id: string; farrowing_date: string; status: string };
+type Lit = {
+  id: string;
+  sow_id: string;
+  farrowing_date: string;
+  status: string;
+  weaning_date?: string | null;
+};
 type Proto = {
   id: string;
   name: string;
@@ -128,6 +134,8 @@ type Proto = {
   validated_at: string | null;
 };
 export type AutoOptions = {
+  /** Plantel ativo: porca fora da lista (arquivada), descartada ou morta não gera lembrete. */
+  sows?: { id: string; status: string; archived_at?: string | null }[];
   gestationDays?: number;
   /** Idade mínima de desmame (dias); o desmame cai na quinta seguinte. */
   weaningAgeDays?: number;
@@ -349,6 +357,38 @@ export function autoSchedule(
         },
       );
     }
+  }
+  // Depois do desmame: cio esperado em 3 a 7 dias. Some quando a cobertura é registrada.
+  const gone = new Set(
+    (opts.sows ?? [])
+      .filter((s) => s.archived_at || ["descartada", "morta", "vendida"].includes(s.status))
+      .map((s) => s.id),
+  );
+  const lastWean = new Map<string, Lit>();
+  for (const l of litters) {
+    if (l.status !== "desmamada" || !l.weaning_date) continue;
+    const prev = lastWean.get(l.sow_id);
+    if (!prev || prev.weaning_date! < l.weaning_date) lastWean.set(l.sow_id, l);
+  }
+  for (const [sowId, l] of lastWean) {
+    if (gone.has(sowId) || (opts.sows && !opts.sows.some((s) => s.id === sowId))) continue;
+    const w = l.weaning_date!;
+    if (cycles.some((c) => c.sow_id === sowId && c.breeding_date >= w)) continue;
+    if (litters.some((x) => x.sow_id === sowId && x.farrowing_date > w)) continue;
+    push(
+      `w${l.id}`,
+      w,
+      {
+        key: "cio",
+        offset: 4,
+        title: "Cio pós-desmame: cobrir",
+        detail: `Desmamada em ${w.split("-").reverse().join("/")}. Cio esperado de 3 a 7 dias após o desmame; registre a cobertura.`,
+      },
+      "Matriz " + tag(sowId),
+      "/gestacao",
+      undefined,
+      14, // continua aparecendo até duas semanas: porca sem cobertura chama atenção
+    );
   }
   return out.sort(
     (a, b) =>
