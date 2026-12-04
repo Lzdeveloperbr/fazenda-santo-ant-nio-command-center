@@ -8,13 +8,23 @@ DEST="$HOME/bot-granja"
 
 echo "==> Atualizando pacotes do Termux"
 pkg update -y && pkg upgrade -y
-pkg install -y nodejs-lts curl
+pkg install -y nodejs-lts curl unzip
 
-echo "==> Baixando o bot para $DEST"
-mkdir -p "$DEST" && cd "$DEST"
-for f in bot.mjs package.json .env.example iniciar.sh; do
-  curl -fsSL "$BASE/$f" -o "$f"
-done
+SRC="$(cd "$(dirname "$0")" && pwd)"
+mkdir -p "$DEST"
+if [ -f "$SRC/bot.mjs" ] && [ "$SRC" != "$DEST" ]; then
+  echo "==> Copiando o bot do .zip para $DEST"
+  for f in bot.mjs package.json .env.example iniciar.sh README.md; do
+    [ -f "$SRC/$f" ] && cp "$SRC/$f" "$DEST/$f"
+  done
+  cd "$DEST"
+else
+  echo "==> Baixando o bot para $DEST"
+  cd "$DEST"
+  for f in bot.mjs package.json .env.example iniciar.sh; do
+    curl -fsSL "$BASE/$f" -o "$f"
+  done
+fi
 chmod +x iniciar.sh
 [ -f .env ] || cp .env.example .env
 
