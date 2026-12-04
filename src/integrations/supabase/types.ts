@@ -4120,6 +4120,10 @@ export type Database = {
         Returns: string
       }
       whatsapp_nursing_litter: { Args: { p_sow: string }; Returns: string }
+      whatsapp_transfer: {
+        Args: { p_action: Json; p_apply: boolean; p_contact: string }
+        Returns: string
+      }
     }
     Enums: {
       app_role: "member"
