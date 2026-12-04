@@ -348,3 +348,31 @@ export function phoneVariants(raw: string): string[] {
   if (p.startsWith("55") && p.length === 13 && p[4] === "9") out.push(p.slice(0, 4) + p.slice(5));
   return out;
 }
+
+/**
+ * "leitões de 7 a 10 dias", "mais de 20 dias", "menos de 5 dias": filtra as linhas
+ * "• … N dia(s)" da resposta da maternidade. Sem faixa na pergunta, devolve igual.
+ */
+export function filterByAge(question: string, answer: string): string {
+  const q = normalize(question);
+  let lo = -Infinity, hi = Infinity;
+  const range = /\b(?:de|entre)?\s*(\d{1,3})\s*(?:a|ate|e|-)\s*(\d{1,3})\s*dias?\b/.exec(q);
+  const more = /\b(?:mais de|acima de|com mais de|maior(?:es)? que)\s*(\d{1,3})\s*dias?\b/.exec(q);
+  const less = /\b(?:menos de|abaixo de|com menos de|menor(?:es)? que|ate)\s*(\d{1,3})\s*dias?\b/.exec(q);
+  const exact = /\b(?:com|de)\s*(\d{1,3})\s*dias?\b/.exec(q);
+  if (range) [lo, hi] = [Number(range[1]), Number(range[2])].sort((a, b) => a - b) as [number, number];
+  else if (more) lo = Number(more[1]) + 1;
+  else if (less) hi = Number(less[1]) - (/\bate\b/.test(less[0]) ? 0 : 1);
+  else if (exact) lo = hi = Number(exact[1]);
+  else return answer;
+  const lines = answer.split("\n");
+  const items = lines.filter((l) => l.trim().startsWith("•"));
+  const kept = items.filter((l) => {
+    const m = /(\d+)\s*dia\(s\)/.exec(l);
+    return m ? Number(m[1]) >= lo && Number(m[1]) <= hi : false;
+  });
+  const label = lo === hi ? `${lo} dias` : hi === Infinity ? `mais de ${lo - 1} dias` : lo === -Infinity ? `até ${hi} dias` : `${lo} a ${hi} dias`;
+  if (!kept.length) return `🍼 Nenhuma leitegada com ${label} na maternidade.`;
+  const total = kept.reduce((t, l) => t + Number(/—\s*(\d+)\s*leit/.exec(l)?.[1] ?? 0), 0);
+  return `🍼 *Leitegadas com ${label}*: ${kept.length}, ${total} leitões\n${kept.join("\n")}`;
+}

@@ -16,7 +16,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { askedThursday, weaningAnswer } from "../_shared/weaning-answer.ts";
 import { autoSchedule, isMaternityPen } from "../_shared/auto-schedule.ts";
-import { confirmation, hasTag, HELP_TEXT, phoneVariants, INTENT_TYPES, intentFromJson, normalize, parseMessage, parseQuestion, summarize, validateIntent, type Intent } from "../_shared/farm-intents.ts";
+import { confirmation, filterByAge, hasTag, HELP_TEXT, phoneVariants, INTENT_TYPES, intentFromJson, normalize, parseMessage, parseQuestion, summarize, validateIntent, type Intent } from "../_shared/farm-intents.ts";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 const env = (k: string) => Deno.env.get(k) ?? "";
@@ -328,7 +328,8 @@ async function handle(msg: Record<string, any>, ch: Channel) {
       try { extra = await todayPlan(farmId, day); } catch (e) { console.error("whatsapp-bot plano", errText(e)); }
     }
     await finish("resposta", topic);
-    await ch.reply(phone, extra ? `${extra}\n\n${String(data)}` : String(data), contactId, farmId);
+    const body = topic === "maternidade" ? filterByAge(text, String(data)) : String(data);
+    await ch.reply(phone, extra ? `${extra}\n\n${body}` : body, contactId, farmId);
     return;
   }
 

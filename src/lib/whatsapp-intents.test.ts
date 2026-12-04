@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseQuestion, phoneVariants } from "../../supabase/functions/_shared/farm-intents";
+import {
+  filterByAge,
+  parseQuestion,
+  phoneVariants,
+} from "../../supabase/functions/_shared/farm-intents";
 import {
   confirmation,
   findTags,
@@ -265,5 +269,22 @@ describe("perguntas de fora vão para a conversa", () => {
     expect(parseQuestion("o que tem pra fazer hoje?")).toBe("tarefas");
     expect(parseQuestion("como tá a maternidade?")).toBe("maternidade");
     expect(parseQuestion("quantas porcas tem?")).toBe("plantel");
+  });
+});
+
+describe("filtro por idade na maternidade", () => {
+  const ans =
+    "🍼 *Maternidade*: 3 leitegada(s), 30 leitões vivos:\n• 11 — 8 leitões, 23 dia(s)\n• A0035 — 13 leitões, 10 dia(s)\n• 86 — 8 leitões, 7 dia(s)\n• A0127 — 10 leitões, 6 dia(s)";
+  it("faixa", () => {
+    const r = filterByAge("Quais são os leitões que tem de 7 a 10 dias de vida", ans);
+    expect(r).toContain("A0035");
+    expect(r).toContain("86 —");
+    expect(r).not.toContain("A0127");
+    expect(r).not.toContain("11 —");
+    expect(r).toMatch(/2, 21 leitões/);
+  });
+  it("mais de / sem faixa", () => {
+    expect(filterByAge("leitegadas com mais de 20 dias", ans)).toContain("11 —");
+    expect(filterByAge("como tá a maternidade?", ans)).toBe(ans);
   });
 });
