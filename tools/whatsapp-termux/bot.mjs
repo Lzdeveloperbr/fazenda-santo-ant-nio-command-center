@@ -61,6 +61,8 @@ const CFG = {
   selfChat: String(process.env.SELF_CHAT ?? "1") !== "0",
   /** 1 = depois do SIM/NÃO apaga a conversa do lançamento e deixa só o ✅. */
   clean: String(process.env.CLEAN ?? "1") !== "0",
+  /** Minutos até apagar perguntas e respostas (0 = não apaga). */
+  answerTtl: Math.max(0, Number(process.env.ANSWER_TTL ?? "10") || 0),
 };
 
 function fail(msg) {
@@ -127,6 +129,8 @@ const remember = (id) => {
   if (sentByBot.size > 500) sentByBot.delete(sentByBot.values().next().value);
 };
 let queue = Promise.resolve();
+/** Conexão atual (troca quando reconecta). */
+let current = null;
 
 // ---------- limpeza da conversa ----------
 // Mensagens de um lançamento ainda aberto (o que você mandou + as respostas do bot), por conversa.
@@ -238,8 +242,31 @@ async function onMessage(sock, m) {
   } else if (state === "pending" || state === "error" || state === "ignored") {
     keep(chat, m.key);
     for (const k of sentKeys) keep(chat, k);
+    if (state !== "pending") later(sock, chat, [m.key, ...sentKeys]);
+  } else if (state === "answer") {
+    // Perguntas e respostas: dá tempo de ler e depois somem.
+    later(sock, chat, [m.key, ...sentKeys]);
   }
-  // "answer" (perguntas e conversa) fica na conversa.
+}
+
+/** Apaga estas mensagens daqui a ANSWER_TTL minutos (se o bot continuar ligado). */
+function later(sock, chat, keys) {
+  if (!CFG.answerTtl) return;
+  const mine = keys.filter((k) => k?.fromMe);
+  if (!mine.length) return;
+  setTimeout(async () => {
+    const open = threads.get(chat);
+    if (open)
+      threads.set(
+        chat,
+        open.filter((k) => !mine.some((x) => x.id === k.id)),
+      );
+    for (const key of mine) {
+      await (current ?? sock).sendMessage(chat, { delete: key }).catch(() => {});
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    say(`🧹 ${mine.length} mensagem(ns) antiga(s) apagada(s).`);
+  }, CFG.answerTtl * 60_000).unref?.();
 }
 
 async function reply(sock, chat, quoted, text) {
@@ -265,6 +292,7 @@ async function start() {
     syncFullHistory: false,
   });
   sock.ev.on("creds.update", saveCreds);
+  current = sock;
 
   sock.ev.on("connection.update", async ({ connection, lastDisconnect, qr }) => {
     if (qr && !state.creds.registered && !pairingAsked) {

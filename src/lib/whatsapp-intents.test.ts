@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseQuestion, phoneVariants } from "../../supabase/functions/_shared/farm-intents";
+import {
+  filterByAge,
+  parseQuestion,
+  phoneVariants,
+} from "../../supabase/functions/_shared/farm-intents";
 import {
   confirmation,
   findTags,
@@ -265,5 +269,253 @@ describe("perguntas de fora vão para a conversa", () => {
     expect(parseQuestion("o que tem pra fazer hoje?")).toBe("tarefas");
     expect(parseQuestion("como tá a maternidade?")).toBe("maternidade");
     expect(parseQuestion("quantas porcas tem?")).toBe("plantel");
+  });
+});
+
+describe("filtro por idade na maternidade", () => {
+  const ans =
+    "🍼 *Maternidade*: 3 leitegada(s), 30 leitões vivos:\n• 11 — 8 leitões, 23 dia(s)\n• A0035 — 13 leitões, 10 dia(s)\n• 86 — 8 leitões, 7 dia(s)\n• A0127 — 10 leitões, 6 dia(s)";
+  it("faixa", () => {
+    const r = filterByAge("Quais são os leitões que tem de 7 a 10 dias de vida", ans);
+    expect(r).toContain("A0035");
+    expect(r).toContain("86 —");
+    expect(r).not.toContain("A0127");
+    expect(r).not.toContain("11 —");
+    expect(r).toMatch(/2, 21 leitões/);
+  });
+  it("mais de / sem faixa", () => {
+    expect(filterByAge("leitegadas com mais de 20 dias", ans)).toContain("11 —");
+    expect(filterByAge("como tá a maternidade?", ans)).toBe(ans);
+  });
+});
+
+describe("bot do WhatsApp: tudo que dá para lançar no app", () => {
+  const K = ["131", "140", "150", "CAIPIRA", "87", "18"];
+  const p = (t: string) => parseMessage(t, T, K);
+
+  it("reprodução: prenhez e retorno ao cio", () => {
+    expect(p("a 131 tá prenha, fiz o ultrassom")).toMatchObject({
+      tipo: "diagnostico",
+      matriz: "131",
+      resultado: "positivo",
+      metodo: "ultrassom",
+    });
+    expect(p("porca 140 deu vazia")).toMatchObject({
+      tipo: "diagnostico",
+      matriz: "140",
+      resultado: "negativo",
+    });
+    expect(p("a 150 voltou no cio ontem")).toEqual({
+      tipo: "retorno_cio",
+      matriz: "150",
+      data: "2026-11-28",
+    });
+  });
+
+  it("leitões que mamam: vacina, ferro, castração", () => {
+    expect(p("vacinei os leitões da 131")).toMatchObject({
+      tipo: "vacina_leitoes",
+      matriz: "131",
+      vacina: "",
+    });
+    expect(p("vacinei os leitões da caipira contra micoplasma")).toMatchObject({
+      tipo: "vacina_leitoes",
+      matriz: "CAIPIRA",
+      vacina: "Micoplasma",
+    });
+    expect(p("dei ferro nos leitões da 131")).toMatchObject({ tipo: "ferro", matriz: "131" });
+    expect(p("castrei os leitões da 140")).toMatchObject({ tipo: "castracao", matriz: "140" });
+    // vacina de matriz continua igual
+    expect(p("vacinei as porcas 131 e 140 com parvovirose")).toMatchObject({
+      tipo: "vacina",
+      matrizes: ["131", "140"],
+    });
+  });
+
+  it("remédio só como registro, sem dose", () => {
+    expect(p("apliquei amoxicilina na 131")).toMatchObject({
+      tipo: "medicacao",
+      matriz: "131",
+      alvo: "matriz",
+      produto: "Amoxicilina",
+    });
+    // doação de leitões não vira remédio
+    expect(p("a 18 deu 3 leitões para a 87")).toMatchObject({
+      tipo: "transferencia",
+      matriz: "18",
+      para: "87",
+      quantidade: 3,
+    });
+  });
+
+  it("saída da porca: morte, descarte e venda", () => {
+    expect(p("a 131 morreu")).toMatchObject({
+      tipo: "baixa_matriz",
+      matriz: "131",
+      motivo: "morte",
+    });
+    expect(p("morreu 1 leitão da 131 esmagado")).toMatchObject({
+      tipo: "morte",
+      matriz: "131",
+      quantidade: 1,
+    });
+    expect(p("descartei a 140 pro frigorífico")).toMatchObject({
+      tipo: "baixa_matriz",
+      matriz: "140",
+      motivo: "descarte",
+      destino: "Frigorífico",
+    });
+    expect(p("vendi a 150 por R$ 2.500,00")).toMatchObject({
+      tipo: "baixa_matriz",
+      matriz: "150",
+      motivo: "venda",
+      valor: 2500,
+    });
+    // parto com mortos depois não é morte da porca
+    expect(p("porca 131 pariu hoje, 10 vivos, 2 morreram depois")).toMatchObject({
+      tipo: "parto",
+      vivos: 10,
+      mortos: 2,
+    });
+  });
+
+  it("anotação e tarefa (tarefa pode ser no futuro)", () => {
+    expect(p("obs 131: mancando da pata de trás")).toMatchObject({
+      tipo: "observacao",
+      matriz: "131",
+      texto: "mancando da pata de trás",
+    });
+    const t = p("lembrar de trocar o bebedouro amanhã");
+    expect(t).toMatchObject({
+      tipo: "tarefa",
+      titulo: "Trocar o bebedouro amanhã",
+      data: "2026-11-30",
+    });
+    expect(validateIntent(t!, T)).toBeNull();
+    expect(p("me lembra de vacinar a 140 sexta")).toMatchObject({
+      tipo: "tarefa",
+      matriz: "140",
+      data: "2026-12-04",
+    });
+  });
+
+  it("financeiro: gasto, venda de leitões e conta a pagar", () => {
+    expect(p("gastei R$ 900 de ração")).toMatchObject({
+      tipo: "financeiro",
+      lancamento: "despesa",
+      valor: 900,
+      categoria: "Ração",
+      pago: true,
+      data: T,
+    });
+    expect(p("vendi 10 leitões por 3 mil")).toMatchObject({
+      tipo: "financeiro",
+      lancamento: "receita",
+      valor: 3000,
+      categoria: "Venda de leitões",
+    });
+    const b = p("boleto do milho 4.000 reais vence dia 20");
+    expect(b).toMatchObject({
+      tipo: "financeiro",
+      lancamento: "despesa",
+      valor: 4000,
+      categoria: "Ração",
+      pago: false,
+      data: "2026-12-20",
+    });
+    expect(validateIntent(b!, T)).toBeNull();
+    expect(summarize(b!)).toContain("R$ 4.000,00");
+    // sem valor não é financeiro
+    expect(p("a 87 recebeu 3 leitões da 18")).toMatchObject({
+      tipo: "transferencia",
+      matriz: "18",
+      para: "87",
+    });
+  });
+
+  it("várias coisas numa mensagem viram um lote (linha sem porca usa a de cima)", () => {
+    const l = p("porca 131 pariu hoje, 12 vivos\ndei ferro\ngastei 300 reais de remédio");
+    expect(l?.tipo).toBe("lote");
+    if (l?.tipo !== "lote") return;
+    expect(l.acoes.map((a) => a.tipo)).toEqual(["parto", "ferro", "financeiro"]);
+    expect(l.acoes[1]).toMatchObject({ matriz: "131" });
+    expect(validateIntent(l, T)).toBeNull();
+    expect(summarize(l)).toContain("3 lançamentos");
+    // parto escrito em várias linhas continua um parto só
+    expect(p("porca 131 pariu hoje\n12 vivos\n1 natimorto")).toMatchObject({
+      tipo: "parto",
+      vivos: 12,
+      natimortos: 1,
+    });
+  });
+
+  it("IA: JSON dos tipos novos e do lote, sem confiar no formato", () => {
+    expect(
+      intentFromJson(
+        {
+          tipo: "financeiro",
+          lancamento: "receita",
+          valor: "1.500,50",
+          categoria: "Venda de leitões",
+          pago: true,
+        },
+        T,
+      ),
+    ).toMatchObject({ valor: 1500.5, lancamento: "receita" });
+    const l = intentFromJson(
+      {
+        tipo: "lote",
+        acoes: [
+          { tipo: "ferro", matriz: "131" },
+          { tipo: "desmame", matriz: "140" },
+        ],
+      },
+      T,
+    );
+    expect(l).toMatchObject({ tipo: "lote", acoes: [{ tipo: "ferro" }, { tipo: "desmame" }] });
+    expect(
+      intentFromJson({ tipo: "lote", acoes: [{ tipo: "ferro", matriz: "1" }, { tipo: "xyz" }] }, T),
+    ).toBeNull();
+    expect(
+      validateIntent(
+        intentFromJson(
+          { tipo: "baixa_matriz", matriz: "1", motivo: "venda", data: "2099-01-01" },
+          T,
+        )!,
+        T,
+      ),
+    ).toMatch(/futuro/);
+  });
+});
+
+describe("bot do WhatsApp: frases com mais de uma porca ou valor solto", () => {
+  const K = ["131", "86", "10063", "CAIPIRA", "00482"];
+  const p = (t: string) => parseMessage(t, T, K);
+  it("valor sem 'reais'", () => {
+    expect(p("paguei a luz 350")).toMatchObject({
+      tipo: "financeiro",
+      valor: 350,
+      categoria: "Energia",
+    });
+    expect(p("paguei a ração do dia 10/11 1.200")).toMatchObject({
+      tipo: "financeiro",
+      valor: 1200,
+      categoria: "Ração",
+    });
+  });
+  it("vacina/ferro/castração em várias leitegadas viram lote", () => {
+    const l = p("vacinei os leitões da 86, 10063 e caipira");
+    expect(l).toMatchObject({
+      tipo: "lote",
+      acoes: [{ matriz: "86" }, { matriz: "10063" }, { matriz: "CAIPIRA" }],
+    });
+    const f = p("dei ferro e castrei os leitões da 00482");
+    expect(f).toMatchObject({
+      tipo: "lote",
+      acoes: [
+        { tipo: "ferro", matriz: "00482" },
+        { tipo: "castracao", matriz: "00482" },
+      ],
+    });
   });
 });
