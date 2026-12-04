@@ -72,6 +72,11 @@ Mande na conversa "Você" (ou seu irmão manda para o seu número):
 - áudio também funciona (até 3 minutos)
 
 O bot responde com o resumo. Responda **SIM** para gravar ou **NÃO** para cancelar.
+Depois do SIM, o bot **apaga a conversa do lançamento** (sua mensagem, o resumo e o "sim") e deixa
+só o ✅. Depois do NÃO, apaga tudo. Perguntas e respostas ficam. Para desligar: `CLEAN=0` no `.env`.
+
+Qualquer outra coisa (preço do suíno, clima, uma conta, dúvida de manejo) o bot responde com o
+Gemini, pesquisando na internet quando precisa. Ele não indica remédio nem dose: isso é com o veterinário.
 
 ## Manter rodando
 

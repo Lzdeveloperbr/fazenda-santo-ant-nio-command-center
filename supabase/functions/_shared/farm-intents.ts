@@ -9,9 +9,18 @@ export type Intent =
   | { tipo: "peso"; matriz: string; data: string; kg: number }
   | { tipo: "vacina"; matrizes: string[]; data: string; vacina: string }
   | { tipo: "cobertura"; matriz: string; data: string; reprodutor: string | null; modo: "inseminacao" | "monta_natural" }
-  | { tipo: "desmame"; matriz: string; data: string };
+  | { tipo: "desmame"; matriz: string; data: string }
+  /** Leitões passados de uma porca para outra (doação/adoção). `matriz` doa, `para` recebe; um dos dois pode faltar. */
+  | { tipo: "transferencia"; matriz: string; para: string; data: string; quantidade: number };
 
-export const INTENT_TYPES = ["parto", "morte", "nova_matriz", "peso", "vacina", "cobertura", "desmame"] as const;
+export const INTENT_TYPES = ["parto", "morte", "nova_matriz", "peso", "vacina", "cobertura", "desmame", "transferencia"] as const;
+
+/** A ação tem a(s) porca(s) que precisa? */
+export function hasTag(i: Intent): boolean {
+  if (i.tipo === "vacina") return i.matrizes.length > 0;
+  if (i.tipo === "transferencia") return !!(i.matriz || i.para);
+  return !!i.matriz;
+}
 
 const NUM_WORDS: Record<string, number> = {
   zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10,
@@ -75,6 +84,7 @@ const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  */
 export function findTags(s: string, known: string[] = []): string[] {
   const out: string[] = [];
+  const found: [number, string][] = [];
   // 1) Brincos cadastrados, do mais comprido para o mais curto ("MOSA 300" antes de "300").
   const taken: [number, number][] = [];
   const list = [...new Set(known.map((k) => normalize(String(k)).replace(/["']/g, "")).filter((k) => k.length >= 1))]
@@ -92,14 +102,16 @@ export function findTags(s: string, known: string[] = []): string[] {
       // "caipira 2" quando só existe "caipira": é outra porca (ainda sem cadastro).
       const ext = new RegExp(String.raw`^\s?(\d{1,6})\b(?!\s*${COUNT_AFTER})`).exec(s.slice(end));
       if (!numeric && ext && !list.includes(`${k} ${ext[1]}`) && !list.includes(`${k}${ext[1]}`)) {
-        out.push(`${k} ${ext[1]}`);
+        found.push([start, `${k} ${ext[1]}`]);
         taken.push([start, end + ext[0].length]);
       } else {
-        out.push(k);
+        found.push([start, k]);
         taken.push([start, end]);
       }
     }
   }
+  // Na ordem em que aparecem na frase (importa para "a 18 deu 3 leitões para a 87").
+  for (const [, t] of found.sort((a, b) => a[0] - b[0])) out.push(t);
   if (out.length) return [...new Set(out.map((t) => t.toUpperCase()))];
   const re = new RegExp(String.raw`\b(?:porcas?|matriz(?:es)?|brincos?|numeros?|n[o°º]?\.?)\s+${TAG}((?:\s*(?:,|e)\s*${TAG})*)`, "g");
   for (const m of s.matchAll(re)) {
@@ -145,6 +157,27 @@ export function parseMessage(text: string, today: string, known: string[] = []):
     const mumificados = n(/(\d+)\s*mumific\w*/, s) ?? n(/mumific\w*\s*:?\s*(\d+)/, s) ?? 0;
     const mortos = n(/(\d+)\s*(?:leitoes?\s*)?(?:morre\w*|mort[oa]s?)\s*(?:depois|apos|em seguida|logo)/, s) ?? n(/(?:depois|apos)\s*morre\w*\s*(\d+)/, s) ?? n(/morre\w*\s*(\d+)\s*depois/, s) ?? 0;
     return { tipo: "parto", matriz, data, vivos: vivos ?? 0, natimortos, mumificados, mortos };
+  }
+  // Doação/adoção de leitões: "a 18 doou 5 leitões (para a 87)", "a 87 recebeu 3 leitões da 18".
+  const give = /\b(doou|doei|doaram|deu|dei|passou|passei|transferi\w*|tirou|tirei)\b/.test(s);
+  const take = /\b(recebeu|recebi|adotou|adotei|adocao|pegou|ganhou)\b/.test(s);
+  if ((give || take) && /\b(leit\w*|filhotes?)\b/.test(s)) {
+    const quantidade =
+      n(/(\d+)\s*(?:leitoes?|leitao|leitoezinhos?|filhotes?)/, s) ??
+      n(/\b(?:doou|doei|deu|dei|passou|passei|transferiu|transferi|recebeu|recebi|adotou|pegou|ganhou)\s*(\d+)/, s) ??
+      1;
+    // Quem recebe: "para a 87" / "pra 87"; quem doa: "da 18" / "de 18".
+    const recv = tags.find((t) => new RegExp(String.raw`\b(?:para|pra|p)\s*(?:a|o)?\s*(?:porca|matriz)?\s*${escapeRe(t.toLowerCase())}\b`).test(s));
+    const src = tags.find((t) => new RegExp(String.raw`\b(?:da|de|do)\s*(?:porca|matriz)?\s*${escapeRe(t.toLowerCase())}\b`).test(s));
+    let de = "", para = "";
+    if (take && !give) {
+      para = recv ?? tags.find((t) => t !== src) ?? "";
+      de = src && src !== para ? src : "";
+    } else {
+      de = tags.find((t) => t !== recv) ?? "";
+      para = recv && recv !== de ? recv : "";
+    }
+    return { tipo: "transferencia", matriz: de, para, data, quantidade };
   }
   if (/\bdesmam\w*/.test(s)) return { tipo: "desmame", matriz, data };
   if (/\b(morre(?:u|ram)|morte|morto|morta|obito)\b/.test(s)) {
@@ -198,6 +231,10 @@ export function validateIntent(i: Intent, today: string): string | null {
     case "cobertura":
     case "desmame":
       return i.matriz ? null : needTag;
+    case "transferencia":
+      if (!i.matriz && !i.para) return "Faltou dizer de qual porca saíram (ou para qual foram) os leitões.";
+      if (i.matriz && i.matriz === i.para) return "A porca que doa e a que recebe são a mesma.";
+      return Number.isInteger(i.quantidade) && i.quantidade >= 1 && i.quantidade <= 30 ? null : "Quantidade de leitões inválida.";
   }
 }
 
@@ -220,6 +257,8 @@ export function summarize(i: Intent): string {
       return `❤️ *${i.modo === "inseminacao" ? "Inseminação" : "Cobertura (monta natural)"}* da porca *${i.matriz}* em ${br(i.data)}${i.reprodutor ? ` com ${i.reprodutor}` : ""}`;
     case "desmame":
       return `🍼 *Desmame* da leitegada da porca *${i.matriz}* em ${br(i.data)}`;
+    case "transferencia":
+      return `🔁 *${i.quantidade} leitão(ões) transferido(s)* em ${br(i.data)}\n• Saíram da: ${i.matriz ? `*${i.matriz}*` : "não informado"}\n• Foram para: ${i.para ? `*${i.para}*` : "fora da maternidade / não informado"}`;
   }
 }
 
@@ -230,6 +269,7 @@ export const HELP_TEXT = `Oi! Me mande do seu jeito, por texto ou áudio. Exempl
 • "vacinei as porcas 131 e 132 com parvovirose"
 • "cobri a 140 ontem com o cachaço 7"
 • "desmamei a 131"
+• "a 18 doou 3 leitões para a 87"
 • "cadastrar porca A0150"
 Eu mostro o que entendi e só gravo quando você responder *SIM*.
 
@@ -239,7 +279,10 @@ Também respondo perguntas:
 • "o que tem pra fazer hoje?"
 • "tem vacina atrasada?"
 • "resumo de hoje"
-• "quantas porcas tem?" · "como tá a maternidade?" · "o que tem de tarefa?"`;
+• "quantas porcas tem?" · "como tá a maternidade?" · "o que tem de tarefa?"
+
+E qualquer outra dúvida (preço do suíno, clima, manejo, uma conta): eu pesquiso e respondo.
+Depois que você confirma, apago a conversa e deixo só o ✅.`;
 
 /** Resposta de confirmação ("sim") ou cancelamento ("não"). */
 export function confirmation(text: string): "sim" | "nao" | null {
@@ -265,6 +308,7 @@ export function intentFromJson(raw: unknown, today: string): Intent | null {
     case "vacina": return { tipo: "vacina", matrizes: Array.isArray(o["matrizes"]) ? o["matrizes"].map(tag).filter(Boolean).slice(0, 200) : [], data: day(o["data"]), vacina: str(o["vacina"]).slice(0, 80) };
     case "cobertura": return { tipo: "cobertura", matriz: tag(o["matriz"]), data: day(o["data"]), reprodutor: str(o["reprodutor"]).slice(0, 40) || null, modo: str(o["modo"]) === "inseminacao" ? "inseminacao" : "monta_natural" };
     case "desmame": return { tipo: "desmame", matriz: tag(o["matriz"]), data: day(o["data"]) };
+    case "transferencia": return { tipo: "transferencia", matriz: tag(o["matriz"]), para: tag(o["para"]), data: day(o["data"]), quantidade: int(o["quantidade"]) || 1 };
     default: return null;
   }
 }
