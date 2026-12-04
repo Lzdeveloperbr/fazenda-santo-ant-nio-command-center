@@ -321,6 +321,8 @@ export type QuestionTopic = (typeof QUESTION_TOPICS)[number];
 export function parseQuestion(text: string): QuestionTopic | null {
   const s = normalize(text);
   const asking = /\?\s*$/.test(text.trim()) || /^(quantas?|quantos?|quais|qual|quem|tem|como|o que|oq|que|me (?:fala|diz|mostra|passa)|mostra|lista|ver|resumo|situacao|status)\b/.test(s);
+  // Assunto de fora (preço, clima, como tratar, contas…): vai para a conversa com pesquisa.
+  if (/\b(preco|precos|cotac\w*|valor|mercado|clima|chuva|chover|chove|tempo|temperatura|noticia\w*|como (?:trat|cuid|faz|fazer|evit|prevenir|melhor)\w*|por ?que|o que (?:e|sao|significa)|quanto (?:custa|da|de racao|racao)|racao|calcul\w*|conta|receita|dica\w*|explica\w*|sintoma\w*|doenca\w*|febre|tosse)\b/.test(s)) return null;
   if (/\bresumo\b/.test(s) && !/\bresumo do turno\b/.test(s)) return "resumo_dia";
   if (!asking) return null;
   if (/\b(parir|parto|partos|parindo|vao parir|vai parir|previs\w*)\b/.test(s) && !/\b(pariu|pariram)\b/.test(s)) return "partos_semana";
@@ -331,7 +333,7 @@ export function parseQuestion(text: string): QuestionTopic | null {
   if (/\b(maternidade|leitoes|leitegada\w*|mamando)\b/.test(s)) return "maternidade";
   if (/\b(tarefa\w*|pendenc\w*|fazer hoje|afazer\w*|atrasad\w*|manejos?|(?:pra|para|a|de) fazer)\b/.test(s)) return "tarefas";
   if (/\b(porcas?|matriz(?:es)?|plantel|gestantes?|vazias?|cobertas?|lactantes?)\b/.test(s)) return "plantel";
-  if (/\b(hoje|dia)\b/.test(s)) return "resumo_dia";
+  if (/\b(hoje|dia)\b/.test(s) && s.split(" ").length <= 6) return "resumo_dia";
   return null;
 }
 
