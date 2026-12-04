@@ -249,3 +249,21 @@ describe("transferência de leitões", () => {
     ).toBeNull();
   });
 });
+
+describe("perguntas de fora vão para a conversa", () => {
+  it("não confunde com as perguntas prontas", () => {
+    expect(parseQuestion("qual o preço do suíno vivo hoje em SP?")).toBeNull();
+    expect(parseQuestion("vai chover hoje?")).toBeNull();
+    expect(parseQuestion("como tratar diarreia nos leitões?")).toBeNull();
+    expect(parseQuestion("quanto de ração para 40 leitões?")).toBeNull();
+  });
+  it("as prontas continuam", () => {
+    expect(parseQuestion("como foi hoje?")).toBe("resumo_dia");
+    expect(parseQuestion("resumo de hoje")).toBe("resumo_dia");
+    expect(parseQuestion("quais porcas vão parir essa semana?")).toBe("partos_semana");
+    expect(parseQuestion("quais porcas desmamo quinta?")).toBe("desmame_quinta");
+    expect(parseQuestion("o que tem pra fazer hoje?")).toBe("tarefas");
+    expect(parseQuestion("como tá a maternidade?")).toBe("maternidade");
+    expect(parseQuestion("quantas porcas tem?")).toBe("plantel");
+  });
+});
