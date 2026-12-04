@@ -59,13 +59,19 @@ const CFG = {
       .flatMap(variants),
   ),
   selfChat: String(process.env.SELF_CHAT ?? "1") !== "0",
+  /** 1 = depois do SIM/NÃO apaga a conversa do lançamento e deixa só o ✅. */
+  clean: String(process.env.CLEAN ?? "1") !== "0",
 };
 
 function fail(msg) {
   console.error(`\n❌ ${msg}\n   Abra o arquivo de configuração com:  nano .env\n`);
   process.exit(2); // 2 = parar (o iniciar.sh não reinicia)
 }
-if (!/^https:\/\/[a-z0-9-]+\.(supabase\.co|lovable\.cloud)\/functions\/v1\/whatsapp-bot$/.test(CFG.url))
+if (
+  !/^https:\/\/[a-z0-9-]+\.(supabase\.co|lovable\.cloud)\/functions\/v1\/whatsapp-bot$/.test(
+    CFG.url,
+  )
+)
   fail("FUNCTION_URL inválida no .env.");
 if (CFG.secret.length < 24)
   fail("BRIDGE_SECRET precisa ter pelo menos 24 caracteres (a mesma senha do Supabase).");
@@ -87,17 +93,28 @@ async function forward(payload) {
         signal: AbortSignal.timeout(60_000),
       });
       if (r.status === 403)
-        return ["⚠️ A senha da ponte não confere com a do site (BRIDGE_SECRET)."];
+        return {
+          replies: ["⚠️ A senha da ponte não confere com a do site (BRIDGE_SECRET)."],
+          state: "error",
+        };
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const body = await r.json();
-      return Array.isArray(body.replies) ? body.replies.map(String) : [];
+      return {
+        replies: Array.isArray(body.replies) ? body.replies.map(String) : [],
+        state: String(body.state ?? "answer"),
+      };
     } catch (e) {
       last = e?.message ?? String(e);
       await new Promise((res) => setTimeout(res, tent * 3000));
     }
   }
   say("Falha ao falar com o site:", last);
-  return ["⚠️ Não consegui falar com o site agora (sem internet?). Mande de novo daqui a pouco."];
+  return {
+    replies: [
+      "⚠️ Não consegui falar com o site agora (sem internet?). Mande de novo daqui a pouco.",
+    ],
+    state: "error",
+  };
 }
 
 // ---------- WhatsApp ----------
@@ -110,6 +127,27 @@ const remember = (id) => {
   if (sentByBot.size > 500) sentByBot.delete(sentByBot.values().next().value);
 };
 let queue = Promise.resolve();
+
+// ---------- limpeza da conversa ----------
+// Mensagens de um lançamento ainda aberto (o que você mandou + as respostas do bot), por conversa.
+// Quando você responde SIM (ou NÃO), tudo isso é apagado "para todos" e fica só o ✅.
+// Só dá para apagar mensagens enviadas por este número (as do seu irmão ficam no celular dele).
+const threads = new Map();
+const keep = (chat, key) => {
+  if (!key?.fromMe) return;
+  const list = threads.get(chat) ?? [];
+  list.push(key);
+  threads.set(chat, list.slice(-40));
+};
+async function wipe(sock, chat, extra = []) {
+  const keys = [...(threads.get(chat) ?? []), ...extra].filter((k) => k?.fromMe);
+  threads.delete(chat);
+  for (const key of keys) {
+    await sock.sendMessage(chat, { delete: key }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 350)); // devagar, para o WhatsApp não estranhar
+  }
+  if (keys.length) say(`🧹 ${keys.length} mensagem(ns) apagada(s).`);
+}
 let pairingAsked = false;
 
 async function phoneOf(sock, jid) {
@@ -151,6 +189,8 @@ async function onMessage(sock, m) {
   }
 
   const content = normalizeMessageContent(m.message);
+  // Apagar, reagir ou editar não é mensagem nova (e o bot mesmo apaga mensagens).
+  if (content?.protocolMessage || content?.reactionMessage || content?.editedMessage) return;
   const text = content?.conversation ?? content?.extendedTextMessage?.text ?? "";
   if (text.startsWith(BOT_TAG)) return; // resposta do próprio bot
   const audio = content?.audioMessage;
@@ -182,15 +222,35 @@ async function onMessage(sock, m) {
   say(`📩 ${isSelf ? "Você" : "+" + from}: ${audio ? "🎤 áudio" : text.slice(0, 80)}`);
   if (!isSelf) await sock.readMessages([m.key]).catch(() => {});
   await sock.sendPresenceUpdate("composing", chat).catch(() => {});
-  const replies = await forward(payload);
-  for (const r of replies) await reply(sock, chat, m, r);
+  const { replies, state } = await forward(payload);
+  const finished = state === "saved" || state === "cancelled";
+  const sentKeys = [];
+  // O ✅ final vai sem citar a mensagem (que vai ser apagada).
+  for (const r of replies)
+    sentKeys.push(await reply(sock, chat, finished && CFG.clean ? null : m, r));
   await sock.sendPresenceUpdate("paused", chat).catch(() => {});
+  if (!CFG.clean) return;
+  if (state === "saved") {
+    await wipe(sock, chat, [m.key]); // fica só o ✅
+  } else if (state === "cancelled") {
+    await new Promise((r) => setTimeout(r, 4000));
+    await wipe(sock, chat, [m.key, ...sentKeys]);
+  } else if (state === "pending" || state === "error" || state === "ignored") {
+    keep(chat, m.key);
+    for (const k of sentKeys) keep(chat, k);
+  }
+  // "answer" (perguntas e conversa) fica na conversa.
 }
 
 async function reply(sock, chat, quoted, text) {
-  const sent = await sock.sendMessage(chat, { text: `${BOT_TAG}\n${text}` }, { quoted });
+  const sent = await sock.sendMessage(
+    chat,
+    { text: `${BOT_TAG}\n${text}` },
+    quoted ? { quoted } : {},
+  );
   remember(sent?.key?.id);
   say(`↪️  ${text.split("\n")[0].slice(0, 80)}`);
+  return sent?.key;
 }
 
 async function start() {

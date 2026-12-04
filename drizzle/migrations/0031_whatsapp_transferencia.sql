@@ -1,3 +1,6 @@
+-- Bot do WhatsApp: transferência de leitões entre porcas ("a 18 doou 3 leitões para a 87").
+-- Só adiciona uma função nova; não altera tabelas nem apaga dados.
+-- Os contadores das leitegadas mudam pelo gatilho de litter_events, como no app.
 create or replace function public.whatsapp_transfer(p_contact uuid, p_action jsonb, p_apply boolean)
 returns text language plpgsql security definer set search_path = public
 as $$

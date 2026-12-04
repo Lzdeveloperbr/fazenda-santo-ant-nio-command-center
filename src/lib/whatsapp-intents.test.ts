@@ -208,3 +208,44 @@ describe("porcas com nome e mensagem copiada", () => {
     expect(parseMessage("a matriz que pariu hoje teve 10 vivos", T)?.["matriz" as never]).toBe("");
   });
 });
+
+describe("transferência de leitões", () => {
+  const T = "2026-12-04";
+  const known = ["18", "87", "CAIPIRA", "MOSA 300"];
+  it("doou sem destino", () => {
+    expect(parseMessage("Matriz 18 doou 5 leitao", T, known)).toEqual({
+      tipo: "transferencia",
+      matriz: "18",
+      para: "",
+      data: T,
+      quantidade: 5,
+    });
+  });
+  it("deu para outra", () => {
+    expect(parseMessage("a 18 deu 3 leitões para a 87", T, known)).toMatchObject({
+      matriz: "18",
+      para: "87",
+      quantidade: 3,
+    });
+    expect(parseMessage("passei 2 leitoes da caipira pra mosa 300", T, known)).toMatchObject({
+      matriz: "CAIPIRA",
+      para: "MOSA 300",
+      quantidade: 2,
+    });
+  });
+  it("recebeu de outra", () => {
+    expect(parseMessage("a 87 recebeu 4 leitões da 18", T, known)).toMatchObject({
+      matriz: "18",
+      para: "87",
+      quantidade: 4,
+    });
+  });
+  it("valida", () => {
+    expect(
+      validateIntent({ tipo: "transferencia", matriz: "", para: "", data: T, quantidade: 2 }, T),
+    ).toMatch(/Faltou/);
+    expect(
+      validateIntent({ tipo: "transferencia", matriz: "18", para: "", data: T, quantidade: 2 }, T),
+    ).toBeNull();
+  });
+});
