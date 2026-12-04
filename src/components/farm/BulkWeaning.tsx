@@ -22,7 +22,13 @@ type Lit = { id: string; sow_id: string; farrowing_date: string; status: string 
 export function BulkWeaning({
   litters,
   tag,
+  title = "Desmamar as porcas da quinta",
+  button = "Desmamar todas",
+  intro,
 }: {
+  title?: string;
+  button?: string;
+  intro?: string;
   litters: { litter: Lit; age: number }[];
   tag: (sowId: string) => string;
 }) {
@@ -69,7 +75,11 @@ export function BulkWeaning({
         fail = `${tag(litter.sow_id)}: ${friendlyError(error)}`;
         break;
       }
-      await supabase.from("sows").update({ status: "vazia" }).eq("id", litter.sow_id);
+      await supabase
+        .from("sows")
+        .update({ status: "vazia" })
+        .eq("id", litter.sow_id)
+        .eq("status", "lactante"); // não desfaz cobertura já registrada
       done.push(tag(litter.sow_id));
     }
     setBusy(false);
@@ -90,11 +100,11 @@ export function BulkWeaning({
   const total = chosen.reduce((a, x) => a + livePiglets(x.litter), 0);
   return (
     <FormDialog
-      title="Desmamar as porcas da quinta"
+      title={title}
       trigger={
         <Button className="mt-3 h-11 w-full">
           <PackageCheck className="mr-2 h-4 w-4" />
-          Desmamar todas ({litters.length})
+          {button} ({litters.length})
         </Button>
       }
     >
@@ -107,9 +117,8 @@ export function BulkWeaning({
           }}
         >
           <p className="text-sm text-muted-foreground">
-            Registra o desmame com todos os leitões vivos de cada leitegada e libera a porca
-            (vazia). Desmarque quem não saiu hoje. Peso e machos/fêmeas podem ser lançados na ficha
-            de cada porca.
+            {intro ??
+              "Registra o desmame com todos os leitões vivos de cada leitegada e libera a porca (vazia). Desmarque quem não saiu hoje. Peso e machos/fêmeas podem ser lançados na ficha de cada porca."}
           </p>
           <Field label="Data do desmame">
             <Input

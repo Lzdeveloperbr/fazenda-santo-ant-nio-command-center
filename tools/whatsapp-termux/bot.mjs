@@ -65,7 +65,7 @@ function fail(msg) {
   console.error(`\n❌ ${msg}\n   Abra o arquivo de configuração com:  nano .env\n`);
   process.exit(2); // 2 = parar (o iniciar.sh não reinicia)
 }
-if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/whatsapp-bot$/.test(CFG.url))
+if (!/^https:\/\/[a-z0-9-]+\.(supabase\.co|lovable\.cloud)\/functions\/v1\/whatsapp-bot$/.test(CFG.url))
   fail("FUNCTION_URL inválida no .env.");
 if (CFG.secret.length < 24)
   fail("BRIDGE_SECRET precisa ter pelo menos 24 caracteres (a mesma senha do Supabase).");

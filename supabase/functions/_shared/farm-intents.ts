@@ -19,8 +19,13 @@ const NUM_WORDS: Record<string, number> = {
   dezenove: 19, vinte: 20,
 };
 
+/** Tira o cabeçalho de mensagem copiada do WhatsApp: "[04/12, 08:43] Fulano: ". */
+export function stripCopied(text: string): string {
+  return text.replace(/\[\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,? \d{1,2}:\d{2}(?::\d{2})?\]\s*[^:\n]{1,40}:\s*/g, " ");
+}
+
 export function normalize(text: string): string {
-  let s = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  let s = stripCopied(text).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   s = s.replace(/\b(nenhum|nenhuma)\b/g, "0");
   s = s.replace(/\b(zero|uma?|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte)\b/g, (w) => String(NUM_WORDS[w]));
   return s.replace(/\s+/g, " ").trim();
@@ -55,9 +60,47 @@ export function parseDay(s: string, today: string): string {
 }
 
 const TAG = String.raw`([a-z]{0,3}-?\d{1,6}[a-z]?)`;
-/** Números das matrizes citadas ("porca 131", "matriz A0131", "brinco 22", "131 e 132"). */
-export function findTags(s: string): string[] {
+/** Palavras de contagem: "caipira 11 leitões" não é a porca "caipira 11". */
+const COUNT_AFTER = String.raw`(?:leit|vivo|natimort|mort|mumific|filhote|kg|quilo|dia|anos?\b|mes)`;
+/** Palavras que não são nome de porca ("matriz que pariu", "porca nova"). */
+const NOT_NAME = new Set(
+  "que de da do das dos e a o as os na no nas nos nova novo hoje ontem anteontem pariu pario morreu desmamei desmamou cobri cobriu inseminei vacinei pesei pesou ja nao tem foi esta ta com sem para pra dela dele ai la aqui toda todas todos cadastrada registrada".split(" "),
+);
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Brincos citados. Primeiro procura os brincos que já existem na granja (`known`), inclusive
+ * nomes como "CAIPIRA" ou "MOSA 300"; depois números ("porca 131", "A0131", "131 e 132");
+ * por fim um nome depois de "porca/matriz" ("matriz caipira 2"), para porca ainda sem cadastro.
+ */
+export function findTags(s: string, known: string[] = []): string[] {
   const out: string[] = [];
+  // 1) Brincos cadastrados, do mais comprido para o mais curto ("MOSA 300" antes de "300").
+  const taken: [number, number][] = [];
+  const list = [...new Set(known.map((k) => normalize(String(k)).replace(/["']/g, "")).filter((k) => k.length >= 1))]
+    .sort((a, b) => b.length - a.length);
+  for (const k of list) {
+    // Só números curtos precisam de "porca/matriz/a" antes, para não confundir com "12 vivos".
+    const numeric = /^\d+$/.test(k);
+    const re = numeric
+      ? new RegExp(String.raw`\b(?:porcas?|matriz(?:es)?|brincos?|n[o°º]?\.?|a|da|na|e)\s+(${escapeRe(k)})\b(?!\s*${COUNT_AFTER})`, "g")
+      : new RegExp(String.raw`(?<![a-z0-9])(${escapeRe(k)})(?![a-z0-9])`, "g");
+    for (const m of s.matchAll(re)) {
+      const start = m.index! + m[0].length - m[1]!.length;
+      const end = start + m[1]!.length;
+      if (taken.some(([a, b]) => start < b && end > a)) continue;
+      // "caipira 2" quando só existe "caipira": é outra porca (ainda sem cadastro).
+      const ext = new RegExp(String.raw`^\s?(\d{1,6})\b(?!\s*${COUNT_AFTER})`).exec(s.slice(end));
+      if (!numeric && ext && !list.includes(`${k} ${ext[1]}`) && !list.includes(`${k}${ext[1]}`)) {
+        out.push(`${k} ${ext[1]}`);
+        taken.push([start, end + ext[0].length]);
+      } else {
+        out.push(k);
+        taken.push([start, end]);
+      }
+    }
+  }
+  if (out.length) return [...new Set(out.map((t) => t.toUpperCase()))];
   const re = new RegExp(String.raw`\b(?:porcas?|matriz(?:es)?|brincos?|numeros?|n[o°º]?\.?)\s+${TAG}((?:\s*(?:,|e)\s*${TAG})*)`, "g");
   for (const m of s.matchAll(re)) {
     out.push(m[1]!);
@@ -66,6 +109,11 @@ export function findTags(s: string): string[] {
   if (!out.length) {
     const code = /\b([a-z]{1,3}-?\d{2,6})\b/.exec(s);
     if (code) out.push(code[1]!);
+  }
+  if (!out.length) {
+    // "matriz caipira 2", "porca mosa": nome depois de porca/matriz (ainda sem cadastro).
+    const name = new RegExp(String.raw`\b(?:porca|matriz|leitoa)\s+([a-z]{2,15})(?:\s(\d{1,6})(?!\s*${COUNT_AFTER}))?\b`).exec(s);
+    if (name && !NOT_NAME.has(name[1]!)) out.push(name[2] ? `${name[1]} ${name[2]}` : name[1]!);
   }
   if (!out.length) {
     // "a 140 pariu", "pesei a 131", "leitão da 131": artigo + número
@@ -85,15 +133,15 @@ const CAUSES: [RegExp, string][] = [
   [/frio|hipotermia/, "frio"], [/fome|inanicao/, "inanição"], [/doen/, "doença"],
 ];
 
-export function parseMessage(text: string, today: string): Intent | null {
+export function parseMessage(text: string, today: string, known: string[] = []): Intent | null {
   const s = normalize(text);
-  const tags = findTags(s);
+  const tags = findTags(s, known);
   const data = parseDay(s, today);
   const matriz = tags[0] ?? "";
 
   if (/\b(pariu|pario|parto|pariram|nasce(?:u|ram)|nascimento)\b/.test(s)) {
     const vivos = n(/(\d+)\s*(?:leitoes?\s*|filhotes?\s*)?vivos?/, s) ?? n(/vivos?\s*:?\s*(\d+)/, s) ?? n(/nasce(?:u|ram)\s*(\d+)(?!\s*mort)/, s) ?? n(/pariu\s*(\d+)/, s);
-    const natimortos = n(/(\d+)\s*(?:leitoes?\s*)?(?:natimort\w*|nasce(?:u|ram)\s*mort\w*|mort[oa]s?\s*(?:ao|no)\s*nascer)/, s) ?? n(/natimort\w*\s*:?\s*(\d+)/, s) ?? 0;
+    const natimortos = n(/(\d+)\s*(?:leitoes?\s*)?(?:natimort\w*|nasce(?:u|ram)\s*mort\w*|mort[oa]s?\s*(?:ao|no)\s*nascer)/, s) ?? n(/natimort\w*\s*:?\s*(\d+)/, s) ?? n(/nasce(?:u|ram)\s*(\d+)\s*(?:leitoes?\s*)?mort/, s) ?? 0;
     const mumificados = n(/(\d+)\s*mumific\w*/, s) ?? n(/mumific\w*\s*:?\s*(\d+)/, s) ?? 0;
     const mortos = n(/(\d+)\s*(?:leitoes?\s*)?(?:morre\w*|mort[oa]s?)\s*(?:depois|apos|em seguida|logo)/, s) ?? n(/(?:depois|apos)\s*morre\w*\s*(\d+)/, s) ?? n(/morre\w*\s*(\d+)\s*depois/, s) ?? 0;
     return { tipo: "parto", matriz, data, vivos: vivos ?? 0, natimortos, mumificados, mortos };

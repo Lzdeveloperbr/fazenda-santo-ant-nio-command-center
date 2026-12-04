@@ -11,6 +11,7 @@ import {
 import { DashboardCommand } from "@/components/farm/DashboardCommand";
 import { QuickPanel } from "@/components/farm/Favorites";
 import { AutoSchedule } from "@/components/farm/AutoSchedule";
+import { StrandedLitters } from "@/components/farm/StrandedLitters";
 import { WeaningThursday } from "@/components/farm/WeaningThursday";
 import { TodayCard } from "@/components/farm/TodayCard";
 import { ProtocolNudge } from "@/components/farm/ReferenceProtocol";
@@ -24,7 +25,9 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardList,
+  HeartHandshake,
   HeartPulse,
+  PackageCheck,
   PiggyBank,
   Skull,
   Sprout,
@@ -56,6 +59,7 @@ import {
   financeQuery,
 } from "@/lib/farm";
 import { isActiveSowStatus } from "@/lib/farm/reproduction";
+import { usePermissions } from "@/lib/access";
 
 export const Route = createFileRoute("/_authenticated/painel")({
   head: () => ({
@@ -240,279 +244,287 @@ function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <section className="hero-panel relative overflow-hidden rounded-3xl p-6 text-white sm:p-8">
-        <div className="relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[.14em] text-[#E7D49E]">
-              <Activity className="h-3.5 w-3.5" /> Fazenda Santo Antônio · Operação
-            </div>
-            <h1 className="mt-4 text-2xl font-extrabold leading-tight tracking-tight sm:text-4xl">
-              Central de comando <span className="text-[#E3C77F]">da suinocultura</span>
-            </h1>
-            <p className="mt-5 text-xs font-medium capitalize text-white/55">
-              {new Date().toLocaleDateString("pt-BR", {
-                weekday: "long",
-                day: "2-digit",
-                month: "long",
-                year: "numeric",
-              })}
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:min-w-[300px]">
-            <HeroStat
-              label="Matrizes ativas"
-              value={data.activeSows}
-              icon={<PiggyBank className="h-4 w-4" />}
-            />
-            <HeroStat
-              label="Gestantes"
-              value={data.pregnant}
-              icon={<HeartPulse className="h-4 w-4" />}
-            />
-          </div>
+      <section className="flex items-end justify-between gap-3 rounded-2xl border bg-card p-4">
+        <div>
+          <p className="text-xs font-medium capitalize text-muted-foreground">
+            {new Date().toLocaleDateString("pt-BR", {
+              weekday: "long",
+              day: "2-digit",
+              month: "long",
+            })}
+          </p>
+          <h1 className="text-xl font-extrabold">Fazenda Santo Antônio</h1>
+        </div>
+        <div className="flex gap-4 text-right">
+          <Link to="/matrizes" className="leading-tight">
+            <span className="block text-2xl font-bold">{data.activeSows}</span>
+            <span className="text-[11px] text-muted-foreground">matrizes</span>
+          </Link>
+          <Link to="/gestacao" className="leading-tight">
+            <span className="block text-2xl font-bold">{data.pregnant}</span>
+            <span className="text-[11px] text-muted-foreground">gestantes</span>
+          </Link>
+          <Link to="/maternidade" className="leading-tight">
+            <span className="block text-2xl font-bold">{data.liveInMaternity}</span>
+            <span className="text-[11px] text-muted-foreground">leitões</span>
+          </Link>
         </div>
       </section>
 
+      <MainButtons />
+
+      <StrandedLitters />
+
       <WeaningThursday />
 
-      <AutoSchedule />
-
-      <ProtocolNudge />
+      <AutoSchedule home />
 
       <TodayCard />
 
-      <QuickPanel />
-
       <Fold
-        title="Números da granja"
-        hint="Partos, nascidos, desmames, mortes, tarefas e alertas calculados dos registros"
+        title="Mais atalhos e favoritos"
+        hint="Turno, financeiro, relatórios, manual, ajuda e as telas que você fixou"
       >
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <Metric
-            label="Partos em 7 dias"
-            value={data.dueSoon.length}
-            hint="Previsões cadastradas"
-            icon={<CalendarClock />}
-            tone="gold"
-            href="/gestacao"
-          />
-          <Metric
-            label="Leitões na maternidade"
-            value={data.liveInMaternity}
-            hint={data.maternityCount + " leitegadas"}
-            icon={<Baby />}
-            tone="green"
-            href="/maternidade"
-          />
-          <Metric
-            label="Leitões desmamados"
-            value={data.weaned}
-            hint="Total registrado"
-            icon={<Sprout />}
-            tone="blue"
-            href="/desmame"
-          />
-          <Metric
-            label="Mortalidade no mês"
-            value={data.deathsThisMonth}
-            hint="Óbitos registrados"
-            icon={<Skull />}
-            tone="red"
-            href="/maternidade"
-          />
-          <Metric
-            label="Tarefas em aberto"
-            value={data.openTasks.length}
-            hint="Manejos pendentes"
-            icon={<ClipboardList />}
-            tone="blue"
-            href="/tarefas"
-          />
-          <Metric
-            label="Tarefas atrasadas"
-            value={data.overdueTasks.length}
-            hint="Exigem conferência"
-            icon={<AlertTriangle />}
-            tone="red"
-            href="/tarefas"
-          />
-          <Metric
-            label="Previsões vencidas"
-            value={data.overdueFarrowings.length}
-            hint="Conferir situação da matriz"
-            icon={<CalendarClock />}
-            tone="red"
-            href="/gestacao"
-          />
-          <Metric
-            label="Matrizes no plantel"
-            value={data.activeSows}
-            hint="Situação ativa"
-            icon={<TrendingUp />}
-            tone="green"
-            href="/matrizes"
-          />
+        <div className="space-y-3">
+          <ProtocolNudge />
+          <QuickPanel />
         </div>
       </Fold>
 
       <Fold
-        title="Resultados do período"
-        hint="Coberturas, partos, mortes, desmames e financeiro, comparados com o período anterior"
-      >
-        <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[.15em] text-muted-foreground">
-                Resultados do período
-              </p>
-              <h2 className="mt-1 text-lg font-bold">
-                {fmtDate(from)} a {fmtDate(to)}
-              </h2>
-            </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Período">
-              {(Object.keys(PERIOD_LABEL) as PeriodKey[]).map((k) => (
-                <button
-                  key={k}
-                  onClick={() => setPeriod(k)}
-                  aria-pressed={period === k}
-                  className={`h-9 rounded-full border px-3 text-xs font-semibold transition ${period === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`}
-                >
-                  {PERIOD_LABEL[k]}
-                </button>
-              ))}
-            </div>
-          </div>
-          {period === "custom" && (
-            <div className="mt-3 flex flex-wrap gap-3 text-xs">
-              <label className="flex items-center gap-2">
-                De{" "}
-                <input
-                  type="date"
-                  value={customFrom}
-                  max={customTo}
-                  onChange={(e) => setCustomFrom(e.target.value)}
-                  className="h-9 rounded-md border bg-background px-2"
-                />
-              </label>
-              <label className="flex items-center gap-2">
-                Até{" "}
-                <input
-                  type="date"
-                  value={customTo}
-                  min={customFrom}
-                  max={today}
-                  onChange={(e) => setCustomTo(e.target.value)}
-                  className="h-9 rounded-md border bg-background px-2"
-                />
-              </label>
-            </div>
-          )}
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-            <PStat label="Coberturas" value={ps.coberturas} prev={pp.coberturas} />
-            <PStat label="Inseminações" value={ps.inseminacoes} prev={pp.inseminacoes} />
-            <PStat label="Diagnósticos +" value={ps.diagPositivos} prev={pp.diagPositivos} />
-            <PStat label="Diagnósticos −" value={ps.diagNegativos} prev={pp.diagNegativos} />
-            <PStat
-              label="Taxa de concepção"
-              value={ps.taxaConcepcao == null ? "—" : ps.taxaConcepcao.toFixed(1) + "%"}
-              prev={pp.taxaConcepcao == null ? "—" : pp.taxaConcepcao.toFixed(1) + "%"}
-            />
-            <PStat label="Partos" value={ps.partos} prev={pp.partos} />
-            <PStat label="Nascidos vivos" value={ps.nascidosVivos} prev={pp.nascidosVivos} />
-            <PStat label="Natimortos" value={ps.natimortos} prev={pp.natimortos} />
-            <PStat label="Mumificados" value={ps.mumificados} prev={pp.mumificados} />
-            <PStat
-              label="Média vivos/parto"
-              value={ps.mediaVivos == null ? "—" : ps.mediaVivos.toFixed(1)}
-              prev={pp.mediaVivos == null ? "—" : pp.mediaVivos.toFixed(1)}
-            />
-            <PStat
-              label="Média totais/parto"
-              value={ps.mediaTotais == null ? "—" : ps.mediaTotais.toFixed(1)}
-              prev={pp.mediaTotais == null ? "—" : pp.mediaTotais.toFixed(1)}
-            />
-            <PStat label="Mortes de leitões" value={ps.mortesLeitoes} prev={pp.mortesLeitoes} />
-            <PStat label="Desmamados" value={ps.desmamados} prev={pp.desmamados} />
-            <PStat label="Receitas pagas" value={brl(ps.receitas)} prev={brl(pp.receitas)} />
-            <PStat label="Despesas pagas" value={brl(ps.despesas)} prev={brl(pp.despesas)} />
-            <PStat label="Resultado (pago)" value={brl(ps.resultado)} prev={brl(pp.resultado)} />
-          </div>
-          <p className="mt-3 text-[11px] leading-5 text-muted-foreground">
-            Somente registros com data dentro do período. Taxa de concepção = diagnósticos positivos
-            ÷ (positivos + negativos). Financeiro considera apenas lançamentos pagos; pendentes
-            ficam de fora. "Anterior" é o período de mesmo tamanho logo antes ({fmtDate(prevR.from)}{" "}
-            a {fmtDate(prevR.to)}).
-          </p>
-        </section>
-      </Fold>
-
-      <Fold
-        title="Gráficos e análises"
-        hint="Produção por mês, situação do plantel, alertas e indicadores"
+        title="Números, resultados e gráficos"
+        hint="Para quem quer acompanhar os indicadores. Tudo calculado dos registros."
       >
         <div className="space-y-5">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <Metric
+              label="Partos em 7 dias"
+              value={data.dueSoon.length}
+              hint="Previsões cadastradas"
+              icon={<CalendarClock />}
+              tone="gold"
+              href="/gestacao"
+            />
+            <Metric
+              label="Leitões na maternidade"
+              value={data.liveInMaternity}
+              hint={data.maternityCount + " leitegadas"}
+              icon={<Baby />}
+              tone="green"
+              href="/maternidade"
+            />
+            <Metric
+              label="Leitões desmamados"
+              value={data.weaned}
+              hint="Total registrado"
+              icon={<Sprout />}
+              tone="blue"
+              href="/desmame"
+            />
+            <Metric
+              label="Mortalidade no mês"
+              value={data.deathsThisMonth}
+              hint="Óbitos registrados"
+              icon={<Skull />}
+              tone="red"
+              href="/maternidade"
+            />
+            <Metric
+              label="Tarefas em aberto"
+              value={data.openTasks.length}
+              hint="Manejos pendentes"
+              icon={<ClipboardList />}
+              tone="blue"
+              href="/tarefas"
+            />
+            <Metric
+              label="Tarefas atrasadas"
+              value={data.overdueTasks.length}
+              hint="Exigem conferência"
+              icon={<AlertTriangle />}
+              tone="red"
+              href="/tarefas"
+            />
+            <Metric
+              label="Previsões vencidas"
+              value={data.overdueFarrowings.length}
+              hint="Conferir situação da matriz"
+              icon={<CalendarClock />}
+              tone="red"
+              href="/gestacao"
+            />
+            <Metric
+              label="Matrizes no plantel"
+              value={data.activeSows}
+              hint="Situação ativa"
+              icon={<TrendingUp />}
+              tone="green"
+              href="/matrizes"
+            />
+          </div>
+
           <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[.15em] text-muted-foreground">
-                  Histórico produtivo
+                  Resultados do período
                 </p>
-                <h2 className="mt-1 text-lg font-bold">Produção por mês</h2>
+                <h2 className="mt-1 text-lg font-bold">
+                  {fmtDate(from)} a {fmtDate(to)}
+                </h2>
               </div>
-              <Wheat className="h-5 w-5 text-muted-foreground" />
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Período">
+                {(Object.keys(PERIOD_LABEL) as PeriodKey[]).map((k) => (
+                  <button
+                    key={k}
+                    onClick={() => setPeriod(k)}
+                    aria-pressed={period === k}
+                    className={`h-9 rounded-full border px-3 text-xs font-semibold transition ${period === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                  >
+                    {PERIOD_LABEL[k]}
+                  </button>
+                ))}
+              </div>
             </div>
-            {data.monthly.length === 0 ? (
-              <EmptyChart />
-            ) : (
-              <div className="mt-5 h-[280px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.monthly} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                    <CartesianGrid stroke="var(--border)" strokeDasharray="4 5" vertical={false} />
-                    <XAxis
-                      dataKey="label"
-                      tickLine={false}
-                      axisLine={false}
-                      fontSize={11}
-                      stroke="var(--muted-foreground)"
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      tickLine={false}
-                      axisLine={false}
-                      fontSize={11}
-                      stroke="var(--muted-foreground)"
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        background: "var(--card)",
-                        border: "1px solid var(--border)",
-                        borderRadius: 12,
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: 11, paddingTop: 12 }} />
-                    <Bar
-                      dataKey="bornAlive"
-                      name="Nascidos vivos"
-                      fill="#2F7650"
-                      radius={[5, 5, 0, 0]}
-                    />
-                    <Bar
-                      dataKey="stillborn"
-                      name="Natimortos"
-                      fill="#C17B55"
-                      radius={[5, 5, 0, 0]}
-                    />
-                    <Bar dataKey="weaned" name="Desmamados" fill="#5B8FA8" radius={[5, 5, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+            {period === "custom" && (
+              <div className="mt-3 flex flex-wrap gap-3 text-xs">
+                <label className="flex items-center gap-2">
+                  De{" "}
+                  <input
+                    type="date"
+                    value={customFrom}
+                    max={customTo}
+                    onChange={(e) => setCustomFrom(e.target.value)}
+                    className="h-9 rounded-md border bg-background px-2"
+                  />
+                </label>
+                <label className="flex items-center gap-2">
+                  Até{" "}
+                  <input
+                    type="date"
+                    value={customTo}
+                    min={customFrom}
+                    max={today}
+                    onChange={(e) => setCustomTo(e.target.value)}
+                    className="h-9 rounded-md border bg-background px-2"
+                  />
+                </label>
               </div>
             )}
-            <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
-              Consolidação pela data do parto. O gráfico não preenche meses sem registros com
-              estimativas.
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              <PStat label="Coberturas" value={ps.coberturas} prev={pp.coberturas} />
+              <PStat label="Inseminações" value={ps.inseminacoes} prev={pp.inseminacoes} />
+              <PStat label="Diagnósticos +" value={ps.diagPositivos} prev={pp.diagPositivos} />
+              <PStat label="Diagnósticos −" value={ps.diagNegativos} prev={pp.diagNegativos} />
+              <PStat
+                label="Taxa de concepção"
+                value={ps.taxaConcepcao == null ? "—" : ps.taxaConcepcao.toFixed(1) + "%"}
+                prev={pp.taxaConcepcao == null ? "—" : pp.taxaConcepcao.toFixed(1) + "%"}
+              />
+              <PStat label="Partos" value={ps.partos} prev={pp.partos} />
+              <PStat label="Nascidos vivos" value={ps.nascidosVivos} prev={pp.nascidosVivos} />
+              <PStat label="Natimortos" value={ps.natimortos} prev={pp.natimortos} />
+              <PStat label="Mumificados" value={ps.mumificados} prev={pp.mumificados} />
+              <PStat
+                label="Média vivos/parto"
+                value={ps.mediaVivos == null ? "—" : ps.mediaVivos.toFixed(1)}
+                prev={pp.mediaVivos == null ? "—" : pp.mediaVivos.toFixed(1)}
+              />
+              <PStat
+                label="Média totais/parto"
+                value={ps.mediaTotais == null ? "—" : ps.mediaTotais.toFixed(1)}
+                prev={pp.mediaTotais == null ? "—" : pp.mediaTotais.toFixed(1)}
+              />
+              <PStat label="Mortes de leitões" value={ps.mortesLeitoes} prev={pp.mortesLeitoes} />
+              <PStat label="Desmamados" value={ps.desmamados} prev={pp.desmamados} />
+              <PStat label="Receitas pagas" value={brl(ps.receitas)} prev={brl(pp.receitas)} />
+              <PStat label="Despesas pagas" value={brl(ps.despesas)} prev={brl(pp.despesas)} />
+              <PStat label="Resultado (pago)" value={brl(ps.resultado)} prev={brl(pp.resultado)} />
+            </div>
+            <p className="mt-3 text-[11px] leading-5 text-muted-foreground">
+              Somente registros com data dentro do período. Taxa de concepção = diagnósticos
+              positivos ÷ (positivos + negativos). Financeiro considera apenas lançamentos pagos;
+              pendentes ficam de fora. "Anterior" é o período de mesmo tamanho logo antes (
+              {fmtDate(prevR.from)} a {fmtDate(prevR.to)}).
             </p>
           </section>
-          <DashboardCommand from={from} to={to} today={today} />
+
+          <div className="space-y-5">
+            <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-[.15em] text-muted-foreground">
+                    Histórico produtivo
+                  </p>
+                  <h2 className="mt-1 text-lg font-bold">Produção por mês</h2>
+                </div>
+                <Wheat className="h-5 w-5 text-muted-foreground" />
+              </div>
+              {data.monthly.length === 0 ? (
+                <EmptyChart />
+              ) : (
+                <div className="mt-5 h-[280px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={data.monthly}
+                      margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
+                    >
+                      <CartesianGrid
+                        stroke="var(--border)"
+                        strokeDasharray="4 5"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="label"
+                        tickLine={false}
+                        axisLine={false}
+                        fontSize={11}
+                        stroke="var(--muted-foreground)"
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        tickLine={false}
+                        axisLine={false}
+                        fontSize={11}
+                        stroke="var(--muted-foreground)"
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          background: "var(--card)",
+                          border: "1px solid var(--border)",
+                          borderRadius: 12,
+                        }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: 11, paddingTop: 12 }} />
+                      <Bar
+                        dataKey="bornAlive"
+                        name="Nascidos vivos"
+                        fill="#2F7650"
+                        radius={[5, 5, 0, 0]}
+                      />
+                      <Bar
+                        dataKey="stillborn"
+                        name="Natimortos"
+                        fill="#C17B55"
+                        radius={[5, 5, 0, 0]}
+                      />
+                      <Bar
+                        dataKey="weaned"
+                        name="Desmamados"
+                        fill="#5B8FA8"
+                        radius={[5, 5, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+              <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
+                Consolidação pela data do parto. O gráfico não preenche meses sem registros com
+                estimativas.
+              </p>
+            </section>
+            <DashboardCommand from={from} to={to} today={today} />
+          </div>
         </div>
       </Fold>
     </div>
@@ -618,6 +630,39 @@ function PStat({
           ) : null}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Os quatro lançamentos do dia a dia, grandes, no topo. */
+function MainButtons() {
+  const perms = usePermissions();
+  if (!perms?.canWrite) return null;
+  const items = [
+    { label: "Pariu", icon: Baby, search: { fluxo: "parto" } },
+    { label: "Cobrir", icon: HeartHandshake, search: { fluxo: "cobertura" } },
+    { label: "Desmamar", icon: PackageCheck, search: { fluxo: "desmame" } },
+  ] as const;
+  return (
+    <div className="grid grid-cols-4 gap-2">
+      {items.map((b) => (
+        <Link
+          key={b.label}
+          to="/manejo-guiado"
+          search={b.search as never}
+          className="flex flex-col items-center gap-1 rounded-2xl border bg-card py-3 text-sm font-bold hover:bg-muted/50"
+        >
+          <b.icon className="h-6 w-6 text-primary" />
+          {b.label}
+        </Link>
+      ))}
+      <Link
+        to="/maternidade"
+        className="flex flex-col items-center gap-1 rounded-2xl border bg-card py-3 text-center text-sm font-bold leading-tight hover:bg-muted/50"
+      >
+        <Skull className="h-6 w-6 text-primary" />
+        Morte leitão
+      </Link>
     </div>
   );
 }

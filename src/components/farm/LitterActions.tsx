@@ -134,7 +134,11 @@ export function EventAction({
               }
               const { error } = await supabase.from("litter_events").insert(row as never);
               if (!error)
-                await supabase.from("sows").update({ status: "vazia" }).eq("id", l.sow_id);
+                await supabase
+                  .from("sows")
+                  .update({ status: "vazia" })
+                  .eq("id", l.sow_id)
+                  .eq("status", "lactante");
               setBusy(false);
               if (error) {
                 toast.error(friendlyError(error));
