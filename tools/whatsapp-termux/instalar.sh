@@ -18,14 +18,43 @@ done
 chmod +x iniciar.sh
 [ -f .env ] || cp .env.example .env
 
+# Preenche o .env perguntando só o necessário (não mexe no que já está preenchido).
+setv() { # setv CHAVE valor
+  if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi
+}
+getv() { grep "^$1=" .env | head -1 | cut -d= -f2-; }
+if [ -z "$(getv PHONE | tr -cd 0-9)" ] || [ "$(getv PHONE)" = "55DDDNUMERO" ]; then
+  read -rp "Seu número do WhatsApp (55 + DDD + número, ex.: 5544999990000): " P </dev/tty
+  setv PHONE "$(echo "$P" | tr -cd 0-9)"
+fi
+if [ -z "$(getv ALLOWED)" ]; then
+  read -rp "Número do seu irmão (ou outros, separados por vírgula; Enter para pular): " A </dev/tty
+  setv ALLOWED "$(echo "$A" | tr -cd '0-9,')"
+fi
+NEW_SECRET=""
+if [ -z "$(getv BRIDGE_SECRET)" ]; then
+  NEW_SECRET="$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")"
+  setv BRIDGE_SECRET "$NEW_SECRET"
+fi
+chmod 600 .env
+
 echo "==> Instalando dependências (pode demorar alguns minutos)"
 npm install --omit=dev --legacy-peer-deps --no-audit --no-fund
 
+echo
+echo "✅ Instalado em ~/bot-granja"
+if [ -n "$NEW_SECRET" ]; then
+  cat <<MSG
+
+👉 Falta 1 coisa no Lovable: crie o segredo abaixo (Cloud › Secrets):
+   Nome:  WHATSAPP_BRIDGE_SECRET
+   Valor: $NEW_SECRET
+   (copie segurando o dedo em cima; não mande para ninguém)
+MSG
+fi
 cat <<'MSG'
 
-✅ Instalado em ~/bot-granja
-
-Próximos passos:
-  1) cd ~/bot-granja && nano .env      (preencha e salve: Ctrl+O, Enter, Ctrl+X)
-  2) ./iniciar.sh                      (aparece o código de pareamento na 1ª vez)
+Depois inicie o bot:
+  cd ~/bot-granja && ./iniciar.sh
+(na 1ª vez aparece um código para conectar no WhatsApp)
 MSG

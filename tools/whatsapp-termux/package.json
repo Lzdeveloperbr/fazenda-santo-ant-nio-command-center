@@ -12,7 +12,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "baileys": "7.0.0-rc14",
+    "baileys": "7.0.1",
     "pino": "^9.6.0"
   }
 }
