@@ -35,7 +35,8 @@ Instale o **Termux pelo F-Droid** (a versão da Play Store é antiga). Depois co
 curl -fsSL https://raw.githubusercontent.com/Lzdeveloperbr/fazenda-santo-ant-nio-command-center/main/tools/whatsapp-termux/instalar.sh -o instalar.sh && bash instalar.sh main
 ```
 
-Preencha a configuração:
+O instalador pergunta o seu número e o do irmão, gera a senha da ponte e mostra o valor
+para criar no Lovable como `WHATSAPP_BRIDGE_SECRET`. Para conferir ou mudar depois:
 
 ```bash
 cd ~/bot-granja && nano .env
@@ -43,7 +44,7 @@ cd ~/bot-granja && nano .env
 
 | Campo | O que colocar |
 |---|---|
-| `FUNCTION_URL` | `https://ID-DO-PROJETO.supabase.co/functions/v1/whatsapp-bot` |
+| `FUNCTION_URL` | já vem preenchido com o endereço do site |
 | `BRIDGE_SECRET` | a mesma senha de `WHATSAPP_BRIDGE_SECRET` |
 | `PHONE` | seu número só com dígitos: 55 + DDD + número |
 | `ALLOWED` | números do irmão e de quem mais puder lançar, separados por vírgula |
