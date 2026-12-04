@@ -9,7 +9,8 @@ export type Intent =
   | { tipo: "peso"; matriz: string; data: string; kg: number }
   | { tipo: "vacina"; matrizes: string[]; data: string; vacina: string }
   | { tipo: "cobertura"; matriz: string; data: string; reprodutor: string | null; modo: "inseminacao" | "monta_natural" }
-  | { tipo: "desmame"; matriz: string; data: string }
+  /** Desmame; quantidade e peso são opcionais (conferidos com os leitões vivos no app). */
+  | { tipo: "desmame"; matriz: string; data: string; quantidade?: number; peso_medio?: number; peso_total?: number }
   /** Leitões passados de uma porca para outra (doação/adoção). `matriz` doa, `para` recebe; um dos dois pode faltar. */
   | { tipo: "transferencia"; matriz: string; para: string; data: string; quantidade: number }
   /** Exame de prenhez da cobertura em andamento. */
@@ -28,16 +29,29 @@ export type Intent =
   | { tipo: "tarefa"; titulo: string; data: string; matriz: string }
   /** Gasto ou recebimento; data no futuro = conta a pagar/receber. */
   | { tipo: "financeiro"; lancamento: "receita" | "despesa"; valor: number; categoria: string; descricao: string; pago: boolean; data: string }
+  /** Ração que chegou (entrada) ou foi usada (consumo), em sacos ou kg. */
+  | { tipo: "racao"; movimento: "entrada" | "consumo"; produto: string; kg: number | null; sacos: number | null; valor: number | null; data: string }
+  /** Material do estoque (seringa, luva, desinfetante...) que chegou ou foi usado. */
+  | { tipo: "estoque"; movimento: "entrada" | "saida"; item: string; quantidade: number; unidade: string; data: string }
+  /** Pesagem da leitegada que está mamando: média por leitão ou total. */
+  | { tipo: "pesagem_leitoes"; matriz: string; data: string; peso_medio: number | null; peso_total: number | null }
   /** Várias coisas numa mensagem só (uma por linha): confirma tudo com um SIM. */
   | { tipo: "lote"; acoes: Intent[] };
 
 export const INTENT_TYPES = [
   "parto", "morte", "nova_matriz", "peso", "vacina", "cobertura", "desmame", "transferencia",
   "diagnostico", "retorno_cio", "vacina_leitoes", "ferro", "castracao", "medicacao", "baixa_matriz", "observacao", "tarefa", "financeiro",
+  "racao", "estoque", "pesagem_leitoes",
 ] as const;
 
 /** Tipos gravados pela função whatsapp_extra do banco (migration 0032). */
 export const EXTRA_TYPES = new Set<string>(["diagnostico", "retorno_cio", "vacina_leitoes", "ferro", "castracao", "medicacao", "baixa_matriz", "observacao", "tarefa", "financeiro"]);
+
+/** Tipos gravados pela função whatsapp_lancar (migration 0033); o desmame vai para lá quando tem peso ou quantidade. */
+export function usesLancar(i: Intent): boolean {
+  if (i.tipo === "racao" || i.tipo === "estoque" || i.tipo === "pesagem_leitoes") return true;
+  return i.tipo === "desmame" && (i.quantidade !== undefined || i.peso_medio !== undefined || i.peso_total !== undefined);
+}
 
 /** Tipos que podem ter data no futuro. */
 const FUTURE_OK = new Set<string>(["tarefa", "financeiro"]);
@@ -45,7 +59,7 @@ const FUTURE_OK = new Set<string>(["tarefa", "financeiro"]);
 /** A ação tem a(s) porca(s) que precisa? */
 export function hasTag(i: Intent): boolean {
   if (i.tipo === "lote") return i.acoes.length > 0 && i.acoes.every(hasTag);
-  if (i.tipo === "tarefa" || i.tipo === "financeiro") return true;
+  if (i.tipo === "tarefa" || i.tipo === "financeiro" || i.tipo === "racao" || i.tipo === "estoque") return true;
   if (i.tipo === "vacina") return i.matrizes.length > 0;
   if (i.tipo === "transferencia") return !!(i.matriz || i.para);
   return !!i.matriz;
@@ -159,7 +173,7 @@ export function findTags(s: string, known: string[] = []): string[] {
     const numeric = /^\d+$/.test(k);
     const re = numeric
       ? new RegExp(String.raw`(?:\b(?:porcas?|matriz(?:es)?|brincos?|n[o°º]?\.?|a|da|na|e)${k.length >= 2 ? "|," : ""})\s+(${escapeRe(k)})\b(?!\s*${COUNT_AFTER})`, "g")
-      : new RegExp(String.raw`(?<![a-z0-9])(${escapeRe(k)})(?![a-z0-9])`, "g");
+      : new RegExp(String.raw`(?<![a-z0-9])(${escapeRe(k).replace(/ /g, "[\\s-]?")})(?![a-z0-9])`, "g");
     for (const m of s.matchAll(re)) {
       const start = m.index! + m[0].length - m[1]!.length;
       const end = start + m[1]!.length;
@@ -170,7 +184,7 @@ export function findTags(s: string, known: string[] = []): string[] {
         found.push([start, `${k} ${ext[1]}`]);
         taken.push([start, end + ext[0].length]);
       } else {
-        found.push([start, k]);
+        found.push([start, k]); // grafia do cadastro, mesmo que escrita junta ("caipira2")
         taken.push([start, end]);
       }
     }
@@ -251,16 +265,104 @@ const INCOME_CATS: [RegExp, string][] = [
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
+/** Número em português: "6,5" e "1.200" (milhar). */
+const decimal = (x: string) => Number(x.replace(/\.(?=\d{3}(?!\d))/g, "").replace(",", "."));
+
+/** Peso de leitões: média ("média de 6,5 kg", "6 kg cada") ou total ("75 kg no total"). Sem dizer: até 25 kg é média. */
+export function litterWeights(s: string): { peso_medio: number | null; peso_total: number | null } {
+  const media = /\b(?:media|cada|por leitao|por cabeca)\D{0,12}?(\d+(?:[.,]\d+)?)/.exec(s) ??
+    /(\d+(?:[.,]\d+)?)\s*(?:kg|quilos?)?\s*(?:de media|cada|por leitao|em media|na media)\b/.exec(s);
+  if (media) return { peso_medio: decimal(media[1]!), peso_total: null };
+  const total = /\b(?:total|tudo|todos juntos)\D{0,12}?(\d[\d.]*(?:,\d+)?)/.exec(s) ??
+    /(\d[\d.]*(?:,\d+)?)\s*(?:kg|quilos?)?\s*(?:no total|ao todo|tudo junto|de total)\b/.exec(s);
+  if (total) return { peso_medio: null, peso_total: decimal(total[1]!) };
+  const any = /(\d+(?:[.,]\d+)?)\s*(?:kg|quilos?)\b/.exec(s);
+  if (!any) return { peso_medio: null, peso_total: null };
+  const v = decimal(any[1]!);
+  return v < 25 ? { peso_medio: v, peso_total: null } : { peso_medio: null, peso_total: v };
+}
+
+const FEED_WORD = /\b(racao|racoes|milho|farelo|nucleo|premix|concentrado|sal mineral)\b/;
+const IN_VERB = /\b(cheg\w*|receb\w*|entr(?:ou|aram|ada)|compr\w*|descarreg\w*|veio|vieram)\b/;
+const OUT_VERB = /\b(usei|usamos|usou|usaram|gast\w*|consum\w*|tratei|tratamos|dei|demos|abri|abrimos|sai(?:u|ram)|tirei|tiramos|peguei|pegamos|acab\w*)\b/;
+
+/** Quantidade de ração: sacos, kg ou toneladas ("40 sacos de 40 kg" = 1.600 kg). */
+function feedQty(s: string): { kg: number | null; sacos: number | null } {
+  const sc = /(\d[\d.]*(?:,\d+)?)\s*(?:sacos?|sacas?|sc)\b/.exec(s);
+  const perBag = /\b(?:sacos?|sacas?|sc) de (\d+(?:[.,]\d+)?)\s*(?:kg|quilos?)\b/.exec(s);
+  const ton = /(\d+(?:[.,]\d+)?)\s*(?:t|ton|toneladas?)\b/.exec(s);
+  const kg = /(\d[\d.]*(?:,\d+)?)\s*(?:kg|quilos?)\b/.exec(s);
+  const sacos = sc ? decimal(sc[1]!) : null;
+  if (sacos !== null && perBag) return { sacos, kg: sacos * decimal(perBag[1]!) };
+  return { sacos, kg: ton ? decimal(ton[1]!) * 1000 : kg ? decimal(kg[1]!) : null };
+}
+
+/** Qual ração: "ração lactação" → "lactacao"; "milho" → "milho"; sem nome → "" (o banco pergunta se tiver mais de uma). */
+function feedProduct(s: string): string {
+  const m = /\b(?:racao|racoes)\s+(?:de\s+|da\s+|do\s+|pra\s+|para\s+|fase\s+)?(?!(?:de|da|do|pra|para|por|hoje|ontem|anteontem|no|na|e)\b)([a-z][a-z0-9 ]{1,30}?)(?=\s+(?:hoje|ontem|anteontem|dia|por|r\$|no|na|nos|nas|pra|para|com|e|que|chegou|chegaram)\b|[.,;!]|$)/.exec(s);
+  if (m) return m[1]!.trim();
+  return /\b(milho|farelo(?: de soja)?|nucleo|premix|concentrado|sal mineral)\b/.exec(s)?.[1] ?? "";
+}
+
+const STOCK_UNITS = String.raw`(?:caixas?|cx|unidades?|und?|pacotes?|pcts?|frascos?|litros?|lts?|rolos?|pares?|galoes|galao|metros?|duzias?|kits?|baldes?|potes?)`;
+const NOT_ITEM = /^(reais|real|contos?|pilas?|mil|dias?|horas?|minutos?|vezes|leit\w*|porc\w*|matriz\w*|leitoas?|cachac\w*|varr\w*|animais|cabecas?|filhotes?|doses?|semen|racao|racoes|milho|farelo|kg|quilos?|sacos?)\b/;
+
+/** Material do estoque: "chegaram 2 caixas de luva", "usei 10 seringas". */
+function stockMove(s: string): { movimento: "entrada" | "saida"; item: string; quantidade: number; unidade: string } | null {
+  const dir = IN_VERB.test(s) ? "entrada" : OUT_VERB.test(s) ? "saida" : null;
+  if (!dir) return null;
+  // "gastei R$ 900 de luz" é dinheiro, não material.
+  if (dir === "saida" && /r\$|\b(?:reais|real|contos?|pilas?)\b|\d\s*mil\b/.test(s)) return null;
+  const m = new RegExp(String.raw`(?<![\d.,$])(\d+(?:[.,]\d+)?)\s*(${STOCK_UNITS})?\s*(?:de\s+|da\s+|do\s+)?([a-z][a-z0-9\- ]{1,40}?)(?=\s+(?:hoje|ontem|anteontem|dia|por|r\$|no|na|nos|nas|pra|para|com|e|que|em|chegou|chegaram)\b|[.,;!]|$)`).exec(s);
+  if (!m || NOT_ITEM.test(m[3]!)) return null;
+  // "gastei 900 de luz" (número + "de" + coisa, sem unidade) também é dinheiro.
+  if (dir === "saida" && !m[2] && /\bgast\w*/.test(s) && /^\s*(?:de|da|do)\s/.test(s.slice(m.index! + m[1]!.length))) return null;
+  return { movimento: dir, item: m[3]!.trim(), quantidade: decimal(m[1]!), unidade: m[2] ?? "" };
+}
+
+/** Pago na hora ou conta a pagar/receber (data no futuro = vencimento). */
+const PENDING = /\b(a pagar|vou pagar|tenho que pagar|preciso pagar|vence\w*|vencimento|boleto|a receber|vou receber|fiado|parcela\w*)\b/;
+const isPending = (s: string) => PENDING.test(s);
+/** Materiais que podem vir com a porca na frase ("usei 3 agulhas na 131"). */
+const MATERIAL = /\b(seringas?|agulhas?|luvas?|desinfetantes?|cal|maravalha|serragem|lampadas?|brincos?|cateter\w*|pipetas?|gazes?|algodao|esparadrapo|iodo|alcool|sacos? de lixo)\b/;
+const OTHER_ACT = /\b(vacin\w*|ferr(?:o|ei|amos)|castr\w*|pari\w*|desmam\w*|morre\w*|cobri\w*|insemin\w*|pes(?:ei|ou|amos))\b/;
+
 /** Os tipos novos (manejo, saúde, saída de matriz, anotações, tarefas e financeiro). */
 function parseExtra(s: string, text: string, today: string, tags: string[]): Intent | null {
   const matriz = tags[0] ?? "";
   const data = parseDay(s, today);
   const leit = /\b(leit\w*|filhotes?|leitegada)\b/.test(s);
+  // Na compra a prazo, "vence dia 20" é o vencimento, não o dia em que chegou.
+  const arrival = isPending(s) ? parseDay(s.replace(new RegExp(`${PENDING.source}.*$`), ""), today) : data;
 
   // Lembrete: "lembrar de vacinar a 131 sexta", "tarefa: consertar bebedouro amanhã".
   if (/^(?:me )?(?:lembr\w*|tarefa|agend\w*|anota(?:r)? (?:pra|para) (?:fazer|lembrar))\b/.test(s)) {
     const titulo = text.trim().replace(/^\s*(?:me\s+)?(?:lembr\S*|tarefa|agend\S*|anota(?:r)?\s+(?:pra|para)\s+(?:fazer|lembrar))\s*(?:de|que|:|-)?\s*/i, "").trim();
     return { tipo: "tarefa", titulo: cap(titulo).slice(0, 200), data: parseFutureDay(s, today), matriz };
+  }
+
+  // Ração: "chegaram 40 sacos de ração lactação", "usei 5 sacos de milho". Compra com preço vira também despesa.
+  if (FEED_WORD.test(s)) {
+    const q = feedQty(s);
+    const dir = IN_VERB.test(s) ? "entrada" : OUT_VERB.test(s) ? "consumo" : null;
+    if (dir && (q.kg || q.sacos)) {
+      const valor = dir === "entrada" ? money(s) : null;
+      const racao: Intent = { tipo: "racao", movimento: dir, produto: feedProduct(s), kg: q.kg, sacos: q.sacos, valor, data: arrival };
+      if (valor === null) return racao;
+      const pago = !isPending(s);
+      return { tipo: "lote", acoes: [racao, { tipo: "financeiro", lancamento: "despesa", valor, categoria: "Ração", descricao: text.trim().slice(0, 300), pago, data: pago ? arrival : parseFutureDay(s, today) }] };
+    }
+  }
+
+  // Material do estoque (sem porca na frase): "chegaram 2 caixas de luva", "usei 10 seringas".
+  const stock = (!matriz && !leit) || (MATERIAL.test(s) && !OTHER_ACT.test(s)) ? stockMove(s) : null;
+  if (stock) {
+    const est: Intent = { tipo: "estoque", ...stock, data: arrival };
+    const valor = stock.movimento === "entrada" ? money(s) : null;
+    if (valor === null) return est;
+    const pago = !isPending(s);
+    const categoria = EXPENSE_CATS.find(([re]) => re.test(s))?.[1] ?? "Outros";
+    return { tipo: "lote", acoes: [est, { tipo: "financeiro", lancamento: "despesa", valor, categoria, descricao: text.trim().slice(0, 300), pago, data: pago ? arrival : parseFutureDay(s, today) }] };
   }
 
   // Venda de uma porca específica ("vendi a 131 por 2.500"): saída do plantel.
@@ -275,7 +377,7 @@ function parseExtra(s: string, text: string, today: string, tags: string[]): Int
     const lancamento = /\b(receb\w*|receita|vend\w*|venda|entrou)\b/.test(s) ? "receita" : "despesa";
     const cats = lancamento === "receita" ? INCOME_CATS : EXPENSE_CATS;
     const categoria = cats.find(([re]) => re.test(s))?.[1] ?? (lancamento === "receita" ? "Outras receitas" : "Outros");
-    const pago = !/\b(a pagar|vou pagar|tenho que pagar|preciso pagar|vence\w*|vencimento|boleto|a receber|vou receber|fiado|parcela\w*)\b/.test(s);
+    const pago = !isPending(s);
     return { tipo: "financeiro", lancamento, valor, categoria, descricao: text.trim().slice(0, 300), pago, data: pago ? data : parseFutureDay(s, today) };
   }
 
@@ -301,6 +403,15 @@ function parseExtra(s: string, text: string, today: string, tags: string[]): Int
     for (const t of many) procs.push({ tipo: "vacina_leitoes", matriz: t, data, vacina });
   }
   if (procs.length) return procs.length === 1 ? procs[0]! : { tipo: "lote", acoes: procs.slice(0, 20) };
+
+  // Pesagem da leitegada: "pesei os leitões da 131, média de 6,5 kg", "a leitegada da 140 deu 75 kg".
+  const gave = /\b(doou|doei|passou|passei|transferi\w*|recebeu|recebi|adotou)\b/.test(s) ||
+    /\b(?:deu|dei)\b(?!\s*(?:\d+(?:[.,]\d+)?\s*(?:kg|quilos?)|(?:uma |na )?media|(?:um )?total))/.test(s);
+  if (leit && !gave && !/\b(desmam\w*|morre\w*|mort[oa]s?|esmag\w*|pariu|nasce\w*)\b/.test(s) &&
+    /\b(pes(?:ei|ou|aram|amos|agem|o|ando)|kg|quilos?)\b/.test(s)) {
+    const w = litterWeights(s);
+    if (w.peso_medio !== null || w.peso_total !== null) return { tipo: "pesagem_leitoes", matriz, data, ...w };
+  }
 
   // Remédio aplicado (só registro; dose e carência são com o veterinário).
   const med = /\b(?:apliquei|aplicamos|aplicado|aplicada|injetei|dei|demos|tratei com|tratando com|medique\w* com|medicad[ao] com)\s+(?:o |a |um |uma |1 )?(?:remedio |medicamento |injecao (?:de )?|antibiotico )?([a-z][a-z0-9\-]{2,30}(?: [a-z0-9\-]{2,20})?)/.exec(s);
@@ -381,7 +492,19 @@ function parseOne(text: string, today: string, known: string[]): Intent | null {
     }
     return { tipo: "transferencia", matriz: de, para, data, quantidade };
   }
-  if (/\bdesmam\w*/.test(s)) return { tipo: "desmame", matriz, data };
+  if (/\bdesmam\w*/.test(s)) {
+    const d: Extract<Intent, { tipo: "desmame" }> = { tipo: "desmame", matriz, data };
+    const q = n(/(\d+)\s*(?:leitoes?|leitao|filhotes?)/, s);
+    if (q !== null) d.quantidade = q;
+    const w = litterWeights(s);
+    if (w.peso_medio !== null) d.peso_medio = w.peso_medio;
+    if (w.peso_total !== null) d.peso_total = w.peso_total;
+    // "desmamei a 131, a 140 e a 150": um desmame para cada porca.
+    if (tags.length > 1 && q === null && w.peso_medio === null && w.peso_total === null) {
+      return { tipo: "lote", acoes: tags.slice(0, 20).map((t) => ({ tipo: "desmame" as const, matriz: t, data })) };
+    }
+    return d;
+  }
   // "a 131 morreu", "morreu a porca 131": a própria porca (sem falar de leitão).
   if (/\b(morre(?:u|ram)|morte|morto|morta|obito)\b/.test(s) && matriz && !/\b(leit\w*|filhotes?)\b/.test(s) &&
     (/\b(porca|matriz|leitoa)\b/.test(s) || /^(?:a |o )?\S+ (?:morreu|morta|foi a obito)\b/.test(s))) {
@@ -447,8 +570,13 @@ export function validateIntent(i: Intent, today: string): string | null {
       if (!i.matrizes.length) return "Faltou dizer quais porcas (ex.: porcas 131 e 132, ou todas).";
       return i.vacina.trim().length >= 2 ? null : "Faltou o nome da vacina (ex.: vacinei com parvovirose).";
     case "cobertura":
-    case "desmame":
       return i.matriz ? null : needTag;
+    case "desmame":
+      if (!i.matriz) return needTag;
+      if (i.quantidade !== undefined && !(Number.isInteger(i.quantidade) && i.quantidade > 0 && i.quantidade <= 40)) return "Quantidade de leitões inválida.";
+      if (i.peso_medio !== undefined && !(i.peso_medio >= 0.3 && i.peso_medio < 40)) return "Peso médio por leitão inválido (ex.: média de 7 kg).";
+      if (i.peso_total !== undefined && !(i.peso_total > 0 && i.peso_total < 1000)) return "Peso total da leitegada inválido.";
+      return null;
     case "transferencia":
       if (!i.matriz && !i.para) return "Faltou dizer de qual porca saíram (ou para qual foram) os leitões.";
       if (i.matriz && i.matriz === i.para) return "A porca que doa e a que recebe são a mesma.";
@@ -474,6 +602,17 @@ export function validateIntent(i: Intent, today: string): string | null {
     case "financeiro":
       if (!(i.valor > 0 && i.valor < 10_000_000)) return "Faltou o valor em reais (ex.: gastei R$ 900 de ração).";
       return i.data <= addDays(today, 400) ? null : "Data muito longe.";
+    case "racao":
+      if (!((i.kg ?? 0) > 0) && !((i.sacos ?? 0) > 0)) return "Faltou a quantidade de ração (ex.: 40 sacos ou 1.000 kg).";
+      return (i.kg ?? 0) <= 500_000 && (i.sacos ?? 0) <= 20_000 ? null : "Quantidade de ração alta demais. Confira o número.";
+    case "estoque":
+      if (!(i.quantidade > 0 && i.quantidade <= 1_000_000)) return "Faltou a quantidade (ex.: chegaram 2 caixas de luva).";
+      return i.item.trim().length >= 2 ? null : "Faltou dizer qual material.";
+    case "pesagem_leitoes":
+      if (!i.matriz) return needTag;
+      if (i.peso_medio === null && i.peso_total === null) return "Faltou o peso (ex.: média de 6 kg, ou 70 kg no total).";
+      if (i.peso_medio !== null && !(i.peso_medio >= 0.3 && i.peso_medio < 40)) return "Peso médio por leitão inválido.";
+      return i.peso_total === null || (i.peso_total > 0 && i.peso_total < 1000) ? null : "Peso total da leitegada inválido.";
   }
 }
 
@@ -494,8 +633,14 @@ export function summarize(i: Intent): string {
       return `💉 *Vacina* ${i.vacina} em ${i.matrizes[0] === "TODAS" ? "*todas as matrizes ativas*" : `porca(s) *${i.matrizes.join(", ")}*`} em ${br(i.data)}`;
     case "cobertura":
       return `❤️ *${i.modo === "inseminacao" ? "Inseminação" : "Cobertura (monta natural)"}* da porca *${i.matriz}* em ${br(i.data)}${i.reprodutor ? ` com ${i.reprodutor}` : ""}`;
-    case "desmame":
-      return `🍼 *Desmame* da leitegada da porca *${i.matriz}* em ${br(i.data)}`;
+    case "desmame": {
+      const extra = [
+        i.quantidade !== undefined ? `• Leitões: ${i.quantidade}` : "",
+        i.peso_medio !== undefined ? `• Peso médio: ${nf(i.peso_medio)} kg por leitão` : "",
+        i.peso_total !== undefined ? `• Peso total: ${nf(i.peso_total)} kg` : "",
+      ].filter(Boolean);
+      return `🍼 *Desmame* da leitegada da porca *${i.matriz}* em ${br(i.data)}${extra.length ? `\n${extra.join("\n")}` : ""}`;
+    }
     case "transferencia":
       return `🔁 *${i.quantidade} leitão(ões) transferido(s)* em ${br(i.data)}\n• Saíram da: ${i.matriz ? `*${i.matriz}*` : "não informado"}\n• Foram para: ${i.para ? `*${i.para}*` : "fora da maternidade / não informado"}`;
     case "diagnostico":
@@ -518,39 +663,54 @@ export function summarize(i: Intent): string {
       return `📌 *Tarefa* para ${br(i.data)}${i.matriz ? ` (porca *${i.matriz}*)` : ""}:\n${i.titulo}`;
     case "financeiro":
       return `${i.lancamento === "receita" ? "💰 *Receita*" : "💸 *Despesa*"} de *${brl(i.valor)}* — ${i.categoria}\n• ${i.pago ? `Pago em ${br(i.data)}` : `${i.lancamento === "receita" ? "A receber" : "A pagar"} até ${br(i.data)}`}\n• ${i.descricao}`;
+    case "racao": {
+      const qty = [i.sacos ? `${nf(i.sacos)} saco(s)` : "", i.kg ? `${nf(i.kg)} kg` : ""].filter(Boolean).join(" · ");
+      return `🌾 *Ração — ${i.movimento === "entrada" ? "chegou (entrada)" : "usada (consumo)"}*: ${qty} de ${i.produto || "ração"} em ${br(i.data)}${i.valor ? `\n• Valor: ${brl(i.valor)}` : ""}`;
+    }
+    case "estoque":
+      return `📦 *Material — ${i.movimento === "entrada" ? "chegou (entrada)" : "usado (saída)"}*: ${nf(i.quantidade)}${i.unidade ? ` ${i.unidade}` : ""} de ${i.item} em ${br(i.data)}`;
+    case "pesagem_leitoes":
+      return `⚖️ *Pesagem dos leitões* da porca *${i.matriz}* em ${br(i.data)}: ${i.peso_medio !== null ? `média de ${nf(i.peso_medio)} kg por leitão` : `${nf(i.peso_total ?? 0)} kg no total`}`;
     case "lote":
       return `📋 *${i.acoes.length} lançamentos*\n\n${i.acoes.map((a, k) => `*${k + 1}.* ${summarize(a)}`).join("\n\n")}`;
   }
 }
 
 const brl = (v: number) => `R$ ${v.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
+/** 6.5 → "6,5"; 1600 → "1.600". */
+const nf = (v: number) => {
+  const [int, dec] = String(Math.round(v * 100) / 100).split(".");
+  return `${int!.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}${dec ? `,${dec}` : ""}`;
+};
 
-export const HELP_TEXT = `Oi! Me mande do seu jeito, por texto ou áudio. Exemplos:
+export const HELP_TEXT = `Oi! Me mande do seu jeito, por texto, áudio ou foto. Exemplos:
 • "porca 131 pariu hoje, 12 vivos, 1 natimorto, 2 morreram depois"
-• "morreu 1 leitão da 131, esmagado"
-• "pesei a 131, 215 kg"
+• "morreu 1 leitão da 131, esmagado" · "a 18 doou 3 leitões para a 87"
+• "pesei a 131, 215 kg" · "pesei os leitões da 131, média de 6,5 kg"
 • "vacinei as porcas 131 e 132 com parvovirose"
-• "cobri a 140 ontem com o cachaço 7"
-• "desmamei a 131"
-• "a 18 doou 3 leitões para a 87"
-• "cadastrar porca A0150"
-• "a 131 tá prenha, ultrassom" · "a 140 voltou no cio"
+• "cobri a 140 ontem com o cachaço 7" · "a 131 tá prenha, ultrassom" · "a 140 voltou no cio"
+• "desmamei a 131" · "desmamei a 131, 11 leitões, 75 kg no total"
 • "vacinei os leitões da 131" · "dei ferro nos leitões da 131" · "castrei os leitões da 131"
 • "apliquei amoxicilina na 131" (só registro, a dose é com o veterinário)
-• "a 131 morreu" · "descartei a 140" · "vendi a 150 por 2.500"
-• "obs 131: mancando da pata de trás"
-• "lembrar de trocar o bebedouro da baia 3 sexta"
-• "gastei R$ 900 de ração" · "vendi 10 leitões por 3 mil" · "boleto do milho 4.000 vence dia 20"
+• "cadastrar porca A0150" · "a 131 morreu" · "descartei a 140" · "vendi a 150 por 2.500"
+• "obs 131: mancando da pata de trás" · "lembrar de trocar o bebedouro sexta"
+• "gastei R$ 900 de luz" · "vendi 10 leitões por 3 mil" · "boleto do milho 4.000 vence dia 20"
+• "chegaram 40 sacos de ração lactação por R$ 3.200" · "usei 5 sacos de ração gestação"
+• "chegaram 2 caixas de luva" · "usei 10 seringas"
+• 📷 foto da página do caderno: eu leio e mostro para conferir
 Pode mandar várias coisas de uma vez, uma por linha.
 Eu mostro o que entendi e só gravo quando você responder *SIM*.
+Errei algo? Responda corrigindo: *não, foram 11* · *é a 132* · *foi ontem*.
 
-Também respondo perguntas:
-• "quais porcas vão parir essa semana?"
-• "quais porcas desmamo quinta?"
-• "o que tem pra fazer hoje?"
-• "tem vacina atrasada?"
-• "resumo de hoje"
-• "quantas porcas tem?" · "como tá a maternidade?" · "o que tem de tarefa?"
+Perguntas (respondo na hora com os dados do app):
+• "ficha da 131" ou só "131?"
+• "quais porcas vão parir essa semana?" · "quais porcas desmamo quinta?"
+• "quais leitões tem que vacinar?" · "quem tá pra cobrir?"
+• "o que tem pra fazer hoje?" · "resumo da manhã" · "tem vacina atrasada?"
+• "quanto gastei esse mês?" · "tem conta pra pagar?"
+• "quanto tem de ração?" · "o que tá acabando?"
+• "números do mês" · "quantos partos teve esse mês?"
+• "o que eu lancei hoje?" · "quantas porcas tem?" · "como tá a maternidade?"
 
 E qualquer outra dúvida (preço do suíno, clima, manejo, uma conta): eu pesquiso e respondo.
 Depois que você confirma, apago a conversa e deixo só o ✅.`;
@@ -571,9 +731,10 @@ export function intentFromJson(raw: unknown, today: string, depth = 0): Intent |
   const int = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : typeof v === "string" && v.trim() !== "" && !Number.isNaN(Number(v)) ? Math.round(Number(v)) : 0);
   const tag = (v: unknown) => str(v).toUpperCase().slice(0, 20);
   const dec = (v: unknown) => {
-    const x = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.replace(/\./g, "").replace(",", ".")) : NaN;
+    const x = typeof v === "number" ? v : typeof v === "string" && v.trim() ? decimal(v.trim()) : NaN;
     return Number.isFinite(x) ? Math.round(x * 100) / 100 : null;
   };
+  const pos = (x: number | null) => (x !== null && x > 0 ? x : null);
   const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(str(v)) ? str(v) : today);
   switch (str(o["tipo"])) {
     case "parto": return { tipo: "parto", matriz: tag(o["matriz"]), data: day(o["data"]), vivos: int(o["vivos"]), natimortos: int(o["natimortos"]), mumificados: int(o["mumificados"]), mortos: int(o["mortos"]) };
@@ -582,7 +743,26 @@ export function intentFromJson(raw: unknown, today: string, depth = 0): Intent |
     case "peso": return { tipo: "peso", matriz: tag(o["matriz"]), data: day(o["data"]), kg: typeof o["kg"] === "number" ? o["kg"] : Number(str(o["kg"]).replace(",", ".")) || 0 };
     case "vacina": return { tipo: "vacina", matrizes: Array.isArray(o["matrizes"]) ? o["matrizes"].map(tag).filter(Boolean).slice(0, 200) : [], data: day(o["data"]), vacina: str(o["vacina"]).slice(0, 80) };
     case "cobertura": return { tipo: "cobertura", matriz: tag(o["matriz"]), data: day(o["data"]), reprodutor: str(o["reprodutor"]).slice(0, 40) || null, modo: str(o["modo"]) === "inseminacao" ? "inseminacao" : "monta_natural" };
-    case "desmame": return { tipo: "desmame", matriz: tag(o["matriz"]), data: day(o["data"]) };
+    case "desmame": {
+      const d: Extract<Intent, { tipo: "desmame" }> = { tipo: "desmame", matriz: tag(o["matriz"]), data: day(o["data"]) };
+      const q = int(o["quantidade"]), pm = pos(dec(o["peso_medio"])), pt = pos(dec(o["peso_total"]));
+      if (q > 0) d.quantidade = q;
+      if (pm !== null) d.peso_medio = pm;
+      if (pt !== null) d.peso_total = pt;
+      return d;
+    }
+    case "racao":
+      return {
+        tipo: "racao", movimento: str(o["movimento"]) === "consumo" ? "consumo" : "entrada", produto: str(o["produto"]).slice(0, 60),
+        kg: pos(dec(o["kg"])), sacos: pos(dec(o["sacos"])), valor: pos(dec(o["valor"])), data: day(o["data"]),
+      };
+    case "estoque":
+      return {
+        tipo: "estoque", movimento: str(o["movimento"]) === "saida" ? "saida" : "entrada", item: str(o["item"]).slice(0, 60),
+        quantidade: pos(dec(o["quantidade"])) ?? 0, unidade: str(o["unidade"]).slice(0, 20), data: day(o["data"]),
+      };
+    case "pesagem_leitoes":
+      return { tipo: "pesagem_leitoes", matriz: tag(o["matriz"]), data: day(o["data"]), peso_medio: pos(dec(o["peso_medio"])), peso_total: pos(dec(o["peso_total"])) };
     case "transferencia": return { tipo: "transferencia", matriz: tag(o["matriz"]), para: tag(o["para"]), data: day(o["data"]), quantidade: int(o["quantidade"]) || 1 };
     case "diagnostico": {
       const r = str(o["resultado"]), m = str(o["metodo"]);
@@ -622,7 +802,7 @@ export function parseQuestion(text: string): QuestionTopic | null {
   const s = normalize(text);
   const asking = /\?\s*$/.test(text.trim()) || /^(quantas?|quantos?|quais|qual|quem|tem|como|o que|oq|que|me (?:fala|diz|mostra|passa)|mostra|lista|ver|resumo|situacao|status)\b/.test(s);
   // Assunto de fora (preço, clima, como tratar, contas…): vai para a conversa com pesquisa.
-  if (/\b(preco|precos|cotac\w*|valor|mercado|clima|chuva|chover|chove|tempo|temperatura|noticia\w*|como (?:trat|cuid|faz|fazer|evit|prevenir|melhor)\w*|por ?que|o que (?:e|sao|significa)|quanto (?:custa|da|de racao|racao)|racao|calcul\w*|conta|receita|dica\w*|explica\w*|sintoma\w*|doenca\w*|febre|tosse)\b/.test(s)) return null;
+  if (/\b(preco|precos|cotac\w*|valor|mercado|clima|chuva|chover|chove|tempo|temperatura|noticia\w*|como (?:trat|cuid|faz|fazer|evit|prevenir|melhor)\w*|por ?que|o que (?:e|sao|significa)|quanto (?:custa|da|de racao|racao)|racao|calcul\w*|conta|receita|dica\w*|explica\w*|sintoma\w*|doenca\w*|febre|tosse|dose|dosagem|remedio\w*|medicament\w*|antibiotic\w*|vermifug\w*|tratamento\w*)\b/.test(s)) return null;
   if (/\bresumo\b/.test(s) && !/\bresumo do turno\b/.test(s)) return "resumo_dia";
   if (!asking) return null;
   if (/\b(parir|parto|partos|parindo|vao parir|vai parir|previs\w*)\b/.test(s) && !/\b(pariu|pariram)\b/.test(s)) return "partos_semana";
@@ -675,4 +855,306 @@ export function filterByAge(question: string, answer: string): string {
   if (!kept.length) return `🍼 Nenhuma leitegada com ${label} na maternidade.`;
   const total = kept.reduce((t, l) => t + Number(/—\s*(\d+)\s*leit/.exec(l)?.[1] ?? 0), 0);
   return `🍼 *Leitegadas com ${label}*: ${kept.length}, ${total} leitões\n${kept.join("\n")}`;
+}
+
+// ---------------------------------------------------------------------------------------
+// Perguntas sobre os dados do app (respondidas pela função whatsapp_lookup do banco).
+
+export const LOOKUP_TOPICS = ["ficha", "financeiro", "contas", "estoque", "numeros", "reproducao", "vacina_leitoes", "lancei", "manha"] as const;
+export type LookupTopic = (typeof LOOKUP_TOPICS)[number];
+
+/** Período falado: "mês passado", "semana", "ano"; sem dizer = este mês. */
+function period(s: string): string | null {
+  if (/\b(mes passado|ultimo mes)\b/.test(s)) return "mes_passado";
+  if (/\b(semana|7 dias|sete dias)\b/.test(s)) return "semana";
+  if (/\b(ano|anual)\b/.test(s)) return "ano";
+  return null;
+}
+
+const STOCK_Q_STOP = new Set(
+  "quanto quantos quantas tem temos ainda resta restam sobrou sobraram falta faltam de da do das dos no na nos nas o a os as e estoque como ta esta que qual quais ver mostra me fala tudo geral kg saco sacos ai la ha mais".split(" "),
+);
+const LIVESTOCK = /\b(leit\w*|porcas?|matriz\w*|maternidade|gestantes?|vazias?|plantel|lactantes?|cachac\w*|parir|desmam\w*)\b/;
+/** Dúvida de manejo, saúde, mercado ou conta: vai para a conversa (com pesquisa), não para os dados. */
+const ADVICE = /\b(como (?:fa[cz]o|faz|fazer|vend\w*|aument\w*|economiz\w*|reduz\w*|diminu\w*|melhor\w*|trat\w*|cuid\w*|evit\w*|prevenir|calcul\w*|saber|sei)|dicas?|por ?que|vale a pena|compensa|devo|deveria|preco|precos|cotac\w*|mercado|dose|dosagem|remedio (?:pra|para|bom)|o que (?:e|sao|significa)|sintomas?|doenc\w*|calcul\w*)\b/;
+const ASK_START = /^(como|quando|qual|quais|quanto|quantos|quantas|o que|oq|me (?:fala|diz|mostra|passa|manda)|mostra|ver|veja|situacao|status|e a|e o|cade)\b/;
+
+/**
+ * Pergunta sobre os dados do app: ficha de uma porca, financeiro, contas, estoque, números do mês,
+ * reprodução, leitões para vacinar, o que foi lançado hoje, agenda do dia. Devolve null se não for.
+ */
+export function parseLookup(text: string, known: string[] = []): { topic: LookupTopic; arg: string | null } | null {
+  const raw = stripCopied(text).trim();
+  const q = normalize(raw).replace(/[!?]/g, " ").replace(/\s+/g, " ").trim();
+  const mark = /\?\s*$/.test(raw);
+  // Pedido curto sem pergunta também vale: "números do mês", "estoque de ração", "contas a pagar".
+  const nominal = q.split(" ").length <= 5 && !/\d/.test(q) &&
+    /^(numeros?|indicador\w*|relatorio|financeiro|estoque|contas|boletos|saldo|reproducao|cobrir|vacina dos leitoes|leitoes (?:pra|para) vacinar)\b/.test(q);
+  const asking = mark || nominal || ASK_START.test(q) || /^(quantas?|quantos?|quem|tem|que|onde|mostrar|lista|listar|resumo)\b/.test(q);
+  const advice = ADVICE.test(q) || /\d\s*(?:x|\*|vezes|dividido|\+|\/)\s*\d/.test(q);
+
+  if (/^(?:bom dia[ ,]*)?(?:resumo da manha|agenda(?: de hoje| do dia)?|plano do dia|programacao do dia|o que tem (?:pra|para) hoje)$/.test(q)) return { topic: "manha", arg: null };
+  const did = /\b(?:o que|oq|que)\s+(?:eu |a gente |o pessoal |eles |voces |nos )?(?:ja )?(?:lanc|registr|anot|salv|mand)(ei|amos|aram|ou)\b/.exec(q);
+  if (did || /\blancamentos? de hoje\b|\bmeus lancamentos\b|\bo que (?:ja )?foi (?:lancado|registrado|anotado)\b/.test(q)) {
+    const all = /\b(todos|todo mundo|granja|equipe|pessoal|geral|eles|a gente|nos)\b/.test(q) || did?.[1] === "aram" || did?.[1] === "amos";
+    return { topic: "lancei", arg: all ? "granja" : null };
+  }
+
+  // Uma porca só: "ficha da 131", "131?", "como tá a 131?", "quando a caipira pare?", "e a 140?"
+  const ficha = /^(?:ficha|historico|prontuario)\s+(?:(?:d[ao]s?|porca|matriz|leitoa)\s+)*([a-z0-9][a-z0-9 -]{0,14})$/.exec(q);
+  if (ficha) return { topic: "ficha", arg: ficha[1]!.trim().toUpperCase() };
+  const isKnown = (t: string) => known.some((k) => normalize(k) === normalize(t));
+  const lone = mark ? /^(?:(?:e a|e o|e|a|o|porca|matriz)\s+)?(.+)$/.exec(q)?.[1] : undefined;
+  if (lone && (/^[a-z]{0,3}-?\d{1,6}[a-z]?$/.test(lone) || isKnown(lone))) return { topic: "ficha", arg: lone.toUpperCase() };
+  // Só vale porca cadastrada ou número ("uma porca come" não é a porca COME).
+  let tags = findTags(q, known).filter((t) => isKnown(t) || /\d/.test(t));
+  if (!tags.length) {
+    // "quanto falta pra 131 parir?": número cadastrado solto na pergunta.
+    tags = known.filter((k) => /^\d{2,}$/.test(k) && new RegExp(String.raw`(?<![\d.,])${k}(?![\d.,])(?!\s*(?:kg|quilos?|leit|vivos?|dias?|reais|sacos?|%))`).test(q));
+  }
+  if (tags.length === 1 && !advice && (mark || ASK_START.test(q))) return { topic: "ficha", arg: tags[0]!.toUpperCase() };
+
+  if (!asking || advice) return null;
+  const bills = /\b(contas|boletos?|vence\w*|vencid\w*|a pagar|a receber|devendo|dividas?|fiado)\b/.test(q) || /\bconta\b.*\b(pagar|receber|vence\w*|luz|agua|energia)\b/.test(q);
+  if (bills && !/\bvacin\w*/.test(q)) return { topic: "contas", arg: null };
+  if (/\b(gast\w*|despesas?|receitas?|receb\w*|saldo|lucro|prejuizo|financeiro|faturamento|fatur\w*|dinheiro|vendas?|vend\w*)\b/.test(q) &&
+    !(/\breceb\w*/.test(q) && /\bleit\w*/.test(q) && !/\b(vend\w*|reais|r\$|dinheiro)\b/.test(q))) {
+    return { topic: "financeiro", arg: period(q) };
+  }
+  if (!LIVESTOCK.test(q) && /\b(estoque|quanto (?:tem|temos|resta|sobrou|ainda tem|falta)|acaband\w*|faltando|sobrou|ainda tem|tem (?:racao|milho|farelo|nucleo|seringa\w*|agulha\w*|luva\w*|remedio\w*|desinfetante\w*))\b/.test(q) &&
+    !/\batrasad\w*/.test(q)) {
+    if (/\b(acaband\w*|baixo|minimo|faltando|acabou|precis\w* comprar|comprar|alerta\w*|vencend\w*|vencid\w*)\b/.test(q)) return { topic: "estoque", arg: "alertas" };
+    const words = q.split(" ").filter((w) => w && !STOCK_Q_STOP.has(w)).join(" ");
+    return { topic: "estoque", arg: words || null };
+  }
+  // Números de um período (o que já aconteceu): "quantos partos teve esse mês?", "mortes da semana".
+  const per = period(q);
+  const events = /\b(partos?|pariu|pariram|nasce(?:u|ram)|nascid\w*|morre(?:u|ram)|mortes?|mortalidade|desmam(?:ei|ou|aram|amos|ados?|adas?|es?)|cobert\w*|cobri(?:u|ram|mos)?|natimort\w*|insemin(?:ei|ou|aram|amos|acoes))\b/.test(q);
+  const future = /\b(vao|vai|vou|iremos|previs\w*|proxim\w*|parir|desmamar|cobrir|inseminar)\b/.test(q);
+  const past = /\b(teve|tivemos|tiveram|houve|foram|fizemos|fiz|deu|deram|nasceram|nasceu|pariram|pariu|morreram|morreu|desmamamos|desmamei|desmamaram|cobrimos|ja)\b/.test(q);
+  if (/\b(numeros?|indicador\w*|desempenho|produtividade|estatistic\w*|relatorio|como foi (?:o|a|esse|essa|este|esta) (?:mes|semana|ano))\b/.test(q)) return { topic: "numeros", arg: per };
+  if (events && !future && (/\b(mes|ano)\b/.test(q) || (per === "semana" && past))) return { topic: "numeros", arg: per };
+  if (/\bvacin\w*/.test(q) && /\b(leit\w*|leitegada\w*|filhotes?)\b/.test(q) && !/\b(qual|que|quais) vacinas?\b/.test(q)) return { topic: "vacina_leitoes", arg: null };
+  if (/\b(cobrir|cio|diagnostic\w*|ultra ?s?som|prenhez|inseminar|reproducao)\b/.test(q) || (/^(quais|quem|lista|me (?:fala|mostra|passa))\b/.test(q) && /\bvazias?\b/.test(q))) {
+    return { topic: "reproducao", arg: null };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------------------
+// Correção do resumo que está esperando o SIM ("não, foram 11", "é a 132", "foi ontem").
+
+/** A mensagem corrige o que está pendente? ("não, foram 11", "corrige: 11 vivos", "é a 132", "foi ontem") */
+export function isCorrection(text: string): boolean {
+  if (confirmation(text) || /\?\s*$/.test(text.trim())) return false;
+  return /^(nao|errado|errou|errei|corrig\w*|corrija|correcao|na verdade|era|eram|foram|foi|e a|e o|e na|e da|muda|mude|mudar|troca|troque|trocar|altera|altere|alterar|faltou|esqueci|ops|opa|desculpa)\b/.test(normalize(text));
+}
+
+/**
+ * Aplica a correção na ação pendente, mudando só o que a pessoa falou. Devolve null se não
+ * entendeu (aí o bot tenta pela IA ou pede a mensagem completa de novo).
+ */
+export function correctIntent(prev: Intent, text: string, today: string, known: string[] = []): Intent | null {
+  const s = normalize(text).replace(/^(?:nao|errado|errou|errei|corrig\w*|corrija|correcao|na verdade|ops|opa|desculpa)\b[\s,.:;!-]*/, "").trim();
+  if (!s || prev.tipo === "lote") return null;
+  // Mensagem completa de outro tipo, com a porca: vale a nova.
+  const full = parseMessage(s, today, known);
+  if (full && full.tipo !== prev.tipo && full.tipo !== "lote" && hasTag(full) && !validateIntent(full, today)) return full;
+
+  const next = JSON.parse(JSON.stringify(prev)) as Intent;
+  const o = next as unknown as Record<string, unknown>;
+  let changed = false;
+  const set = (k: string, v: unknown) => {
+    if (v === null || v === undefined || o[k] === v) return;
+    o[k] = v;
+    changed = true;
+  };
+  const noDates = s.replace(/\b\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?\b/g, " ").replace(/\bdia \d{1,2}\b/g, " ");
+  const bare = () => {
+    const m = /(\d+(?:[.,]\d+)?)/.exec(noDates);
+    return m ? decimal(m[1]!) : null;
+  };
+
+  // Porca: só com pista clara ("é a 132", "a porca é a 132"), para não confundir com quantidade.
+  const tagCue = /\b(porca|matriz|brinco|leitoa)\b|(?:^|\s)(?:e|era|eh|foi|seria)\s+(?:a|o|na|da)\s+\S/.test(s);
+  const tags = tagCue ? findTags(s, known) : [];
+  if (tags.length) {
+    const tag = tags[tags.length - 1]!;
+    if (next.tipo === "vacina") set("matrizes", tags);
+    else if (next.tipo === "transferencia") set(/\b(para|pra|recebeu|foi pra)\b/.test(s) ? "para" : "matriz", tag);
+    else if ("matriz" in next) set("matriz", tag);
+  }
+  if ("data" in next && /\b(hoje|ontem|anteontem|amanha|dia \d{1,2}|\d{1,2}[/.-]\d{1,2}|segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/.test(s)) {
+    set("data", FUTURE_OK.has(next.tipo) ? parseFutureDay(s, today) : parseDay(s, today));
+  }
+
+  switch (next.tipo) {
+    case "parto": {
+      const v = n(/(\d+)\s*(?:leitoes?\s*)?vivos?/, s) ?? n(/vivos?\s*:?\s*(\d+)/, s);
+      const nat = n(/(\d+)\s*natimort/, s) ?? n(/natimort\w*\s*:?\s*(\d+)/, s);
+      const mum = n(/(\d+)\s*mumific/, s) ?? n(/mumific\w*\s*:?\s*(\d+)/, s);
+      const mor = n(/(\d+)\s*(?:leitoes?\s*)?(?:morre\w*|mort[oa]s?)\b/, s) ?? n(/\b(?:morre\w*|mortos?)\s*:?\s*(\d+)/, s);
+      set("vivos", v); set("natimortos", nat); set("mumificados", mum); set("mortos", mor);
+      if (v === null && nat === null && mum === null && mor === null && !tags.length) {
+        set("vivos", n(/\b(?:foram|eram|sao|e|era|nasceram|nasceu)\s+(\d{1,2})\b/, s) ?? (/^\d{1,2}$/.test(s) ? Number(s) : null));
+      }
+      break;
+    }
+    case "morte":
+    case "transferencia": {
+      set("quantidade", n(/(\d+)\s*(?:leitoes?|leitao|filhotes?)/, s) ?? (tags.length ? null : bare()));
+      if (next.tipo === "morte") {
+        const causa = CAUSES.find(([re]) => re.test(s))?.[1];
+        if (causa) set("causa", causa);
+      }
+      break;
+    }
+    case "peso":
+      set("kg", n(/(\d+(?:[.,]\d+)?)\s*(?:kg|quilos?)/, s.replace(",", ".")) ?? (tags.length ? null : bare()));
+      break;
+    case "vacina":
+    case "vacina_leitoes": {
+      const v = /\b(?:vacina|com|era|e|foi|contra)\s+(?:a |o )?(?:vacina\s+)?(?:de |da |do |contra )?([a-z][a-z0-9 -]{2,40})$/.exec(s);
+      if (v && !tags.length) set("vacina", cap(v[1]!.trim()));
+      break;
+    }
+    case "cobertura": {
+      const r = /\b(?:cachaco|varrao|reprodutor|macho|semen)\s+(?:n[o°º]?\.?\s*)?([a-z0-9-]{1,20})/.exec(s);
+      if (r) set("reprodutor", r[1]!.toUpperCase());
+      if (/insemin|semen|\bia\b/.test(s)) set("modo", "inseminacao");
+      else if (/\bmonta\b/.test(s)) set("modo", "monta_natural");
+      break;
+    }
+    case "financeiro": {
+      set("valor", money(s) ?? looseMoney(s, tags));
+      if (/\b(receita|receb\w*|entrou|vend\w*)\b/.test(s)) set("lancamento", "receita");
+      else if (/\b(despesa|gast\w*|pague\w*|paguei|compr\w*|saiu)\b/.test(s)) set("lancamento", "despesa");
+      const cats = (o["lancamento"] === "receita" ? INCOME_CATS : EXPENSE_CATS).find(([re]) => re.test(s));
+      if (cats) set("categoria", cats[1]);
+      if (isPending(s)) { set("pago", false); set("data", parseFutureDay(s, today)); }
+      else if (/\b(ja paguei|ja foi pago|pago|paguei|recebido|ja recebi)\b/.test(s)) set("pago", true);
+      // A descrição guarda a mensagem original: anota a correção para não ficar "R$ 900" num lançamento de R$ 950.
+      if (changed) o["descricao"] = `${String(o["descricao"] ?? "")} (corrigido: ${text.trim()})`.slice(0, 300);
+      break;
+    }
+    case "racao": {
+      // Sacos ou kg novos trocam a quantidade inteira (o banco faz sacos × peso do saco).
+      const q = feedQty(s);
+      if (q.sacos !== null || q.kg !== null) {
+        if (o["sacos"] !== q.sacos || o["kg"] !== q.kg) { o["sacos"] = q.sacos; o["kg"] = q.kg; changed = true; }
+      } else if (!tags.length && bare() !== null) set(o["sacos"] ? "sacos" : "kg", bare());
+      const p = feedProduct(s);
+      if (p) set("produto", p);
+      if (IN_VERB.test(s)) set("movimento", "entrada");
+      else if (OUT_VERB.test(s)) set("movimento", "consumo");
+      break;
+    }
+    case "estoque": {
+      const m = stockMove(`usei ${s}`);
+      if (m) {
+        set("quantidade", m.quantidade);
+        if (m.unidade) set("unidade", m.unidade);
+        // Só troca o item se for outra coisa ("era agulha"), não o mesmo item dito de novo ("30 seringas").
+        const first = (t: string) => normalize(t).split(" ")[0]!.replace(/s$/, "");
+        if (first(m.item) !== first(String(o["item"] ?? ""))) set("item", m.item);
+      } else if (bare() !== null) set("quantidade", bare());
+      else {
+        const it = /^(?:era|eram|e|foi|foram)\s+(?:a |o |as |os |de |da |do )*([a-z][a-z0-9 -]{1,40})$/.exec(s);
+        if (it && !IN_VERB.test(s) && !OUT_VERB.test(s)) set("item", it[1]!.trim());
+      }
+      if (IN_VERB.test(s)) set("movimento", "entrada");
+      else if (OUT_VERB.test(s)) set("movimento", "saida");
+      break;
+    }
+    case "pesagem_leitoes":
+    case "desmame": {
+      const w = litterWeights(s);
+      const b = w.peso_medio === null && w.peso_total === null && !tags.length ? bare() : null;
+      if (next.tipo === "desmame") {
+        // "foram 11" no desmame é quantidade de leitões; peso precisa de kg, média ou total.
+        const q = n(/(\d+)\s*(?:leitoes?|leitao|filhotes?)/, s) ?? (b !== null && Number.isInteger(b) && b <= 40 ? b : null);
+        if (q !== null) set("quantidade", q);
+        if (w.peso_medio !== null) { set("peso_medio", w.peso_medio); delete o["peso_total"]; }
+        if (w.peso_total !== null) { set("peso_total", w.peso_total); delete o["peso_medio"]; }
+      } else {
+        if (w.peso_medio !== null) { set("peso_medio", w.peso_medio); o["peso_total"] = null; }
+        if (w.peso_total !== null) { set("peso_total", w.peso_total); o["peso_medio"] = null; }
+        if (b !== null) { o["peso_medio"] = b < 25 ? b : null; o["peso_total"] = b < 25 ? null : b; changed = true; }
+      }
+      break;
+    }
+    case "diagnostico":
+      if (/\b(vazia|negativ\w*|nao pegou|nao (?:esta|ta) prenha)\b/.test(s)) set("resultado", "negativo");
+      else if (/\b(inconclusiv\w*|duvid\w*)\b/.test(s)) set("resultado", "inconclusivo");
+      else if (/\b(prenha|prenhe|positiv\w*|pegou)\b/.test(s)) set("resultado", "positivo");
+      break;
+    case "baixa_matriz":
+      if (/\bmorr\w*|\bmorte\b/.test(s)) set("motivo", "morte");
+      else if (/\bvend\w*/.test(s)) set("motivo", "venda");
+      else if (/\bdescart\w*/.test(s)) set("motivo", "descarte");
+      set("valor", money(s));
+      break;
+    case "medicacao": {
+      const p = /\b(?:era|e|foi|com|remedio)\s+(?:o |a )?([a-z][a-z0-9 -]{2,40})$/.exec(s);
+      if (p && !tags.length) set("produto", cap(p[1]!.trim()));
+      break;
+    }
+    default:
+      break;
+  }
+  return changed ? next : null;
+}
+
+// ---------------------------------------------------------------------------------------
+// Brincos: grafia do cadastro e sugestões quando a porca não é achada.
+
+const compact = (t: string) => normalize(t).replace(/[^a-z0-9]/g, "");
+
+/** Usa a grafia do cadastro quando é o mesmo brinco escrito diferente ("caipira2" → "CAIPIRA 2"). */
+export function resolveTag(tag: string, known: string[]): string {
+  if (!tag || tag === "TODAS") return tag;
+  const up = tag.trim().toUpperCase();
+  if (known.some((k) => k.trim().toUpperCase() === up)) return up;
+  const same = known.filter((k) => compact(k) === compact(tag));
+  return same.length === 1 ? same[0]!.trim().toUpperCase() : tag;
+}
+
+export function resolveTags(i: Intent, known: string[]): Intent {
+  if (!known.length) return i;
+  if (i.tipo === "lote") return { ...i, acoes: i.acoes.map((a) => resolveTags(a, known)) };
+  if (i.tipo === "vacina") return { ...i, matrizes: i.matrizes.map((t) => resolveTag(t, known)) };
+  const out = { ...i } as Record<string, unknown>;
+  if (typeof out["matriz"] === "string" && out["matriz"]) out["matriz"] = resolveTag(out["matriz"] as string, known);
+  if (typeof out["para"] === "string" && out["para"]) out["para"] = resolveTag(out["para"] as string, known);
+  return out as Intent;
+}
+
+function levenshtein(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 1) return 2;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length]!;
+}
+
+/** Brincos parecidos (mesmo número, um contido no outro, uma letra de diferença). */
+export function similarTags(tag: string, known: string[], max = 4): string[] {
+  const c = compact(tag);
+  const digits = c.replace(/\D/g, "").replace(/^0+/, "");
+  const scored: [number, string][] = [];
+  for (const k of known) {
+    const kc = compact(k);
+    if (!kc || kc === c) continue;
+    const kd = kc.replace(/\D/g, "").replace(/^0+/, "");
+    let score = -1;
+    if (digits && kd === digits) score = 0;
+    else if (c.length >= 3 && (kc.includes(c) || c.includes(kc)) && Math.abs(kc.length - c.length) <= 2) score = 1;
+    else if (c.length >= 3 && levenshtein(c, kc) === 1) score = 2;
+    if (score >= 0) scored.push([score, k.trim().toUpperCase()]);
+  }
+  scored.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
+  return [...new Set(scored.map(([, k]) => k))].slice(0, max);
 }
