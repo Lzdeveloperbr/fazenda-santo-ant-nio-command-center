@@ -163,3 +163,48 @@ describe("bot do WhatsApp: número brasileiro com e sem o 9", () => {
     expect(phoneVariants("14155550000")).toEqual(["14155550000"]);
   });
 });
+
+describe("porcas com nome e mensagem copiada", () => {
+  const T = "2026-12-04";
+  const known = ["CAIPIRA", "MOSA 300", '"61"', "A0131", "9", "11", "131"];
+  it("nome novo derivado de um cadastrado (CAIPIRA 2) e cabeçalho copiado", () => {
+    const msg =
+      "[04/12, 08:43] Alan Godoy: No momento Hoje a matriz CAIPIRA 2 pariu 11 leitões e nasceu 1 morto se ela n tiver registrada em matriz já registra";
+    expect(parseMessage(msg, T, known)).toMatchObject({
+      tipo: "parto",
+      matriz: "CAIPIRA 2",
+      data: T,
+      vivos: 11,
+      natimortos: 1,
+      mortos: 0,
+    });
+  });
+  it("acha brinco cadastrado com nome e espaço", () => {
+    expect(parseMessage("a mosa 300 pariu 13 vivos", T, known)).toMatchObject({
+      matriz: "MOSA 300",
+      vivos: 13,
+    });
+    expect(parseMessage("caipira pariu 12 vivos", T, known)).toMatchObject({
+      matriz: "CAIPIRA",
+      vivos: 12,
+    });
+    expect(parseMessage("desmamei a 61", T, known)).toMatchObject({
+      tipo: "desmame",
+      matriz: "61",
+    });
+  });
+  it("número curto cadastrado não confunde com contagem", () => {
+    expect(parseMessage("porca 131 pariu 11 vivos e 9 natimortos", T, known)).toMatchObject({
+      matriz: "131",
+      vivos: 11,
+      natimortos: 9,
+    });
+  });
+  it("porca sem cadastro, só nome", () => {
+    expect(parseMessage("matriz estrela pariu 10 vivos", T)).toMatchObject({
+      matriz: "ESTRELA",
+      vivos: 10,
+    });
+    expect(parseMessage("a matriz que pariu hoje teve 10 vivos", T)?.["matriz" as never]).toBe("");
+  });
+});
