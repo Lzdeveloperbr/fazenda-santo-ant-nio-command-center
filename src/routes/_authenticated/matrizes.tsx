@@ -13,6 +13,7 @@ import {
   Pencil,
   ClipboardPlus,
   Trash2,
+  MoreHorizontal,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
@@ -31,6 +32,9 @@ import {
   type Litter,
 } from "@/lib/farm";
 import { isActiveSowStatus } from "@/lib/farm/reproduction";
+import { livePiglets } from "@/lib/farm/litter-status";
+import { sowLine } from "@/lib/farm/sow-line";
+import { daysBetween } from "@/lib/farm/gestation";
 import { AdvancedFilters } from "@/components/farm/SowFilters";
 import { EMPTY_FILTER, matchesFilter, type SowFilter } from "@/lib/farm/sow-filters";
 import { SectionTitle, Empty } from "@/components/farm/Kpi";
@@ -106,6 +110,21 @@ function Matrizes() {
       });
   }, [allSows.data, breedings.data, litters.data, filter, status, sort]);
 
+  const statusChips = useMemo(() => {
+    const live = (allSows.data ?? []).filter((x) => !x.archived_at);
+    const count = (k: string) => live.filter((x) => x.status === k).length;
+    const archived = (allSows.data ?? []).length - live.length;
+    return [
+      { key: "todas", label: "Todas", count: live.length },
+      ...Object.entries(SOW_STATUS).map(([k, v]) => ({
+        key: k,
+        label: v.label === "Morte registrada" ? "Mortas" : v.label + "s",
+        count: count(k),
+      })),
+      { key: "arquivadas", label: "Arquivadas", count: archived },
+    ].filter((c) => c.key === "todas" || c.count > 0 || c.key === status);
+  }, [allSows.data, status]);
+
   if (isDetail) return <Outlet />;
 
   function exportCsv() {
@@ -176,26 +195,27 @@ function Matrizes() {
             className="h-11 pl-9"
           />
         </div>
-        <select
-          aria-label="Filtrar por situação"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className={`${selectCls} w-auto`}
-        >
-          <option value="todas">Todas</option>
-          {Object.entries(SOW_STATUS).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v.label}
-            </option>
-          ))}
-          <option value="arquivadas">
-            Cadastros arquivados ({(allSows.data ?? []).filter((s) => s.archived_at).length})
-          </option>
-        </select>
         <Button variant="outline" className="h-11" onClick={exportCsv} disabled={!rows.length}>
           <Download className="mr-2 h-4 w-4" />
           CSV
         </Button>
+      </div>
+      <div
+        role="group"
+        aria-label="Filtrar por situação"
+        className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+      >
+        {statusChips.map((c) => (
+          <button
+            key={c.key}
+            type="button"
+            aria-pressed={status === c.key}
+            onClick={() => setStatus(c.key)}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-sm font-semibold transition ${status === c.key ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}
+          >
+            {c.label} <span className="opacity-70">{c.count}</span>
+          </button>
+        ))}
       </div>
       <AdvancedFilters
         filter={filter}
@@ -217,7 +237,7 @@ function Matrizes() {
         </Empty>
       ) : (
         <>
-          <div className="space-y-3 md:hidden">
+          <div className="space-y-2 md:hidden">
             {rows.map((r) => (
               <SowCard key={r.s.id} r={r} onDone={refresh} />
             ))}
@@ -271,28 +291,61 @@ function Matrizes() {
 }
 
 function SowCard({ r, onDone }: { r: Row; onDone: () => void }) {
+  const [more, setMore] = useState(false);
+  const st = SOW_STATUS[r.s.status];
+  const live = r.lastL && r.lastL.status === "maternidade" ? livePiglets(r.lastL) : null;
+  const line = sowLine(r.s.status, r.lastB, r.lastL, live, r.parity, todayISO());
+  // Diagnóstico como botão principal só a partir do dia 21; antes, fica em "...".
+  const pendingDiag =
+    r.s.status === "coberta" &&
+    r.lastB?.pregnancy_check === "pendente" &&
+    daysBetween(r.lastB.breeding_date, todayISO()) >= 21;
   return (
-    <div className="panel p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="font-mono text-lg">{r.s.ear_tag}</p>
-          <p className="text-sm text-muted-foreground">
-            {r.s.name ?? "Sem nome"} · {r.parity} parto(s)
-          </p>
+    <div className="panel px-3 py-2.5">
+      <div className="flex items-center gap-2">
+        <Link
+          to="/matrizes/$sowId"
+          params={{ sowId: r.s.id }}
+          className="flex min-w-0 flex-1 items-center gap-3 py-1"
+        >
+          <span className="min-w-[3.25rem] font-mono text-xl font-bold">{r.s.ear_tag}</span>
+          <span className="min-w-0">
+            <span className={`text-sm font-semibold ${st?.tone ?? ""}`}>
+              {st?.label ?? r.s.status}
+            </span>
+            {r.s.name && <span className="text-sm text-muted-foreground"> · {r.s.name}</span>}
+            <span className="line-clamp-2 block text-xs text-muted-foreground">{line}</span>
+          </span>
+        </Link>
+        {r.s.status === "vazia" && <NewBreeding sow={r.s} onDone={onDone} />}
+        {pendingDiag && <PregCheck sow={r.s} breedingId={r.lastB!.id} onDone={onDone} />}
+        {r.s.status === "gestante" && (
+          <a href={`/parto?matriz=${encodeURIComponent(r.s.ear_tag)}`}>
+            <Button size="sm">Parto</Button>
+          </a>
+        )}
+        {r.s.status === "lactante" && (
+          <Link to="/maternidade">
+            <Button size="sm" variant="outline">
+              Leitões
+            </Button>
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={() => setMore(!more)}
+          aria-expanded={more}
+          aria-label={`Mais ações da matriz ${r.s.ear_tag}`}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border text-muted-foreground hover:bg-muted"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </button>
+      </div>
+      {more && (
+        <div className="mt-2 border-t pt-3">
+          <SowActions s={r.s} lastB={r.lastB} onDone={onDone} />
         </div>
-        <span className={`text-right text-sm ${SOW_STATUS[r.s.status]?.tone}`}>
-          {SOW_STATUS[r.s.status]?.label}
-        </span>
-      </div>
-      {r.lastB && (
-        <p className="mt-2 font-mono text-xs text-muted-foreground">
-          Cobertura {fmtDate(r.lastB.breeding_date)} · {r.lastB.pregnancy_check} · parto est.{" "}
-          {fmtDate(r.lastB.expected_farrowing)}
-        </p>
       )}
-      <div className="mt-3">
-        <SowActions s={r.s} lastB={r.lastB} onDone={onDone} />
-      </div>
     </div>
   );
 }

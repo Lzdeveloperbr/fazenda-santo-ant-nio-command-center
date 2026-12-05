@@ -6,11 +6,17 @@ import {
 } from "../../supabase/functions/_shared/farm-intents";
 import {
   confirmation,
+  correctIntent,
   findTags,
   intentFromJson,
+  isCorrection,
   parseDay,
+  parseLookup,
   parseMessage,
+  resolveTags,
+  similarTags,
   summarize,
+  usesLancar,
   validateIntent,
 } from "../../supabase/functions/_shared/farm-intents";
 
@@ -517,5 +523,312 @@ describe("bot do WhatsApp: frases com mais de uma porca ou valor solto", () => {
         { tipo: "castracao", matriz: "00482" },
       ],
     });
+  });
+});
+
+describe("bot v3: ração, material, pesagem dos leitões e desmame com peso", () => {
+  const D = "2026-12-04";
+  const known = ["131", "132", "140", "150", "CAIPIRA", "CAIPIRA 2", "MOSA 300", "00482", "1310"];
+  const p = (t: string) => parseMessage(t, D, known);
+
+  it("ração que chegou e que foi usada (sacos, kg, toneladas)", () => {
+    expect(p("chegaram 40 sacos de ração lactação")).toEqual({
+      tipo: "racao",
+      movimento: "entrada",
+      produto: "lactacao",
+      kg: null,
+      sacos: 40,
+      valor: null,
+      data: D,
+    });
+    expect(p("usei 5 sacos de ração gestação")).toMatchObject({
+      tipo: "racao",
+      movimento: "consumo",
+      produto: "gestacao",
+      sacos: 5,
+    });
+    expect(p("tratei 300 kg de ração")).toMatchObject({
+      tipo: "racao",
+      movimento: "consumo",
+      produto: "",
+      kg: 300,
+    });
+    expect(p("chegaram 10 sacos de 40 kg de milho")).toMatchObject({
+      tipo: "racao",
+      sacos: 10,
+      kg: 400,
+      produto: "milho",
+    });
+  });
+
+  it("compra de ração com preço vira lote (estoque + despesa); a prazo não muda o dia da chegada", () => {
+    expect(p("chegaram 40 sacos de ração lactação por R$ 3.200")).toMatchObject({
+      tipo: "lote",
+      acoes: [
+        { tipo: "racao", movimento: "entrada", sacos: 40, valor: 3200, data: D },
+        {
+          tipo: "financeiro",
+          lancamento: "despesa",
+          valor: 3200,
+          categoria: "Ração",
+          pago: true,
+          data: D,
+        },
+      ],
+    });
+    expect(p("comprei 2 toneladas de milho por 3 mil, vence dia 20")).toMatchObject({
+      tipo: "lote",
+      acoes: [
+        { tipo: "racao", kg: 2000, data: D },
+        { tipo: "financeiro", valor: 3000, pago: false, data: "2026-12-20" },
+      ],
+    });
+  });
+
+  it("dinheiro continua sendo financeiro (não vira saída de material)", () => {
+    expect(p("gastei R$ 900 de luz")).toMatchObject({
+      tipo: "financeiro",
+      valor: 900,
+      categoria: "Energia",
+    });
+    expect(p("gastei 900 de luz")).toMatchObject({ tipo: "financeiro", valor: 900 });
+    expect(p("gastei R$ 900 de ração")).toMatchObject({ tipo: "financeiro", categoria: "Ração" });
+  });
+
+  it("material do estoque", () => {
+    expect(p("chegaram 2 caixas de luva")).toEqual({
+      tipo: "estoque",
+      movimento: "entrada",
+      item: "luva",
+      quantidade: 2,
+      unidade: "caixas",
+      data: D,
+    });
+    expect(p("usei 10 seringas")).toMatchObject({
+      tipo: "estoque",
+      movimento: "saida",
+      item: "seringas",
+      quantidade: 10,
+    });
+    expect(p("usei 3 agulhas na 131")).toMatchObject({
+      tipo: "estoque",
+      movimento: "saida",
+      item: "agulhas",
+      quantidade: 3,
+    });
+    expect(p("chegou 5 litros de desinfetante por 250 reais")).toMatchObject({
+      tipo: "lote",
+      acoes: [
+        { tipo: "estoque", unidade: "litros", item: "desinfetante" },
+        { tipo: "financeiro", valor: 250 },
+      ],
+    });
+  });
+
+  it("pesagem dos leitões: média ou total ('deu 80 kg' não é doação)", () => {
+    expect(p("pesei os leitões da 131, média de 6,5 kg")).toEqual({
+      tipo: "pesagem_leitoes",
+      matriz: "131",
+      data: D,
+      peso_medio: 6.5,
+      peso_total: null,
+    });
+    expect(p("a leitegada da 140 pesou 75 kg")).toMatchObject({
+      tipo: "pesagem_leitoes",
+      matriz: "140",
+      peso_total: 75,
+      peso_medio: null,
+    });
+    expect(p("pesei os leitões da 150 deu 80 kg no total")).toMatchObject({
+      tipo: "pesagem_leitoes",
+      matriz: "150",
+      peso_total: 80,
+    });
+    expect(p("pesei a 131, 215 kg")).toMatchObject({ tipo: "peso", matriz: "131", kg: 215 });
+  });
+
+  it("desmame com quantidade e peso vai para a função nova; sem nada continua igual", () => {
+    const d = p("desmamei a 131, 11 leitões, 75 kg no total")!;
+    expect(d).toEqual({ tipo: "desmame", matriz: "131", data: D, quantidade: 11, peso_total: 75 });
+    expect(usesLancar(d)).toBe(true);
+    expect(p("desmamei a 131 com média de 7 kg")).toMatchObject({ peso_medio: 7 });
+    const simples = p("desmamei a 131")!;
+    expect(simples).toEqual({ tipo: "desmame", matriz: "131", data: D });
+    expect(usesLancar(simples)).toBe(false);
+    expect(validateIntent({ tipo: "desmame", matriz: "131", data: D, peso_medio: 70 }, D)).toMatch(
+      /Peso médio/,
+    );
+  });
+
+  it("brinco cadastrado escrito junto ('caipira2') e sugestões de brinco parecido", () => {
+    expect(p("caipira2 pariu hoje 10 vivos")).toMatchObject({
+      tipo: "parto",
+      matriz: "CAIPIRA 2",
+      vivos: 10,
+    });
+    expect(
+      resolveTags(
+        {
+          tipo: "parto",
+          matriz: "MOSA300",
+          data: D,
+          vivos: 1,
+          natimortos: 0,
+          mumificados: 0,
+          mortos: 0,
+        },
+        known,
+      ),
+    ).toMatchObject({ matriz: "MOSA 300" });
+    expect(similarTags("1311", known)).toEqual(["131", "1310"]);
+    expect(similarTags("482", known)).toEqual(["00482"]);
+    expect(similarTags("CAIPRA", known)).toEqual(["CAIPIRA"]);
+    expect(similarTags("999", known)).toEqual([]);
+  });
+
+  it("resumos e JSON da IA dos tipos novos", () => {
+    expect(summarize(p("chegaram 40 sacos de ração lactação")!)).toContain(
+      "🌾 *Ração — chegou (entrada)*: 40 saco(s) de lactacao",
+    );
+    expect(summarize(p("pesei os leitões da 131, média de 6,5 kg")!)).toContain(
+      "média de 6,5 kg por leitão",
+    );
+    expect(summarize(p("desmamei a 131, 11 leitões, 75 kg no total")!)).toContain("• Leitões: 11");
+    expect(
+      intentFromJson(
+        { tipo: "racao", movimento: "consumo", produto: "Lactação", sacos: "3", kg: null },
+        D,
+      ),
+    ).toMatchObject({ tipo: "racao", movimento: "consumo", sacos: 3, kg: null });
+    expect(
+      intentFromJson({ tipo: "pesagem_leitoes", matriz: "131", peso_medio: "6.5" }, D),
+    ).toMatchObject({ peso_medio: 6.5, peso_total: null });
+    expect(
+      intentFromJson({ tipo: "desmame", matriz: "131", quantidade: 11, peso_medio: "6,8" }, D),
+    ).toEqual({ tipo: "desmame", matriz: "131", data: D, quantidade: 11, peso_medio: 6.8 });
+    expect(
+      validateIntent(
+        intentFromJson({ tipo: "estoque", movimento: "saida", item: "", quantidade: 2 }, D)!,
+        D,
+      ),
+    ).toMatch(/qual material/);
+  });
+});
+
+describe("bot v3: perguntas sobre os dados do app", () => {
+  const known = ["131", "140", "CAIPIRA", "CAIPIRA 2", "MOSA 300"];
+  const q = (t: string) => parseLookup(t, known);
+
+  it("ficha da porca", () => {
+    for (const t of [
+      "ficha da 131",
+      "ficha 131",
+      "131?",
+      "como tá a 131?",
+      "quanto falta pra 131 parir?",
+    ])
+      expect(q(t)).toEqual({ topic: "ficha", arg: "131" });
+    expect(q("e a 140?")).toEqual({ topic: "ficha", arg: "140" });
+    expect(q("caipira?")).toEqual({ topic: "ficha", arg: "CAIPIRA" });
+    expect(q("historico da mosa 300")).toEqual({ topic: "ficha", arg: "MOSA 300" });
+    // Lançamento, conta ou dúvida não é ficha.
+    expect(q("porca 131 pariu hoje 12 vivos")).toBeNull();
+    expect(q("qual a dose de ivermectina pra porca 131?")).toBeNull();
+    expect(q("quanto de ração uma porca come por dia?")).toBeNull();
+    expect(q("quanto é 131 x 4?")).toBeNull();
+  });
+
+  it("financeiro, contas e estoque", () => {
+    expect(q("quanto gastei esse mês?")).toEqual({ topic: "financeiro", arg: null });
+    expect(q("quanto gastei mês passado?")).toEqual({ topic: "financeiro", arg: "mes_passado" });
+    expect(q("qual o lucro do ano?")).toEqual({ topic: "financeiro", arg: "ano" });
+    expect(q("como vender leitão mais caro?")).toBeNull();
+    expect(q("tem conta pra pagar?")).toEqual({ topic: "contas", arg: null });
+    expect(q("faz a conta de quanto de ração preciso pra 50 porcas?")).toBeNull();
+    expect(q("quanto tem de ração lactação?")).toEqual({ topic: "estoque", arg: "racao lactacao" });
+    expect(q("o que tá acabando?")).toEqual({ topic: "estoque", arg: "alertas" });
+    expect(q("tem seringa?")).toEqual({ topic: "estoque", arg: "seringa" });
+    expect(q("quanto custa a ração?")).toBeNull();
+  });
+
+  it("números, reprodução, vacina dos leitões, lançamentos e resumo da manhã", () => {
+    expect(q("números do mês")).toEqual({ topic: "numeros", arg: null });
+    expect(q("quantos partos teve esse mês?")).toEqual({ topic: "numeros", arg: null });
+    expect(q("quantas mortes tivemos na semana?")).toEqual({ topic: "numeros", arg: "semana" });
+    expect(q("quem tá pra cobrir?")).toEqual({ topic: "reproducao", arg: null });
+    expect(q("quais porcas estão no cio?")).toEqual({ topic: "reproducao", arg: null });
+    expect(q("quais leitões tem que vacinar?")).toEqual({ topic: "vacina_leitoes", arg: null });
+    expect(q("o que eu lancei hoje?")).toEqual({ topic: "lancei", arg: null });
+    expect(q("o que lançaram hoje todos?")).toEqual({ topic: "lancei", arg: "granja" });
+    expect(q("resumo da manhã")).toEqual({ topic: "manha", arg: null });
+  });
+
+  it("as perguntas que já existiam continuam com a resposta de antes", () => {
+    const old: [string, string][] = [
+      ["quais porcas vão parir essa semana?", "partos_semana"],
+      ["quais porcas desmamo quinta?", "desmame_quinta"],
+      ["o que tem pra fazer hoje?", "tarefas"],
+      ["tem vacina atrasada?", "vacinas_atrasadas"],
+      ["resumo de hoje", "resumo_dia"],
+      ["quantas porcas tem?", "plantel"],
+      ["como tá a maternidade?", "maternidade"],
+    ];
+    for (const [t, topic] of old) {
+      expect(q(t)).toBeNull();
+      expect(parseQuestion(t)).toBe(topic);
+    }
+    expect(parseQuestion("qual a dose de ivermectina pra porca 131?")).toBeNull(); // vai para a conversa (sem dose)
+  });
+});
+
+describe("bot v3: corrigir o resumo antes do SIM", () => {
+  const D = "2026-12-04";
+  const known = ["131", "132", "140", "CAIPIRA 2"];
+  const parto = parseMessage("porca 131 pariu hoje 12 vivos 1 natimorto", D, known)!;
+  const fix = (prev: unknown, t: string) =>
+    isCorrection(t) ? correctIntent(prev as never, t, D, known) : "não é correção";
+
+  it("reconhece correção (e não confunde com pergunta ou com o NÃO)", () => {
+    expect(isCorrection("não, foram 11")).toBe(true);
+    expect(isCorrection("é a 132")).toBe(true);
+    expect(isCorrection("foi ontem")).toBe(true);
+    expect(isCorrection("não")).toBe(false);
+    expect(isCorrection("e a 140?")).toBe(false);
+    expect(isCorrection("porca 131 pariu hoje")).toBe(false);
+  });
+
+  it("muda só o que foi dito", () => {
+    expect(fix(parto, "não, foram 11")).toMatchObject({ matriz: "131", vivos: 11, natimortos: 1 });
+    expect(fix(parto, "é a 132")).toMatchObject({ matriz: "132", vivos: 12 });
+    expect(fix(parto, "foi ontem")).toMatchObject({ data: "2026-12-03", vivos: 12 });
+    expect(fix(parto, "não, 11 vivos e 2 natimortos")).toMatchObject({ vivos: 11, natimortos: 2 });
+    expect(fix(parto, "na verdade foi a caipira 2")).toMatchObject({ matriz: "CAIPIRA 2" });
+    expect(fix(parto, "foi vacinada a 131 hoje")).toBeNull(); // não entendeu como correção: segue o fluxo normal
+  });
+
+  it("ração, material, desmame, morte e dinheiro", () => {
+    const rac = parseMessage("chegaram 40 sacos de ração lactação", D, known)!;
+    expect(fix(rac, "não, foram 30 sacos")).toMatchObject({ sacos: 30, kg: null });
+    expect(fix(rac, "não, 500 kg")).toMatchObject({ sacos: null, kg: 500 });
+    expect(fix(rac, "era ração gestação")).toMatchObject({ produto: "gestacao", sacos: 40 });
+    expect(fix(rac, "não, usei")).toMatchObject({ movimento: "consumo" });
+    const est = parseMessage("usei 10 seringas", D, known)!;
+    expect(fix(est, "não, foram 30")).toMatchObject({ quantidade: 30, item: "seringas" });
+    expect(fix(est, "não, era agulha")).toMatchObject({ item: "agulha", quantidade: 10 });
+    const desm = parseMessage("desmamei a 131, 11 leitões, 75 kg no total", D, known)!;
+    expect(fix(desm, "não, foram 12")).toMatchObject({ quantidade: 12, peso_total: 75 });
+    expect(fix(desm, "não, média de 7 kg")).toEqual({
+      tipo: "desmame",
+      matriz: "131",
+      data: D,
+      quantidade: 11,
+      peso_medio: 7,
+    });
+    const morte = parseMessage("morreu 1 leitão da 131 esmagado", D, known)!;
+    expect(fix(morte, "não, foram 2")).toMatchObject({ quantidade: 2, causa: "esmagamento" });
+    expect(fix(morte, "era diarreia")).toMatchObject({ quantidade: 1, causa: "diarreia" });
+    const fin = parseMessage("gastei R$ 900 de luz", D, known)!;
+    expect(fix(fin, "não, 950")).toMatchObject({ tipo: "financeiro", valor: 950 });
+    expect(fix(fin, "não, era a pagar dia 20")).toMatchObject({ pago: false, data: "2026-12-20" });
   });
 });

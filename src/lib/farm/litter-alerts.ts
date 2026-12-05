@@ -4,8 +4,10 @@ export type LitterAlert = { id: string; level: AlertLevel; title: string; detail
 
 export type LitterInput = { farrowing_date: string; born_total: number; born_alive: number; stillborn: number; deaths: number; transfers_in: number; transfers_out: number; avg_weight: number | null };
 
+/** Dias de calendário desde a data (como no resto do app): nascido ontem conta 1 dia a qualquer hora. */
 export function daysSince(dateISO: string, today = new Date()) {
-  return Math.max(0, Math.floor((today.getTime() - new Date(dateISO + "T12:00:00").getTime()) / 86400000));
+  const local = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  return Math.max(0, Math.round((Date.parse(local) - Date.parse(dateISO)) / 86400000));
 }
 
 export function litterAlerts(l: LitterInput, live: number, today = new Date()): LitterAlert[] {
