@@ -47,7 +47,7 @@ function Maternidade() {
   const ageGroups = useMemo(() => {
     const groups = [{ faixa: "0–7 dias", total: 0 }, { faixa: "8–14 dias", total: 0 }, { faixa: "15–21 dias", total: 0 }, { faixa: "22+ dias", total: 0 }];
     for (const l of active) {
-      const age = Math.max(0, Math.floor((Date.now() - new Date(l.farrowing_date + "T12:00:00").getTime()) / 86400000));
+      const age = daysSince(l.farrowing_date);
       const index = age <= 7 ? 0 : age <= 14 ? 1 : age <= 21 ? 2 : 3;
       groups[index]!.total += livePiglets(l);
     }
@@ -99,7 +99,7 @@ function Maternidade() {
               </section>
               <section className="panel overflow-hidden lg:col-span-3">
                 <div className="flex items-center gap-2 border-b border-border px-4 py-4"><ClipboardList className="h-4 w-4 text-muted-foreground" /><div><h2 className="text-sm font-semibold">Resumo das leitegadas</h2><p className="text-xs text-muted-foreground">Conferência rápida da maternidade</p></div></div>
-                <div className="overflow-x-auto"><table className="w-full min-w-[570px] text-sm"><thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3 font-medium">Matriz</th><th className="px-3 py-3 font-medium">Parto</th><th className="px-3 py-3 font-medium">Dias</th><th className="px-3 py-3 font-medium">Nascidos vivos</th><th className="px-3 py-3 font-medium">Mortes</th><th className="px-3 py-3 font-medium">Vivos agora</th></tr></thead><tbody className="divide-y divide-border">{active.map((l) => { const days = Math.max(0, Math.floor((Date.now() - new Date(l.farrowing_date + "T12:00:00").getTime()) / 86400000)); return <tr key={l.id}><td className="px-4 py-3 font-mono font-semibold">{tag(l.sow_id)}</td><td className="px-3 py-3 font-mono text-xs">{fmtDate(l.farrowing_date)}</td><td className="px-3 py-3 font-mono">{days}</td><td className="px-3 py-3 font-mono">{l.born_alive}</td><td className="px-3 py-3 font-mono">{l.deaths}</td><td className="px-3 py-3 font-mono font-semibold">{livePiglets(l)}</td></tr>; })}</tbody></table></div>
+                <div className="overflow-x-auto"><table className="w-full min-w-[570px] text-sm"><thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3 font-medium">Matriz</th><th className="px-3 py-3 font-medium">Parto</th><th className="px-3 py-3 font-medium">Dias</th><th className="px-3 py-3 font-medium">Nascidos vivos</th><th className="px-3 py-3 font-medium">Mortes</th><th className="px-3 py-3 font-medium">Vivos agora</th></tr></thead><tbody className="divide-y divide-border">{active.map((l) => { const days = daysSince(l.farrowing_date); return <tr key={l.id}><td className="px-4 py-3 font-mono font-semibold">{tag(l.sow_id)}</td><td className="px-3 py-3 font-mono text-xs">{fmtDate(l.farrowing_date)}</td><td className="px-3 py-3 font-mono">{days}</td><td className="px-3 py-3 font-mono">{l.born_alive}</td><td className="px-3 py-3 font-mono">{l.deaths}</td><td className="px-3 py-3 font-mono font-semibold">{livePiglets(l)}</td></tr>; })}</tbody></table></div>
               </section>
             </div>
             <Diagnosis active={active} tag={tag} />
@@ -123,7 +123,7 @@ const OTHER = ACTIONS.filter((a) => a.type !== "morte" && a.type !== "desmame");
 function LitterCard({ l, tag, others, events, delay, onDone }: { l: Litter; tag: string; others: { id: string; label: string }[]; events: LitterEvent[]; delay: number; onDone: () => void }) {
   const [more, setMore] = useState(false);
   const live = livePiglets(l);
-  const days = Math.floor((Date.now() - new Date(l.farrowing_date + "T12:00:00").getTime()) / 86400000);
+  const days = daysSince(l.farrowing_date);
   return (
     <div className="panel animate-rise p-4" style={{ animationDelay: `${delay}ms` }}>
       <div className="flex items-start justify-between"><div><p className="label-tech">Matriz</p><p className="font-mono text-xl">{tag}</p></div><div className="text-right"><p className="font-mono text-3xl text-ok-glow">{live}</p><p className="text-xs text-muted-foreground">leitões vivos</p></div></div>
