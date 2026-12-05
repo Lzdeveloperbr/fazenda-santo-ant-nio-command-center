@@ -39,6 +39,11 @@ export const Route = createFileRoute("/_authenticated/farmacia-tabela")({
         content:
           "Medicamentos da granja: para que servem, via, receita, carência e dose orientada pelo veterinário.",
       },
+
+      { property: "og:title", content: "Tabela da farmácia | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Medicamentos da granja: para que servem, via, receita, carência e dose orientada pelo veterinário." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: FarmaciaTabela,

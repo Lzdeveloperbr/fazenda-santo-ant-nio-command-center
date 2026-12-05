@@ -14,6 +14,11 @@ export const Route = createFileRoute("/_authenticated/ajuda")({
         content:
           "Manual de uso: cadastro, manejo, maternidade, rotina, relatórios e cópia de segurança.",
       },
+
+      { property: "og:title", content: "Central de ajuda | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Manual de uso: cadastro, manejo, maternidade, rotina, relatórios e cópia de segurança." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Ajuda,

@@ -28,6 +28,11 @@ export const Route = createFileRoute("/_authenticated/mortalidade")({
         content:
           "Ficha de mortalidade, motivos, idade, dia da semana, descartes e indicadores de maternidade.",
       },
+
+      { property: "og:title", content: "Mortalidade e descarte | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Ficha de mortalidade, motivos, idade, dia da semana, descartes e indicadores de maternidade." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Mortalidade,

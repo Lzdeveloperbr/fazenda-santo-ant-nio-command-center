@@ -27,6 +27,11 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
         name: "description",
         content: "Dados da granja, parâmetros de manejo e cópia de segurança.",
       },
+
+      { property: "og:title", content: "Configurações da granja | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Dados da granja, parâmetros de manejo e cópia de segurança." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Configuracoes,

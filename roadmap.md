@@ -1,5 +1,9 @@
 # Roadmap — AgroTech Command Center
 
+## Pedido atual
+- [x] Republicar whatsapp-bot com o código atual do PR #41, preservando verify_jwt = false
+- [x] Comparar o Agro Companion e adaptar o visual, mantendo dados e funcionalidades
+
 ## Etapa 1 concluída
 - [x] Auditar módulos, dados e relatórios já existentes antes de alterar
 - [x] Matrizes: edição, coberturas, diagnóstico, retorno ao cio, saídas e ficha individual em PDF

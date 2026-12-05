@@ -18,6 +18,11 @@ export const Route = createFileRoute("/_authenticated/usuarios")({
         name: "description",
         content: "Perfis de acesso, ativação de usuários, último acesso e ativação da equipe.",
       },
+
+      { property: "og:title", content: "Equipe e permissões | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Perfis de acesso, ativação de usuários, último acesso e ativação da equipe." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Usuarios,

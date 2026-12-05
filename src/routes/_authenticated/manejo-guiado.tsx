@@ -55,6 +55,11 @@ export const Route = createFileRoute("/_authenticated/manejo-guiado")({
         name: "description",
         content: "Cobertura, parto e desmame passo a passo, gravados de uma vez com validação.",
       },
+
+      { property: "og:title", content: "Manejo guiado | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Cobertura, parto e desmame passo a passo, gravados de uma vez com validação." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ManejoGuiado,

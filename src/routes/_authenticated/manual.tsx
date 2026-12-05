@@ -33,6 +33,11 @@ export const Route = createFileRoute("/_authenticated/manual")({
         content:
           "Manual prático: rotina, cachaço, coleta e preparo de sêmen, cio, inseminação, gestação, parto, leitões, doenças, remédios e lucro.",
       },
+
+      { property: "og:title", content: "Manual da granja | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Manual prático: rotina, cachaço, coleta e preparo de sêmen, cio, inseminação, gestação, parto, leitões, doenças, remédios e lucro." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Manual,

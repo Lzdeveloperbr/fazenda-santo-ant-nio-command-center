@@ -2,13 +2,13 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { getArea, homeOf } from "@/lib/area";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, KeyRound, Lock, Mail, ShieldCheck, Sparkles, UserPlus } from "lucide-react";
+import { ArrowLeft, Lock, Mail, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { BrandLockup, LogoMark } from "@/components/farm/Logo";
+import { LogoMark } from "@/components/farm/Logo";
 import { friendlyError } from "@/lib/errors";
 
 export const Route = createFileRoute("/auth")({
@@ -19,7 +19,6 @@ export const Route = createFileRoute("/auth")({
       { property: "og:title", content: "Entrar | Fazenda Santo Antônio" },
       { property: "og:description", content: "Acesso restrito à equipe da fazenda." },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "/og-image.jpg" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
@@ -131,49 +130,14 @@ function AuthPage() {
 
   const t = TITLE[mode];
   return (
-    <main className="grid min-h-screen bg-background lg:grid-cols-[1.1fr_1fr]">
-      {/* Painel da marca com a paisagem 3D */}
-      <section className="brand-aurora relative hidden overflow-hidden text-white lg:flex lg:flex-col">
-        <div className="relative z-10 flex h-full flex-col justify-between p-10 xl:p-14">
-          <Link to="/" className="w-fit">
-            <BrandLockup size="lg" animated={false} />
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-8 sm:py-12">
+      <section className="w-full max-w-md">
+        <div className="panel animate-rise p-6 sm:p-8">
+          <Link to="/" className="mb-7 flex flex-col items-center gap-3 text-center">
+            <LogoMark className="h-24 w-24" />
+            <span className="text-2xl font-extrabold leading-tight text-foreground">Fazenda Santo Antônio</span>
+            <span className="text-xs font-semibold text-muted-foreground">Gestão de suinocultura</span>
           </Link>
-          <div className="max-w-md">
-            <p className="text-sm font-semibold text-[#E3C77F]">Gestão completa da suinocultura</p>
-            <h2 className="mt-3 text-4xl font-extrabold leading-[1.08] tracking-tight">
-              Cada matriz, cada leitão, cada decisão — em um só lugar.
-            </h2>
-            <ul className="mt-7 space-y-3 text-sm text-white/80">
-              {[
-                [ShieldCheck, "Acesso por perfil e histórico de todas as alterações"],
-                [Sparkles, "Santo Antônio AI responde com os dados da granja"],
-                [KeyRound, "Funciona no celular, inclusive com internet instável"],
-              ].map(([Icon, text]) => {
-                const I = Icon as typeof ShieldCheck;
-                return (
-                  <li key={text as string} className="flex items-center gap-3">
-                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/10 ring-1 ring-white/15">
-                      <I className="h-4 w-4 text-[#E3C77F]" />
-                    </span>
-                    {text as string}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* Formulário */}
-      <section className="relative flex items-center justify-center px-5 py-10 sm:px-10">
-        <div className="brand-aurora absolute inset-x-0 top-0 h-44 lg:hidden" />
-        <div className="relative w-full max-w-md">
-          <div className="mb-6 flex justify-center lg:hidden">
-            <Link to="/">
-              <LogoMark className="h-20 w-20 drop-shadow-[0_12px_28px_rgba(0,0,0,.35)]" />
-            </Link>
-          </div>
-          <div className="panel animate-rise p-6 sm:p-8">
             <p className="text-[.68rem] font-bold uppercase tracking-[.2em] text-primary">
               {t.kicker}
             </p>
@@ -241,13 +205,14 @@ function AuthPage() {
                   <div className="flex items-center justify-between">
                     <Label htmlFor="pw">{mode === "reset" ? "Nova senha" : "Senha"}</Label>
                     {mode === "in" && (
-                      <button
+                      <Button
+                        variant="link"
                         type="button"
                         onClick={() => setMode("forgot")}
-                        className="text-xs font-semibold text-primary hover:underline"
+                        className="h-auto p-0 text-xs font-semibold"
                       >
                         Esqueci minha senha
-                      </button>
+                      </Button>
                     )}
                   </div>
                   <div className="relative">
@@ -306,29 +271,30 @@ function AuthPage() {
             )}
             <div className="mt-6 text-center text-sm">
               {mode === "in" && (
-                <button
+                <Button
+                  variant="link"
                   onClick={() => setMode("up")}
                   className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline"
                 >
                   <UserPlus className="h-4 w-4" />
                   Primeiro acesso? Criar conta
-                </button>
+                </Button>
               )}
               {mode !== "in" && (
-                <button
+                <Button
+                  variant="link"
                   onClick={() => setMode("in")}
                   className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
                 >
                   <ArrowLeft className="h-4 w-4" />
                   Voltar para entrar
-                </button>
+                </Button>
               )}
             </div>
-          </div>
-          <p className="mt-6 text-center text-xs text-muted-foreground">
-            Acesso restrito à equipe da Fazenda Santo Antônio.
-          </p>
         </div>
+        <p className="mt-6 text-center text-xs text-muted-foreground">
+          Acesso restrito à equipe da Fazenda Santo Antônio.
+        </p>
       </section>
     </main>
   );

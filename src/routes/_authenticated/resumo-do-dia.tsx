@@ -30,6 +30,11 @@ export const Route = createFileRoute("/_authenticated/resumo-do-dia")({
         content:
           "Coberturas, partos, desmames, mortes, diagnósticos e tarefas de um dia, prontos para imprimir.",
       },
+
+      { property: "og:title", content: "Resumo do dia | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Coberturas, partos, desmames, mortes, diagnósticos e tarefas de um dia, prontos para imprimir." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ResumoDoDia,

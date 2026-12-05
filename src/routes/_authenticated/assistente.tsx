@@ -48,6 +48,11 @@ export const Route = createFileRoute("/_authenticated/assistente")({
         content:
           "Perguntas sobre os dados da granja, resumo diário, tendências e conferência de registros.",
       },
+
+      { property: "og:title", content: "Santo Antônio AI | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Perguntas sobre os dados da granja, resumo diário, tendências e conferência de registros." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Assistente,

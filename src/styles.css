@@ -3,13 +3,13 @@
 @import "tw-animate-css";
 @custom-variant dark (&:where(.dark, .dark *));
 @theme inline {
- --font-sans:"Manrope","Inter",ui-sans-serif,system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;
+ --font-sans:"Manrope",ui-sans-serif,system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;
  --radius-sm:calc(var(--radius) - 4px);--radius-md:calc(var(--radius) - 2px);--radius-lg:var(--radius);--radius-xl:calc(var(--radius) + 4px);
  --color-background:var(--background);--color-foreground:var(--foreground);--color-card:var(--card);--color-card-foreground:var(--card-foreground);--color-popover:var(--popover);--color-popover-foreground:var(--popover-foreground);--color-primary:var(--primary);--color-primary-foreground:var(--primary-foreground);--color-secondary:var(--secondary);--color-secondary-foreground:var(--secondary-foreground);--color-muted:var(--muted);--color-muted-foreground:var(--muted-foreground);--color-accent:var(--accent);--color-accent-foreground:var(--accent-foreground);--color-destructive:var(--destructive);--color-destructive-foreground:var(--destructive-foreground);--color-border:var(--border);--color-input:var(--input);--color-ring:var(--ring);--color-ok:var(--ok);--color-ok-glow:var(--ok-glow);--color-info:var(--info);--color-cyan:var(--cyan);--color-warn:var(--warn);--color-panel:var(--panel);--color-gold:var(--gold);--color-olive:var(--olive);--color-petrol:var(--petrol);--color-surface-2:var(--surface-2);--color-chart-1:var(--chart-1);--color-chart-2:var(--chart-2);--color-chart-3:var(--chart-3);--color-chart-4:var(--chart-4);--color-chart-5:var(--chart-5);--color-sidebar:var(--sidebar);--color-sidebar-foreground:var(--sidebar-foreground);--color-sidebar-primary:var(--sidebar-primary);--color-sidebar-primary-foreground:var(--sidebar-primary-foreground);--color-sidebar-accent:var(--sidebar-accent);--color-sidebar-accent-foreground:var(--sidebar-accent-foreground);--color-sidebar-border:var(--sidebar-border);--color-sidebar-ring:var(--sidebar-ring);
 }
 :root{
- --radius:.9rem;
- --background:oklch(.968 .008 95);--card:oklch(.995 .003 95);--surface-2:oklch(.945 .01 120);--panel:oklch(.29 .052 158);
+ --radius:.5rem;
+ --background:oklch(.982 .004 145);--card:oklch(1 0 0);--surface-2:oklch(.96 .008 145);--panel:oklch(.29 .052 158);
  --foreground:oklch(.25 .012 230);--card-foreground:var(--foreground);--popover:var(--card);--popover-foreground:var(--foreground);
  --muted:oklch(.94 .01 120);--muted-foreground:oklch(.47 .015 230);
  --primary:oklch(.38 .07 158);--primary-foreground:oklch(.985 .005 95);
@@ -19,7 +19,7 @@
  --secondary:oklch(.93 .015 140);--secondary-foreground:oklch(.27 .03 158);--accent:oklch(.925 .025 150);--accent-foreground:oklch(.3 .06 158);
  --border:oklch(.89 .01 120);--input:oklch(.87 .012 120);--ring:oklch(.48 .09 158);
  --chart-1:oklch(.42 .08 158);--chart-2:oklch(.48 .07 210);--chart-3:oklch(.6 .09 120);--chart-4:oklch(.7 .1 85);--chart-5:oklch(.55 .16 27);
- --sidebar:oklch(.255 .04 165);--sidebar-foreground:oklch(.95 .01 100);--sidebar-primary:oklch(.78 .1 85);--sidebar-primary-foreground:oklch(.22 .03 160);--sidebar-accent:oklch(.32 .045 165);--sidebar-accent-foreground:oklch(.98 .01 100);--sidebar-border:oklch(1 0 0 / 10%);--sidebar-ring:oklch(.78 .1 85);
+ --sidebar:var(--surface-2);--sidebar-foreground:var(--foreground);--sidebar-primary:var(--primary);--sidebar-primary-foreground:var(--primary-foreground);--sidebar-accent:var(--accent);--sidebar-accent-foreground:var(--accent-foreground);--sidebar-border:var(--border);--sidebar-ring:var(--ring);
  --grid-line:transparent;--shadow-panel:0 1px 2px oklch(.25 .02 160 / 6%),0 8px 24px -18px oklch(.25 .03 160 / 22%);--glow-ok:none;
 }
 .dark{
@@ -40,16 +40,16 @@
  html{color-scheme:light;scroll-behavior:smooth}
  html.dark{color-scheme:dark}
  body{transition:background-color .25s ease,color .25s ease}
- h1,h2,h3{letter-spacing:-.02em}
+ h1,h2,h3{letter-spacing:0}
  body{background:var(--color-background);color:var(--color-foreground);font-family:var(--font-sans);-webkit-font-smoothing:antialiased}
  button,a{-webkit-tap-highlight-color:transparent}
  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in oklab,var(--ring) 48%,transparent);outline-offset:2px}
  ::selection{background:oklch(.82 .13 145 / 55%);color:oklch(.2 .04 150)}
 }
 @utility tech-grid{background:var(--background)}
-@utility panel{background:var(--card);border:1px solid var(--border);border-radius:1.2rem;box-shadow:var(--shadow-panel)}
-@utility farm-surface{background:var(--card);border:1px solid var(--border);border-radius:1.2rem;box-shadow:var(--shadow-panel)}
-@utility label-tech{font-size:.66rem;font-weight:750;letter-spacing:.13em;text-transform:uppercase;color:var(--muted-foreground)}
+@utility panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-panel)}
+@utility farm-surface{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-panel)}
+@utility label-tech{font-size:.66rem;font-weight:750;letter-spacing:0;text-transform:uppercase;color:var(--muted-foreground)}
 @utility status-dot{display:inline-block;width:.5rem;height:.5rem;border-radius:9999px;background:var(--ok);box-shadow:0 0 0 4px color-mix(in oklab,var(--ok) 13%,transparent)}
 @keyframes rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
 @keyframes pulse-soft{50%{opacity:.45}}
@@ -58,34 +58,14 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 
-/* Premium motion system — lightweight, touch-friendly and accessible */
-@keyframes farm-float { 0%,100% { transform: translate3d(0,0,0) rotateX(0) rotateY(0) } 50% { transform: translate3d(0,-10px,0) rotateX(2deg) rotateY(-3deg) } }
-@keyframes farm-orbit { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }
-@keyframes farm-shimmer { 0% { background-position: 180% 0 } 100% { background-position: -180% 0 } }
-@keyframes farm-glow { 0%,100% { opacity:.35; transform:scale(.94) } 50% { opacity:.7; transform:scale(1.06) } }
-@keyframes farm-enter { from { opacity:0; transform:translateY(14px) scale(.985) } to { opacity:1; transform:translateY(0) scale(1) } }
-.panel,.farm-surface { transition: transform .28s cubic-bezier(.2,.75,.25,1), box-shadow .28s ease, border-color .28s ease; }
-@media (hover:hover) and (pointer:fine) {
- .panel:hover,.farm-surface:hover { transform: translateY(-3px); box-shadow:0 20px 48px -28px color-mix(in oklab,var(--primary) 30%,transparent); border-color:color-mix(in oklab,var(--primary) 25%,var(--border)); }
-}
-.hero-premium {
- position:relative; isolation:isolate; overflow:hidden;
- background: radial-gradient(ellipse at 85% 15%,rgba(211,183,112,.24),transparent 34%), radial-gradient(ellipse at 12% 110%,rgba(89,151,103,.25),transparent 42%), linear-gradient(120deg,#102c20 0%,#17432d 48%,#102d22 100%);
- box-shadow:0 24px 70px -38px rgba(13,54,34,.72);
-}
-.hero-premium::before { content:""; position:absolute; inset:0; z-index:-1; opacity:.16; background-image:linear-gradient(rgba(255,255,255,.15) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.15) 1px,transparent 1px); background-size:34px 34px; mask-image:linear-gradient(110deg,black,transparent 78%); }
-.hero-premium::after { content:""; position:absolute; width:22rem; height:22rem; right:8%; top:-14rem; border-radius:50%; background:rgba(216,188,121,.2); filter:blur(50px); animation:farm-glow 8s ease-in-out infinite; pointer-events:none; }
-.hero-orbit { position:absolute; inset:8%; border:1px solid rgba(238,222,176,.18); border-radius:50%; transform:rotateX(68deg) rotateZ(-18deg); animation:farm-orbit 36s linear infinite; }
-.hero-orbit::before,.hero-orbit::after { content:""; position:absolute; width:9px;height:9px;border-radius:50%;background:#e2c77f;box-shadow:0 0 22px rgba(226,199,127,.9); }
-.hero-orbit::before { top:12%;left:18%; }.hero-orbit::after { bottom:13%;right:17%;width:6px;height:6px;background:#8fc49a; }
-.hero-visual { perspective:900px; transform-style:preserve-3d; animation:farm-float 7s ease-in-out infinite; }
-.hero-glass-card { transform:rotateY(-13deg) rotateX(7deg); transform-style:preserve-3d; background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.055)); border:1px solid rgba(255,255,255,.22); box-shadow:0 24px 55px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.22); backdrop-filter:blur(14px); }
-.hero-glass-card::before { content:""; position:absolute; inset:0; border-radius:inherit; background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,.12) 45%,transparent 68%); background-size:220% 100%; animation:farm-shimmer 7s ease-in-out infinite; pointer-events:none; }
-.kpi-enter { animation:farm-enter .55s cubic-bezier(.2,.75,.25,1) both; }
-@media (prefers-reduced-motion:reduce) {
- .hero-orbit,.hero-visual,.hero-premium::after,.hero-glass-card::before { animation:none!important; }
- .panel,.farm-surface { transition:none!important; }
-}
+/* Flat operational surfaces, shared by every farm module. */
+@keyframes farm-enter { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+.panel,.farm-surface { transition:border-color .2s ease,box-shadow .2s ease; }
+.hero-premium { position:relative; overflow:hidden; background:var(--panel); }
+.hero-orbit { display:none; }
+.hero-visual,.hero-glass-card { transform:none; animation:none; }
+.hero-glass-card { background:var(--card); border:1px solid var(--border); box-shadow:var(--shadow-panel); }
+.kpi-enter { animation:farm-enter .4s ease both; }
 
 /* ===== Identidade 2026 — logo, revelação, contadores, splash ===== */
 @keyframes logo-draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
@@ -113,10 +93,8 @@
 button:not(:disabled):active, a[role="button"]:active { transform: scale(.97); }
 button { transition: transform .12s ease, background-color .2s ease, color .2s ease, box-shadow .2s ease, border-color .2s ease; }
 
-/* Fundo "aurora" para telas de marca */
-@keyframes aurora { 0% { transform: translate3d(-6%,-4%,0) rotate(0deg) } 50% { transform: translate3d(5%,3%,0) rotate(8deg) } 100% { transform: translate3d(-6%,-4%,0) rotate(0deg) } }
-.brand-aurora { isolation: isolate; overflow: hidden; background: linear-gradient(135deg, #0A2419 0%, #123E2A 45%, #0B2A1D 100%); }
-.brand-aurora::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse at 85% 0%, rgba(227,199,127,.18), transparent 50%), radial-gradient(ellipse at 0% 100%, rgba(111,186,126,.16), transparent 55%); }
+/* Brand surfaces use the same calm forest tokens as the application. */
+.brand-aurora { isolation:isolate; overflow:hidden; background:var(--panel); }
 
 /* Splash de abertura */
 @keyframes splash-out { to { opacity: 0; visibility: hidden } }
@@ -125,7 +103,7 @@ button { transition: transform .12s ease, background-color .2s ease, color .2s e
 .splash-bar { transform-origin: left; animation: splash-bar 1.4s cubic-bezier(.65,0,.35,1) both; }
 
 /* Indicador ativo da navegação */
-.nav-active-pill { position: absolute; inset: 0; border-radius: .6rem; background: linear-gradient(90deg, color-mix(in oklab, var(--sidebar-primary) 22%, transparent), transparent 85%); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sidebar-primary) 25%, transparent); animation: farm-enter .35s cubic-bezier(.2,.75,.25,1) both; }
+.nav-active-pill { position:absolute; inset:0; border-radius:var(--radius); background:var(--sidebar-accent); }
 
 /* Brilho suave em números de destaque */
 .kpi-number { font-variant-numeric: tabular-nums; }
@@ -136,11 +114,10 @@ button { transition: transform .12s ease, background-color .2s ease, color .2s e
  .splash { display: none !important; }
  button:active { transform: none !important; }
 }
-.sidebar-surface { background-image: radial-gradient(ellipse at 0% 0%, rgba(227,199,127,.12), transparent 45%), radial-gradient(ellipse at 100% 100%, rgba(111,186,126,.10), transparent 50%); }
-.nav-on { background: linear-gradient(90deg, color-mix(in oklab, var(--sidebar-primary) 20%, transparent), color-mix(in oklab, var(--sidebar-primary) 4%, transparent) 85%); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sidebar-primary) 22%, transparent); }
-
-/* Cartão de destaque do painel: verde sólido, legível, sem efeitos pesados */
-.hero-panel { background: radial-gradient(ellipse at 100% 0%, rgba(227,199,127,.16), transparent 45%), linear-gradient(135deg, #17462F 0%, #0F3322 100%); box-shadow: 0 18px 40px -28px rgba(10,40,26,.8); }
+.sidebar-surface { background:var(--sidebar); }
+.nav-on { background:var(--sidebar-accent); box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--sidebar-primary) 15%,transparent); }
+.hero-panel { background:var(--panel); box-shadow:var(--shadow-panel); }
+.farm-overview { border-bottom:1px solid var(--border); }
 
 /* Impressão de etiquetas: só a área marcada sai no papel. */
 @media print {

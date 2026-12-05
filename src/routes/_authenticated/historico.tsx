@@ -27,6 +27,11 @@ export const Route = createFileRoute("/_authenticated/historico")({
         content:
           "Trilha de auditoria: quem incluiu, alterou ou excluiu cada registro, com valor anterior e novo.",
       },
+
+      { property: "og:title", content: "Histórico de alterações | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Trilha de auditoria: quem incluiu, alterou ou excluiu cada registro, com valor anterior e novo." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Historico,

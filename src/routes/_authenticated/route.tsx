@@ -44,6 +44,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ChevronRight,
+  ChevronDown,
   LayoutGrid,
   HeartHandshake,
   Users,
@@ -77,6 +78,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -355,21 +357,6 @@ const NAV = [
     group: "Configurações",
   },
 ] as const;
-// Menu simples: o que a equipe usa todo dia. O resto fica em "Ferramentas avançadas"
-// (nada foi removido; a busca do menu e o Ctrl+K continuam achando tudo).
-const SIMPLE = [
-  "/painel",
-  "/reproducao",
-  "/maternidade",
-  "/parto",
-  "/matrizes",
-  "/vacinas",
-  "/agenda",
-  "/assistente",
-  "/manual",
-  "/configuracoes",
-] as const;
-const ADV_KEY = "fsa:menu-avancado";
 const OFFLINE_PATHS = NAV.map((n) => n.to as string);
 const BOTTOM_GERAL = ["/painel", "/matrizes", "/parto", "/gestacao", "/maternidade"] as const;
 // Quem cuida da reprodução: quadro, cobertura guiada, gestação e matrizes.
@@ -401,14 +388,11 @@ function Shell() {
   const [searchQ, setSearchQ] = useState("");
   const [menuQ, setMenuQ] = useState("");
   const [collapsed, setCollapsed] = useState(false);
-  const [advanced, setAdvanced] = useState(
-    () => typeof window !== "undefined" && window.localStorage.getItem(ADV_KEY) === "1",
-  );
-  const toggleAdvanced = () => {
-    const next = !advanced;
-    setAdvanced(next);
-    window.localStorage.setItem(ADV_KEY, next ? "1" : "0");
-  };
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ "Dia a dia": true, Rebanho: true });
+  useEffect(() => {
+    const group = NAV.find((item) => path.startsWith(item.to))?.group;
+    if (group) setOpenGroups((current) => ({ ...current, [group]: true }));
+  }, [path]);
   const { theme, toggle } = useTheme(user.id);
   useEffect(() => {
     setCollapsed(localStorage.getItem("fsa-sidebar") === "1");
@@ -518,7 +502,7 @@ function Shell() {
         key={n.to}
         to={n.to}
         aria-current={on ? "page" : undefined}
-        className={`group relative flex items-center gap-3 rounded-lg py-2.5 text-[.84rem] transition-colors ${mini ? "justify-center px-0" : "px-3"} ${on ? "nav-on font-semibold text-sidebar-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground hover:translate-x-0.5"}`}
+        className={`group relative flex items-center gap-3 rounded-md py-2 text-[.84rem] transition-colors ${mini ? "justify-center px-0" : "px-3"} ${on ? "nav-on font-semibold text-sidebar-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground hover:translate-x-0.5"}`}
       >
         {on && (
           <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r bg-sidebar-primary" />
@@ -537,55 +521,33 @@ function Shell() {
     );
   };
   const searching = menuQ.trim() !== "";
-  const showAdv = advanced;
-  const simpleItems = SIMPLE.map((to) => nav.find((n) => n.to === to)).filter(
-    (n): n is (typeof nav)[number] => !!n,
-  );
-  // Fora da busca: a lista avançada não repete o que já está no menu simples.
-  const advFor = (group: string, mini: boolean) =>
-    navFor(group, mini).filter((n) => searching || !SIMPLE.includes(n.to as never));
   const navList = (mini: boolean) => (
-    <>
+    <nav aria-label="Módulos da granja" className="flex-1">
       {!mini && searching && !GROUPS.some((g) => navFor(g, false).length) && (
         <p className="px-3 text-sm text-sidebar-foreground/60">Nada encontrado.</p>
       )}
-      {!searching && (
-        <div className="mb-4">
-          {!mini && (
-            <p className="mb-1.5 px-3 text-[.62rem] font-bold uppercase tracking-[.16em] text-sidebar-foreground/45">
-              Principal
-            </p>
-          )}
-          <nav className="space-y-0.5">{simpleItems.map((n) => navLink(n, mini))}</nav>
-          <button
-            type="button"
-            onClick={toggleAdvanced}
-            aria-expanded={showAdv}
-            className={`mt-3 flex w-full items-center gap-3 rounded-lg py-2.5 text-[.8rem] text-sidebar-foreground/60 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground ${mini ? "justify-center px-0" : "px-3"}`}
-          >
-            <LayoutGrid className="h-[18px] w-[18px] shrink-0" />
-            {!mini && (
-              <span className="flex-1 text-left">
-                {showAdv ? "Esconder ferramentas avançadas" : "Ferramentas avançadas"}
-              </span>
-            )}
-          </button>
-        </div>
-      )}
-      {(searching || advanced) &&
-        GROUPS.filter((g) => advFor(g, mini).length).map((group) => (
-          <div key={group} className="mb-5">
+      {GROUPS.filter((g) => navFor(g, mini).length).map((group) => {
+        const expanded = mini || searching || openGroups[group];
+        return (
+          <div key={group} className="mb-3">
             {mini ? (
               <div className="mx-auto mb-2 h-px w-6 bg-sidebar-border" />
             ) : (
-              <p className="mb-1.5 px-3 text-[.62rem] font-bold uppercase tracking-[.16em] text-sidebar-foreground/45">
-                {group}
-              </p>
+              <Button
+                variant="ghost"
+                aria-expanded={Boolean(expanded)}
+                onClick={() => setOpenGroups((current) => ({ ...current, [group]: !current[group] }))}
+                className="mb-1 h-8 w-full justify-between rounded-md px-3 text-[11px] font-semibold text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              >
+                <span>{group}</span>
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? "" : "-rotate-90"}`} />
+              </Button>
             )}
-            <nav className="space-y-0.5">{advFor(group, mini).map((n) => navLink(n, mini))}</nav>
+            {expanded && <div className="space-y-0.5">{navFor(group, mini).map((n) => navLink(n, mini))}</div>}
           </div>
-        ))}
-    </>
+        );
+      })}
+    </nav>
   );
 
   const userBox = (mini: boolean) => (
@@ -622,13 +584,13 @@ function Shell() {
     <TooltipProvider delayDuration={200}>
       <OfflineData userId={user.id} paths={OFFLINE_PATHS} />
       <div
-        className={`min-h-screen bg-background transition-[padding] duration-300 ${collapsed ? "md:pl-[76px]" : "md:pl-[264px]"}`}
+        className={`min-h-screen bg-background transition-[padding] duration-300 ${collapsed ? "md:pl-[76px]" : "md:pl-[256px]"}`}
       >
         <aside
-          className={`sidebar-surface fixed inset-y-0 left-0 z-30 hidden flex-col overflow-y-auto bg-sidebar py-5 transition-[width] duration-300 md:flex ${collapsed ? "w-[76px] px-3" : "w-[264px] px-3"}`}
+          className={`sidebar-surface fixed inset-y-0 left-0 z-30 hidden flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar py-4 transition-[width] duration-300 md:flex ${collapsed ? "w-[76px] px-3" : "w-[256px] px-3"}`}
         >
           <div
-            className={`mb-7 flex items-center ${collapsed ? "justify-center" : "justify-between px-2"}`}
+            className={`mb-5 flex items-center ${collapsed ? "justify-center" : "justify-between px-2"}`}
           >
             {collapsed ? <LogoMark className="h-10 w-10" /> : <Wordmark />}
           </div>
@@ -680,8 +642,8 @@ function Shell() {
           {userBox(false)}
         </aside>
 
-        <header className="sticky top-0 z-20 border-b border-border/70 bg-background/75 shadow-[0_8px_30px_-28px_rgba(0,0,0,.5)] backdrop-blur-xl backdrop-saturate-150">
-          <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-3 px-4 md:px-8">
+        <header className="sticky top-0 z-20 border-b border-border/70 bg-card/95 backdrop-blur-xl backdrop-saturate-150">
+          <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 md:px-8">
             <button
               onClick={toggleCollapse}
               className={`${iconBtn} hidden md:inline-flex`}
@@ -782,7 +744,7 @@ function Shell() {
 
         <main
           key={active?.to}
-          className="animate-rise mx-auto min-h-[calc(100vh-64px)] max-w-[1600px] px-4 py-6 pb-28 md:px-8 md:py-8 md:pb-10"
+          className="animate-rise mx-auto min-h-[calc(100vh-64px)] max-w-7xl px-3 py-4 pb-28 sm:px-6 md:px-8 md:py-8 md:pb-10"
         >
           <SchemaBanner />
           {access.isLoading ? (
@@ -841,10 +803,11 @@ function Shell() {
 
         <nav
           aria-label="Navegação principal"
-          className={`fixed inset-x-0 bottom-0 z-30 grid ${BOTTOM.length > 4 ? "grid-cols-6" : "grid-cols-5"} border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden`}
+          className={`fixed bottom-2 left-2 right-2 z-30 grid ${BOTTOM.length > 4 ? "grid-cols-6" : "grid-cols-5"} overflow-hidden rounded-lg border border-border bg-sidebar/95 pb-[env(safe-area-inset-bottom)] shadow-sm backdrop-blur-xl md:hidden`}
         >
           {BOTTOM.map((to) => {
-            const n = NAV.find((x) => x.to === to)!;
+            const n = NAV.find((x) => x.to === to);
+            if (!n) return null;
             const on = path.startsWith(to);
             return (
               <Link
@@ -858,14 +821,15 @@ function Shell() {
               </Link>
             );
           })}
-          <button
+          <Button
+            variant="ghost"
             onClick={() => setMobileOpen(true)}
-            className={`flex min-h-[60px] flex-col items-center justify-center gap-1 text-[.68rem] ${active && !BOTTOM.includes(active.to as never) ? "font-bold text-primary" : "text-muted-foreground"}`}
+            className={`h-auto min-h-[60px] rounded-none flex-col items-center justify-center gap-1 text-[.68rem] ${active && !BOTTOM.includes(active.to as never) ? "font-bold text-primary" : "text-muted-foreground"}`}
             aria-label="Abrir todos os módulos"
           >
             <LayoutGrid className="h-5 w-5" />
             Mais
-          </button>
+          </Button>
         </nav>
 
         <CommandDialog

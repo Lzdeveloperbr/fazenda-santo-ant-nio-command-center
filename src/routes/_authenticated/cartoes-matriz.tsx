@@ -28,6 +28,11 @@ export const Route = createFileRoute("/_authenticated/cartoes-matriz")({
         content:
           "Cartões impressos para a gaiola: identificação, coberturas, partos, vacinas e QR Code da ficha.",
       },
+
+      { property: "og:title", content: "Cartão da porca (gaiola) | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Cartões impressos para a gaiola: identificação, coberturas, partos, vacinas e QR Code da ficha." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: CartoesMatriz,

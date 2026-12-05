@@ -35,6 +35,11 @@ export const Route = createFileRoute("/_authenticated/leitoes")({
         content:
           "Prontuário individual e coletivo dos leitões: manejo, ferro, castração, mortalidade, adoções e desmame.",
       },
+
+      { property: "og:title", content: "Leitões | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Prontuário individual e coletivo dos leitões: manejo, ferro, castração, mortalidade, adoções e desmame." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Leitoes,

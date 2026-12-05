@@ -66,6 +66,11 @@ export const Route = createFileRoute("/_authenticated/vacinas")({
         content:
           "Situação de vacina, idade e peso de cada matriz, com vacinação em lote e pesagem rápida.",
       },
+
+      { property: "og:title", content: "Mapa de vacinação | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Situação de vacina, idade e peso de cada matriz, com vacinação em lote e pesagem rápida." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: MapaVacinas,

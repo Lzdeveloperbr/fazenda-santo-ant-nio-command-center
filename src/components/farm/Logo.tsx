@@ -131,14 +131,14 @@ export function Wordmark({ animated = false }: { animated?: boolean }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
       <LogoMark
-        className="h-11 w-11 shrink-0 drop-shadow-[0_6px_14px_rgba(0,0,0,.35)]"
+        className="h-10 w-10 shrink-0"
         animated={animated}
       />
       <div className="min-w-0 leading-tight">
-        <div className="truncate text-[0.95rem] font-extrabold tracking-tight text-sidebar-foreground">
+        <div className="text-[0.84rem] font-extrabold text-sidebar-foreground">
           Fazenda Santo Antônio
         </div>
-        <div className="mt-1 text-[0.56rem] font-bold uppercase tracking-[0.22em] text-gold">
+        <div className="mt-1 text-[0.62rem] font-medium text-sidebar-foreground/60">
           Gestão de suinocultura
         </div>
       </div>

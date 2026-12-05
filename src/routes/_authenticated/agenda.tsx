@@ -42,6 +42,11 @@ export const Route = createFileRoute("/_authenticated/agenda")({
         content:
           "Calendário diário, semanal e mensal com partos, coberturas, diagnósticos, vacinas, tratamentos, desmames, vencimentos e tarefas.",
       },
+
+      { property: "og:title", content: "Agenda da granja | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Calendário diário, semanal e mensal com partos, coberturas, diagnósticos, vacinas, tratamentos, desmames, vencimentos e tarefas." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Agenda,

@@ -37,6 +37,11 @@ export const Route = createFileRoute("/_authenticated/rotina")({
         name: "description",
         content: "Passagem de turno, relatos de problemas e atividade diária da equipe.",
       },
+
+      { property: "og:title", content: "Rotina da equipe | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Passagem de turno, relatos de problemas e atividade diária da equipe." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Rotina,
