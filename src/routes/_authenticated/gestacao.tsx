@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Download, Printer, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Download, Printer, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { boarsQuery, pensQuery, breedingsQuery, diagnosesQuery, gestationEventsQuery, littersQuery, sowsQuery, fmtDate, todayISO, isCountedLitter, type Breeding, type Sow } from "@/lib/farm";
@@ -37,6 +37,9 @@ const PREP_ITEMS = ["Baia de maternidade preparada", "Limpeza realizada", "Desin
 const COMPLICATIONS = ["Parto normal", "Parto prolongado", "Assistência necessária", "Intervenção veterinária", "Retenção ou outra intercorrência"];
 const PRIO_TONE: Record<string, string> = { urgente: "bg-destructive/15 text-destructive", importante: "bg-warn/15 text-warn", atencao: "bg-info/15 text-info", info: "bg-muted text-muted-foreground" };
 const ACTIVE_SOW = ["vazia", "coberta", "gestante"];
+/** Abas do dia a dia sempre à vista; o resto fica no seletor "Outras telas". */
+const MAIN_TABS = [["painel", "Painel"], ["cio", "Retorno ao cio"], ["dx", "Diagnóstico"], ["gestantes", "Gestantes"], ["partos", "Partos previstos"]] as const;
+const MORE_TABS = [["calendario", "Calendário"], ["vazias", "Vazias e descartadas"], ["ocorrencias", "Perdas"], ["historico", "Histórico"], ["observacao-cio", "Cio (início/fim)"], ["semen", "Sêmen"], ["reprodutores", "Reprodutores"], ["indicadores", "Indicadores e relatórios"], ["config", "Configurações"]] as const;
 
 /** Prazos da granja (banco); padrão do sistema enquanto carrega ou sem a migration 0016. */
 function useConfig(): GestationConfig {
@@ -55,6 +58,7 @@ function Gestacao() {
   const sows = useQuery(sowsQuery), breedings = useQuery(breedingsQuery), litters = useQuery(littersQuery), boars = useQuery(boarsQuery), diags = useQuery(diagnosesQuery), occs = useQuery(gestationEventsQuery);
   const cfg = useConfig();
   const [search, setSearch] = useState("");
+  const [tab, setTab] = useState("painel");
   const today = todayISO();
   const refresh = () => ["breedings", "sows", "litters", "boars", "pregnancy_diagnoses", "gestation_events", "sow_events", "litter_events"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
   const S = sows.data ?? [], B = breedings.data ?? [], L = (litters.data ?? []).filter(isCountedLitter), BO = boars.data ?? [], D = diags.data ?? [], O = occs.data ?? [];
@@ -70,38 +74,41 @@ function Gestacao() {
 
   const pregnant = active.filter((b) => b.pregnancy_check === "positivo");
   const awaitingDx = active.filter((b) => b.heat_check === "nao_apresentou" && b.pregnancy_check !== "positivo");
-  const heatPending = active.filter((b) => b.heat_check === "pendente" && daysBetween(b.breeding_date, today) >= cfg.heatPrep);
+  // Diagnóstico positivo já responde a pergunta do cio: essas porcas ficam em "Gestantes".
+  const heatOpen = active.filter((b) => b.heat_check === "pendente" && b.pregnancy_check !== "positivo");
+  const heatPending = heatOpen.filter((b) => daysBetween(b.breeding_date, today) >= cfg.heatPrep);
   const near = active.filter((b) => daysBetween(b.breeding_date, today) >= cfg.attentionStart).sort((a, b) => a.breeding_date.localeCompare(b.breeding_date));
   const month = today.slice(0, 7);
   const farrowedMonth = L.filter((l) => l.farrowing_date.startsWith(month)).length;
 
   return <div className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-[.66rem] font-bold uppercase tracking-[.16em] text-primary">Gestão reprodutiva</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Gestação e reprodução</h1><p className="mt-1 text-sm text-muted-foreground">Do registro da cobertura ao parto. Datas calculadas a partir da cobertura; 114 dias é referência de planejamento, não garantia.</p></div>
+      <div><p className="text-[.66rem] font-bold uppercase tracking-[.16em] text-primary">Gestão reprodutiva</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Gestação e reprodução</h1><p className="mt-1 text-sm text-muted-foreground">Da cobertura ao parto. Datas contadas a partir da cobertura; {cfg.gestationDays} dias é referência, não garantia.</p></div>
       <div className="flex flex-wrap gap-2"><NewBreeding sows={S} boars={BO} breedings={B} onDone={refresh} /><Farrowing cycles={B.filter((b) => b.cycle_status === "ativo")} tag={tag} onDone={refresh} /></div>
     </div>
-    <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Pesquisar brinco, nome, reprodutor, data de cobertura ou de parto (dd/mm/aaaa)…" className="h-11" />
+    <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar número da porca, reprodutor ou data…" aria-label="Pesquisar brinco, nome, reprodutor, data de cobertura ou de parto" className="h-11" />
 
     <>
-    <AutoSchedule only="/gestacao" />
-    <Tabs defaultValue="painel" className="mt-4">
-      <div className="-mx-4 overflow-x-auto px-4 pb-1"><TabsList className="h-auto w-max flex-nowrap">{[["painel","Painel"],["cio","Retorno ao cio"],["dx","Diagnóstico"],["gestantes","Gestantes"],["partos","Partos previstos"],["calendario","Calendário"],["vazias","Vazias e descartadas"],["ocorrencias","Perdas"],["historico","Histórico"],["observacao-cio","Cio (início/fim)"],["semen","Sêmen"],["reprodutores","Reprodutores"],["indicadores","Indicadores e relatórios"],["config","Configurações"]].map(([v, l]) => <TabsTrigger key={v} value={v!} className="py-2">{l}</TabsTrigger>)}</TabsList></div>
+    <Tabs value={tab} onValueChange={setTab}>
+      <div className="-mx-4 overflow-x-auto px-4 pb-1"><TabsList className="h-auto w-max flex-nowrap">{MAIN_TABS.map(([v, l]) => <TabsTrigger key={v} value={v} className="py-2">{l}</TabsTrigger>)}</TabsList></div>
+      <select aria-label="Outras telas da gestação" value={MORE_TABS.some(([v]) => v === tab) ? tab : ""} onChange={(e) => setTab(e.target.value || "painel")} className={selectCls + " mt-2 sm:w-80"}><option value="">{MORE_TABS.some(([v]) => v === tab) ? "Voltar ao painel" : "Outras telas: calendário, perdas, sêmen…"}</option>{MORE_TABS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
 
       <TabsContent value="painel" className="space-y-6">
+        <AutoSchedule only="/gestacao" />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
-          {[["Matrizes no plantel", S.filter((s) => ACTIVE_SOW.includes(s.status) || s.status === "lactante").length], ["Gestantes confirmadas", pregnant.length], ["Aguardando diagnóstico", awaitingDx.length], ["Retorno ao cio pendente", heatPending.length], ["Partos próximos (≥ dia " + cfg.attentionStart + ")", near.length], ["Partos no mês", farrowedMonth]].map(([l, v]) => <div key={String(l)} className="panel p-4"><p className="text-xs font-semibold text-muted-foreground">{l}</p><p className="mt-2 text-3xl font-bold tabular-nums">{v}</p></div>)}
+          {[["Matrizes no plantel", S.filter((s) => ACTIVE_SOW.includes(s.status) || s.status === "lactante").length], ["Gestantes confirmadas", pregnant.length], ["Aguardando diagnóstico", awaitingDx.length], ["Retorno ao cio pendente", heatPending.length], ["Partos próximos (≥ dia " + cfg.attentionStart + ")", near.length], ["Partos no mês", farrowedMonth]].map(([l, v]) => <div key={String(l)} className="panel p-3"><p className="text-xs font-semibold text-muted-foreground">{l}</p><p className="mt-1 text-2xl font-bold tabular-nums">{v}</p></div>)}
         </div>
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [&>section]:min-w-0">
           <section className="panel p-5"><SectionTitle kicker="Central de alertas" title={`${alerts.length} pendências ativas`} />{alerts.length ? <ul className="space-y-2">{alerts.slice(0, 12).map((a) => <AlertRow key={a.key} a={a} tag={tag(a.sowId)} />)}</ul> : <Empty>Nenhum alerta para hoje.</Empty>}</section>
           <section className="panel p-5"><SectionTitle kicker="Maternidade" title="Próximas do parto" />{near.length ? <CycleTable rows={near} tag={tag} boarName={boarName} today={today} cfg={cfg} /> : <Empty>Nenhuma matriz na janela de atenção.</Empty>}</section>
-          <section className="panel p-5"><SectionTitle kicker="Registros" title="Últimas coberturas" />{B.length ? <ul className="divide-y divide-border text-sm">{B.slice(0, 6).map((b) => <li key={b.id} className="flex justify-between py-2"><Link to="/matrizes/$sowId" params={{ sowId: b.sow_id }} className="font-semibold hover:underline">{tag(b.sow_id)}</Link><span className="text-muted-foreground">{fmtDate(b.breeding_date)} · {TYPE_LABEL[b.breeding_type]} · {boarName(b)}</span></li>)}</ul> : <Empty>Nenhuma cobertura registrada.</Empty>}</section>
-          <section className="panel p-5"><SectionTitle kicker="Registros" title="Últimos partos" />{L.length ? <ul className="divide-y divide-border text-sm">{L.slice(0, 6).map((l) => <li key={l.id} className="flex justify-between py-2"><span className="font-semibold">{tag(l.sow_id)}</span><span className="text-muted-foreground">{fmtDate(l.farrowing_date)} · {l.born_alive} vivos / {l.born_total} total</span></li>)}</ul> : <Empty>Nenhum parto registrado.</Empty>}</section>
+          <section className="panel p-5"><SectionTitle kicker="Registros" title="Últimas coberturas" />{B.length ? <ul className="divide-y divide-border text-sm">{B.slice(0, 6).map((b) => <li key={b.id} className="flex justify-between gap-3 py-2"><Link to="/matrizes/$sowId" params={{ sowId: b.sow_id }} className="font-semibold hover:underline">{tag(b.sow_id)}</Link><span className="text-right text-muted-foreground">{fmtDate(b.breeding_date)} · {TYPE_LABEL[b.breeding_type]} · {boarName(b)}</span></li>)}</ul> : <Empty>Nenhuma cobertura registrada.</Empty>}</section>
+          <section className="panel p-5"><SectionTitle kicker="Registros" title="Últimos partos" />{L.length ? <ul className="divide-y divide-border text-sm">{L.slice(0, 6).map((l) => <li key={l.id} className="flex justify-between gap-3 py-2"><span className="font-semibold">{tag(l.sow_id)}</span><span className="text-right text-muted-foreground">{fmtDate(l.farrowing_date)} · {l.born_alive} vivos / {l.born_total} total</span></li>)}</ul> : <Empty>Nenhum parto registrado.</Empty>}</section>
         </div>
       </TabsContent>
 
       <TabsContent value="cio"><section className="panel p-5"><SectionTitle kicker={`Janela dia ${cfg.heatStart} a ${cfg.heatEnd}`} title="Retorno ao cio" />
         <p className="mb-4 text-sm text-muted-foreground">Ausência de cio não confirma gestação: a matriz passa para "possível gestante" e aguarda diagnóstico.</p>
-        {active.filter((b) => b.heat_check === "pendente").length ? <div className="space-y-3">{active.filter((b) => b.heat_check === "pendente").sort((a, b) => a.breeding_date.localeCompare(b.breeding_date)).map((b) => <HeatCard key={b.id} b={b} tag={tag(b.sow_id)} boar={boarName(b)} today={today} cfg={cfg} onDone={refresh} />)}</div> : <Empty>Nenhuma matriz aguardando verificação de cio.</Empty>}
+        {heatOpen.length ? <div className="space-y-3">{[...heatOpen].sort((a, b) => a.breeding_date.localeCompare(b.breeding_date)).map((b) => <HeatCard key={b.id} b={b} tag={tag(b.sow_id)} boar={boarName(b)} today={today} cfg={cfg} onDone={refresh} />)}</div> : <Empty>Nenhuma matriz aguardando verificação de cio.</Empty>}
       </section></TabsContent>
 
       <TabsContent value="dx"><section className="panel p-5"><SectionTitle kicker="Confirmação" title="Diagnóstico de gestação" action={<Diagnosis cycles={B.filter((b) => b.cycle_status === "ativo")} tag={tag} onDone={refresh} />} />
@@ -141,13 +148,14 @@ function AlertRow({ a, tag }: { a: NonNullable<ReturnType<typeof cycleAlert>>; t
 }
 
 function CycleTable({ rows, tag, boarName, today, cfg }: { rows: Breeding[]; tag: (id: string) => string; boarName: (b: Breeding) => string; today: string; cfg: GestationConfig }) {
-  return <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr><th className="p-2">Brinco</th><th className="p-2">Cobertura</th><th className="p-2">Reprodutor</th><th className="p-2">Dia</th><th className="p-2">Restam</th><th className="p-2">Parto previsto</th><th className="p-2">Situação</th><th className="p-2"><span className="sr-only">Corrigir</span></th></tr></thead><tbody>{rows.map((b) => { const day = daysBetween(b.breeding_date, today); return <tr key={b.id} className="border-t border-border"><td className="p-2"><Link to="/matrizes/$sowId" params={{ sowId: b.sow_id }} className="font-semibold hover:underline">{tag(b.sow_id)}</Link></td><td className="p-2">{fmtDate(b.breeding_date)}</td><td className="p-2">{boarName(b)}</td><td className="p-2 font-mono">{day}</td><td className="p-2 font-mono">{cfg.gestationDays - day}</td><td className="p-2">{fmtDate(cycleDates(b.breeding_date, cfg).farrowing)}</td><td className="p-2 text-xs">{cycleStage(b, today, cfg).label}</td><td className="p-2"><EditBreeding b={b} cfg={cfg} /></td></tr>; })}</tbody></table></div>;
+  // "relative" segura o texto só para leitor de tela dentro da rolagem (senão ele alarga a página).
+  return <div className="relative overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr><th className="p-2">Brinco</th><th className="hidden p-2 sm:table-cell">Cobertura</th><th className="hidden p-2 sm:table-cell">Reprodutor</th><th className="p-2">Dia</th><th className="hidden p-2 sm:table-cell">Restam</th><th className="p-2">Parto previsto</th><th className="p-2">Situação</th><th className="p-2"><span className="sr-only">Corrigir</span></th></tr></thead><tbody>{rows.map((b) => { const day = daysBetween(b.breeding_date, today); return <tr key={b.id} className="border-t border-border"><td className="p-2"><Link to="/matrizes/$sowId" params={{ sowId: b.sow_id }} className="font-semibold hover:underline">{tag(b.sow_id)}</Link></td><td className="hidden p-2 sm:table-cell">{fmtDate(b.breeding_date)}</td><td className="hidden p-2 sm:table-cell">{boarName(b)}</td><td className="p-2 font-mono">{day}</td><td className="hidden p-2 font-mono sm:table-cell">{cfg.gestationDays - day}</td><td className="p-2">{fmtDate(cycleDates(b.breeding_date, cfg).farrowing)}</td><td className="p-2 text-xs">{cycleStage(b, today, cfg).label}</td><td className="p-2"><EditBreeding b={b} cfg={cfg} /></td></tr>; })}</tbody></table></div>;
 }
 
 function EditBreeding({ b, cfg }: { b: Breeding; cfg: GestationConfig }) {
   const qc = useQueryClient(); const [busy, setBusy] = useState(false); const [date, setDate] = useState(b.breeding_date);
   const preview = date ? cycleDates(date, cfg) : null;
-  return <FormDialog title="Corrigir cobertura" trigger={<Button size="sm" variant="ghost">Corrigir</Button>}>{(close) => <form className="space-y-3" onSubmit={async (e) => {
+  return <FormDialog title="Corrigir cobertura" trigger={<Button size="sm" variant="ghost" aria-label="Corrigir cobertura"><Pencil className="h-4 w-4 sm:hidden" /><span className="hidden sm:inline">Corrigir</span></Button>}>{(close) => <form className="space-y-3" onSubmit={async (e) => {
     e.preventDefault(); const f = new FormData(e.currentTarget);
     if (!date || date > todayISO()) return void toast.error("Informe uma data válida (não futura).");
     const reason = String(f.get("reason") || "").trim(); if (!reason) return void toast.error("Informe o motivo da correção.");

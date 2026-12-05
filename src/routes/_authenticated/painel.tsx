@@ -247,12 +247,14 @@ function Dashboard() {
     <div className="space-y-6">
       <section className="flex items-end justify-between gap-3 rounded-2xl border bg-card p-4">
         <div>
-          <p className="text-xs font-medium capitalize text-muted-foreground">
-            {new Date().toLocaleDateString("pt-BR", {
-              weekday: "long",
-              day: "2-digit",
-              month: "long",
-            })}
+          <p className="text-xs font-medium text-muted-foreground">
+            {upperFirst(
+              new Date().toLocaleDateString("pt-BR", {
+                weekday: "long",
+                day: "2-digit",
+                month: "long",
+              }),
+            )}
           </p>
           <h1 className="text-xl font-extrabold">Fazenda Santo Antônio</h1>
         </div>
@@ -598,6 +600,11 @@ function EmptyChart() {
       </div>
     </div>
   );
+}
+
+/** "sexta-feira, 04 de dezembro" -> "Sexta-feira, 04 de dezembro" (o CSS capitalize mudava todas as palavras). */
+function upperFirst(t: string) {
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 function brl(v: number) {
