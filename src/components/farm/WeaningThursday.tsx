@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, ChevronRight } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronRight } from "lucide-react";
 import { addDaysISO, fmtDate, littersQuery, livePiglets, sowsQuery, todayISO } from "@/lib/farm";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { BulkWeaning } from "@/components/farm/BulkWeaning";
 import { DEFAULT_WEANING_AGE, nextWeekday, weaningList } from "@/lib/farm/weaning-day";
+import { holidayKind, holidayOn } from "@/lib/farm/holidays";
 
 /** Tela inicial: porcas que vão desmamar na quinta-feira (dia de desmame da granja). */
 export function WeaningThursday() {
@@ -34,6 +35,9 @@ export function WeaningThursday() {
     }))
     .sort((a, b) => b.age - a.age);
   const nursing = list.length + younger.length;
+  const holiday = holidayOn(day);
+  const nextHoliday = holidayOn(nextDay);
+  const nextLabel = `Quinta seguinte (${fmtDate(nextDay).slice(0, 5)}${nextHoliday ? `, ${nextHoliday.name}` : ""})`;
 
   return (
     <section className="rounded-2xl border border-primary/30 bg-card p-4 shadow-sm sm:p-5">
@@ -61,6 +65,20 @@ export function WeaningThursday() {
           Mudar idade mínima
         </Link>
       </p>
+      {holiday && (
+        <p
+          role="note"
+          className="mt-2 flex items-start gap-2 rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <span>
+            <b>
+              Esta quinta é {holidayKind(holiday)}: {holiday.name}.
+            </b>{" "}
+            Combinem se o desmame continua nesse dia ou muda de data.
+          </span>
+        </p>
+      )}
       {list.length ? (
         <>
           <ul className="mt-3 divide-y">
@@ -90,8 +108,7 @@ export function WeaningThursday() {
             Total: <b>{list.length} porca(s)</b> e <b>{piglets} leitões</b> para desmamar.
             {nextCount > 0 && (
               <span className="block text-xs text-muted-foreground">
-                Quinta seguinte ({fmtDate(nextDay).slice(0, 5)}):{" "}
-                {nextList.map((n) => tag(n.litter.sow_id)).join(", ")}.
+                {nextLabel}: {nextList.map((n) => tag(n.litter.sow_id)).join(", ")}.
               </span>
             )}
           </p>
@@ -103,7 +120,7 @@ export function WeaningThursday() {
           Nenhuma porca com idade de desmame nesta quinta.
           {nextCount > 0 && (
             <span className="mt-1 block">
-              Quinta seguinte ({fmtDate(nextDay).slice(0, 5)}):{" "}
+              {nextLabel}:{" "}
               <b className="text-foreground">
                 {nextList.map((n) => tag(n.litter.sow_id)).join(", ")}
               </b>

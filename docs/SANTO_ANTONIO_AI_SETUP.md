@@ -4,8 +4,8 @@ A interface, o esquema de dados e a função de backend estão no repositório. 
 
 1. Conferir a sequência e aplicar as migrations `0001` a `0007` na ordem do journal. A migration `0001_suinocultura_operacao.sql`, que já era referenciada pelo journal mas estava ausente da árvore de arquivos, foi restaurada nesta branch. O estoque antigo de lotes usa `batch_feed_products` e `batch_feed_movements`; o estoque diário por baia usa `feed_products` e `feed_movements`, evitando colisão de nomes e estruturas.
 2. Fazer deploy da Edge Function `supabase/functions/vet-assistant/index.ts` com o nome `vet-assistant`.
-3. Cadastrar `OPENAI_API_KEY` como secret da Edge Function. Nunca colocar essa chave em variável `VITE_*`, no frontend ou no Git.
-4. Opcionalmente cadastrar `OPENAI_MODEL`; o padrão é `gpt-4o-mini`.
+3. Cadastrar a chave da IA como secret das Edge Functions (Lovable › Cloud › Secrets). A opção grátis é `GEMINI_API_KEY` (Google Gemini, criada em https://aistudio.google.com/apikey; modelo opcional em `GEMINI_MODEL`, padrão `gemini-2.5-flash`). Alternativa paga: `OPENAI_API_KEY` (modelo opcional em `OPENAI_MODEL`, padrão `gpt-4o-mini`). Com as duas, o Gemini é usado primeiro e a OpenAI só se ele falhar. Nunca colocar chaves em variável `VITE_*`, no frontend ou no Git. No plano grátis do Gemini, o Google pode usar o conteúdo enviado para melhorar os produtos dele.
+4. O código comum das duas funções fica em `supabase/functions/_shared/ai.ts`. A foto do caso é lida do bucket privado com o acesso do próprio usuário e enviada junto, sem endereço externo.
 5. Confirmar que a função recebe JWT de usuário autenticado e que o bucket privado `veterinary-evidence` foi criado pela migration.
 6. Testar cadastro de medicamento, entrada/saída de lote, envio de análise e consulta do histórico com uma conta membro.
 7. O livro de movimentações é somente de inclusão para preservar auditoria; correções devem ser feitas por novo lançamento de ajuste.
@@ -15,7 +15,7 @@ A interface, o esquema de dados e a função de backend estão no repositório. 
 
 - Tela **Santo Antônio AI · Perguntas** (`/assistente`).
 - Perguntas frequentes (gestantes, partos da semana, atrasos, nascimentos, mortalidade, melhor matriz, estoque, desmames, ração, tarefas) são calculadas no aparelho a partir dos registros: funcionam mesmo sem a chave da IA.
-- Perguntas livres usam a Edge Function `farm-assistant` (deploy com esse nome), que reaproveita `OPENAI_API_KEY` e `OPENAI_MODEL`. O app envia apenas um resumo dos dados que o usuário já pode ler; a função confere sessão e perfil (`access_role`), limita a 30 perguntas por hora e registra em `ai_questions` (migration 0020).
+- Perguntas livres usam a Edge Function `farm-assistant` (deploy com esse nome), que usa a mesma chave (`GEMINI_API_KEY` ou `OPENAI_API_KEY`). O app envia apenas um resumo dos dados que o usuário já pode ler; a função confere sessão e perfil (`access_role`), limita a 30 perguntas por hora e registra em `ai_questions` (migration 0020).
 - A IA é instruída a responder só com o resumo, dizer quando faltam registros, tratar previsões como estimativa e nunca diagnosticar ou prescrever.
 
 ## O que está implementado

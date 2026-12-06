@@ -127,7 +127,7 @@ Legenda: ✅ funciona · 🟡 parcial · ❌ não existe
 ## 4.5 Fase 6 — entregue
 
 - Migration `0020_assistente_perguntas.sql`: registro das perguntas (quem, quando, resposta local ou IA); qualquer membro ativo pergunta, ninguém altera.
-- Edge Function `farm-assistant` (mesma chave `OPENAI_API_KEY` da `vet-assistant`; sem a chave, só as respostas calculadas funcionam). Limite de 30 perguntas por hora por usuário.
+- Edge Function `farm-assistant` (mesma chave da `vet-assistant`: `GEMINI_API_KEY`, grátis, ou `OPENAI_API_KEY`; sem chave, só as respostas calculadas funcionam). Limite de 30 perguntas por hora por usuário.
 - Offline: funcionam sem conexão (com o app aberto) os eventos da Maternidade (morte, pesagem, adoção de entrada/saída, observação) e o Caderno de baia. Desmame exige conexão. Cada registro recebe um id no aparelho; reenvio não duplica. Recusas do servidor ficam para revisão, nunca são apagadas sozinhas.
 
 ## 4.6 Fase 7 — entregue

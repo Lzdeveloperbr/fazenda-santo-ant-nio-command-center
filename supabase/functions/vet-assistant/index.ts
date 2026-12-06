@@ -1,4 +1,7 @@
+// Santo Antônio AI — apoio sanitário (não diagnostica nem prescreve).
+// IA: GEMINI_API_KEY (grátis) ou OPENAI_API_KEY, só nos segredos das funções.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { aiProviders, askAI, parseJsonText, toBase64, type AIImage } from "../_shared/ai.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -35,6 +38,79 @@ Retorne JSON válido com este formato:
  "disclaimer":"Análise de apoio, não é diagnóstico nem prescrição. Toda decisão de tratamento deve ser validada pelo médico-veterinário."
 }
 Nunca acrescente texto fora do JSON.`;
+
+// Formato da resposta para o Gemini (a mesma conferência abaixo vale para os dois provedores).
+const S = { type: "STRING" };
+const STRINGS = { type: "ARRAY", items: S };
+const choice = (values: string[]) => ({ type: "STRING", format: "enum", enum: values });
+const analysisSchema = {
+  type: "OBJECT",
+  properties: {
+    summary: S,
+    urgency: choice(["rotina", "atencao", "rapida", "urgente"]),
+    observed_signs: STRINGS,
+    possible_causes: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          name: S,
+          reason: S,
+          confidence: choice(["baixa", "moderada", "alta"]),
+          not_a_diagnosis: { type: "BOOLEAN" },
+        },
+        required: ["name", "reason", "confidence", "not_a_diagnosis"],
+      },
+    },
+    questions_to_ask: STRINGS,
+    safe_actions: STRINGS,
+    veterinary_attention: S,
+    tests_to_discuss: STRINGS,
+    inventory_review: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          medicine: S,
+          stock_status: S,
+          expiry: { type: "STRING", nullable: true },
+          relevance_note: S,
+        },
+        required: ["medicine", "stock_status", "relevance_note"],
+      },
+    },
+    missing_information: STRINGS,
+    disclaimer: S,
+  },
+  required: [
+    "summary", "urgency", "observed_signs", "possible_causes", "questions_to_ask", "safe_actions",
+    "veterinary_attention", "tests_to_discuss", "inventory_review", "missing_information", "disclaimer",
+  ],
+};
+
+const IMAGE_TYPES: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+/** Lê a foto do caso no armazenamento privado da granja (com o acesso do próprio usuário). */
+async function loadEvidenceImage(
+  download: (path: string) => Promise<Blob | null>,
+  path: string | null,
+  url: string | null,
+): Promise<AIImage | null> {
+  let blob: Blob | null = null;
+  if (path) {
+    blob = await download(path).catch(() => null);
+  } else if (url) {
+    // Endereço já conferido: mesmo servidor e pasta privada de evidências.
+    const r = await fetch(url, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
+    if (r?.ok) blob = await r.blob();
+  }
+  if (!blob || blob.size === 0 || blob.size > 10 * 1024 * 1024) return null;
+  const ext = (path ?? url ?? "").split("?")[0]!.split(".").pop()?.toLowerCase() ?? "";
+  const declared = blob.type.split(";")[0]!.trim().toLowerCase();
+  const mime = Object.values(IMAGE_TYPES).includes(declared) ? declared : IMAGE_TYPES[ext];
+  if (!mime) return null;
+  return { mime, base64: toBase64(new Uint8Array(await blob.arrayBuffer())) };
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -87,7 +163,7 @@ Deno.serve(async (req) => {
       typeof value === "number" ? value : null;
     const onsetDate = optionalText(input.onset_date);
     const parsedOnsetDate = onsetDate ? new Date(`${onsetDate}T00:00:00Z`) : null;
-    if (onsetDate && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(onsetDate) || !parsedOnsetDate || Number.isNaN(parsedOnsetDate.getTime()) || parsedOnsetDate.toISOString().slice(0, 10) !== onsetDate)) {
+    if (onsetDate && (!/^\d{4}-\d{2}-\d{2}$/.test(onsetDate) || !parsedOnsetDate || Number.isNaN(parsedOnsetDate.getTime()) || parsedOnsetDate.toISOString().slice(0, 10) !== onsetDate)) {
       return new Response(JSON.stringify({ error: "A data de início precisa estar no formato AAAA-MM-DD." }), { status: 400, headers: { ...cors, "Content-Type": "application/json" } });
     }
     const body = {
@@ -139,6 +215,13 @@ Deno.serve(async (req) => {
     }
     const description = String(body.description ?? "").trim();
     if (description.length < 8 || description.length > 8000) return new Response(JSON.stringify({ error: "Descreva o caso com pelo menos 8 caracteres (máximo 8.000)." }), { status: 400, headers: { ...cors, "Content-Type": "application/json" } });
+    if (!aiProviders().length) return new Response(JSON.stringify({ error: "A IA ainda não está ligada. O administrador pode colocar a chave grátis do Google Gemini (GEMINI_API_KEY) nos segredos do Lovable Cloud — veja Ajustes › Integrações.", code: "not_configured" }), { status: 503, headers: { ...cors, "Content-Type": "application/json" } });
+    const download = async (path: string) => {
+      const { data, error } = await supabase.storage.from("veterinary-evidence").download(path);
+      return error ? null : data;
+    };
+    const image = body.image_path || body.image_url ? await loadEvidenceImage(download, body.image_path, body.image_url) : null;
+    if ((body.image_path || body.image_url) && !image) return new Response(JSON.stringify({ error: "Não foi possível ler a foto enviada. Envie de novo uma imagem JPG, PNG ou WebP de até 10 MB." }), { status: 400, headers: { ...cors, "Content-Type": "application/json" } });
     const [medsResult, lotsResult, eventsResult] = await Promise.all([
       supabase.from("farm_medications").select("id,name,active_ingredient,manufacturer,therapeutic_class,presentation,concentration,administration_routes,indications,contraindications,warnings,interactions,meat_withdrawal_days,requires_veterinary_prescription").order("name").limit(100),
       supabase.from("farm_medication_lots").select("medication_id,lot_number,expiry_date,quantity,unit").order("expiry_date").limit(300),
@@ -159,8 +242,6 @@ Deno.serve(async (req) => {
           : Number(lot.quantity) > 0 ? "saldo cadastrado; uso depende de avaliação veterinária" : "sem saldo",
       })),
     }));
-    const apiKey = Deno.env.get("OPENAI_API_KEY");
-    if (!apiKey) return new Response(JSON.stringify({ error: "A integração de IA ainda não foi configurada. O administrador precisa cadastrar OPENAI_API_KEY como segredo da função." }), { status: 503, headers: { ...cors, "Content-Type": "application/json" } });
     const context = {
       case: {
         description, sector: body.sector ?? null, production_phase: body.production_phase ?? null,
@@ -170,32 +251,29 @@ Deno.serve(async (req) => {
       },
       farm_inventory: inventory,
       recent_health_history: eventsResult.data ?? [],
-      image_url: body.image_url ?? null,
+      photo_attached: Boolean(image),
     };
-    const userContent: unknown[] = [{ type: "text", text: "Analise o caso abaixo usando apenas os dados disponíveis. Consulte o inventário como informação para o veterinário, nunca como prescrição. Dados da fazenda:\n" + JSON.stringify(context) }];
-    if (typeof body.image_url === "string" && body.image_url.startsWith("https://")) userContent.push({ type: "image_url", image_url: { url: body.image_url, detail: "auto" } });
-    const completion = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini",
-        temperature: 0.2,
-        max_tokens: 1800,
-        response_format: { type: "json_object" },
-        messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userContent }],
-      }),
+    const result = await askAI({
+      system: systemPrompt,
+      text:
+        "Analise o caso abaixo usando apenas os dados disponíveis. Consulte o inventário como informação para o veterinário, nunca como prescrição." +
+        (image ? " Há uma foto anexada: descreva só o que é visível nela e as limitações da foto, sem diagnosticar." : "") +
+        " Dados da fazenda:\n" + JSON.stringify(context),
+      json: true,
+      schema: analysisSchema,
+      temperature: 0.2,
+      maxTokens: 1800,
+      image,
+      timeoutMs: 90_000,
     });
-    if (!completion.ok) {
-      const detail = await completion.text();
-      console.error("AI provider error", completion.status, detail.slice(0, 1000));
-      return new Response(JSON.stringify({ error: "O serviço de IA não conseguiu concluir a análise. Tente novamente mais tarde." }), { status: 502, headers: { ...cors, "Content-Type": "application/json" } });
+    if (!result.ok) {
+      const rateLimited = result.error === "rate_limited";
+      return new Response(JSON.stringify({ error: rateLimited ? "A IA atingiu o limite de uso por agora. Tente de novo em alguns minutos." : "O serviço de IA não conseguiu concluir a análise. Tente novamente mais tarde." }), { status: rateLimited ? 429 : 502, headers: { ...cors, "Content-Type": "application/json" } });
     }
-    const result = await completion.json();
-    const raw = result.choices?.[0]?.message?.content;
-    if (!raw) throw new Error("Resposta vazia do serviço de IA");
+    const raw = result.text;
     let parsed: unknown;
     try {
-      parsed = JSON.parse(raw);
+      parsed = parseJsonText(raw);
     } catch {
       console.error("AI provider returned invalid JSON");
       return new Response(JSON.stringify({ error: "A análise retornou um formato inválido. Tente novamente." }), { status: 502, headers: { ...cors, "Content-Type": "application/json" } });
@@ -243,7 +321,7 @@ Deno.serve(async (req) => {
       affected_count: body.affected_count, animal_count: body.animal_count,
       onset_date: body.onset_date, severity_reported: body.severity_reported,
       description, image_path: body.image_path, ai_response: parsed,
-      model_name: Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini",
+      model_name: result.model,
     }).select("id").single();
     if (saveError) throw saveError;
     return new Response(JSON.stringify({ analysis: parsed, analysis_id: saved.id }), { status: 200, headers: { ...cors, "Content-Type": "application/json" } });

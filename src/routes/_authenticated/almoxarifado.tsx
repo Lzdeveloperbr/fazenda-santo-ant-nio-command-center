@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowLeftRight, Download, Plus, Truck } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Download, Plus, Search, Truck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { FormDialog, Field, SubmitRow, selectCls } from "@/components/farm/FormDialog";
@@ -25,6 +25,14 @@ import { MOVEMENT_LABEL, STOCK_CATEGORIES, stockAlerts } from "@/lib/farm/stock"
 import { usePermissions } from "@/lib/access";
 import { downloadCsv } from "@/lib/export";
 import { friendlyError } from "@/lib/errors";
+import {
+  cleanDocument,
+  cnpjNotes,
+  formatCnpj,
+  isValidCnpj,
+  looksLikeCpf,
+  lookupCnpj,
+} from "@/lib/farm/cnpj";
 
 export const Route = createFileRoute("/_authenticated/almoxarifado")({
   head: () => ({
@@ -650,9 +658,7 @@ function MovementDialog({ item }: { item: StockItem }) {
 }
 
 function NewSupplier() {
-  const qc = useQueryClient();
   const perms = usePermissions();
-  const [busy, setBusy] = useState(false);
   if (!perms?.canWrite) return null;
   return (
     <FormDialog
@@ -664,58 +670,160 @@ function NewSupplier() {
         </Button>
       }
     >
-      {(close) => (
-        <form
-          className="space-y-3"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            setBusy(true);
-            const { error } = await supabase
-              .from("suppliers")
-              .insert({
-                name: String(f.get("name")).trim(),
-                document: txt(f.get("document")),
-                phone: txt(f.get("phone")),
-                email: txt(f.get("email")),
-                category: txt(f.get("category")),
-                notes: txt(f.get("notes")),
-              });
-            setBusy(false);
-            if (error) {
-              toast.error(
-                error.message.includes("unique") ? "Fornecedor já cadastrado." : error.message,
-              );
-              return;
-            }
-            toast.success("Fornecedor cadastrado.");
-            await qc.invalidateQueries({ queryKey: ["suppliers"] });
-            close();
-          }}
-        >
-          <Field label="Nome / razão social *">
-            <Input name="name" required minLength={2} className="h-11" />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="CNPJ / CPF">
-              <Input name="document" className="h-11" />
-            </Field>
-            <Field label="Ramo">
-              <Input name="category" className="h-11" placeholder="Ração, farmácia, manutenção…" />
-            </Field>
-            <Field label="Telefone">
-              <Input name="phone" type="tel" className="h-11" />
-            </Field>
-            <Field label="E-mail">
-              <Input name="email" type="email" className="h-11" />
-            </Field>
-          </div>
-          <Field label="Observações">
-            <Textarea name="notes" rows={2} />
-          </Field>
-          <SubmitRow busy={busy} />
-        </form>
-      )}
+      {(close) => <SupplierForm close={close} />}
     </FormDialog>
+  );
+}
+
+function SupplierForm({ close }: { close: () => void }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [looking, setLooking] = useState(false);
+  const [lookup, setLookup] = useState<{ tone: "ok" | "warn"; text: string } | null>(null);
+  const [form, setForm] = useState({
+    name: "",
+    document: "",
+    phone: "",
+    email: "",
+    category: "",
+    notes: "",
+  });
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+  const validCnpj = isValidCnpj(form.document);
+
+  async function search() {
+    setLooking(true);
+    setLookup(null);
+    const r = await lookupCnpj(form.document);
+    setLooking(false);
+    if (!r.ok) {
+      setLookup({ tone: "warn", text: r.message });
+      return;
+    }
+    const i = r.info;
+    // Preenche só o que está vazio: o que a pessoa já digitou fica.
+    setForm((f) => ({
+      name: f.name.trim() ? f.name : i.legalName,
+      document: formatCnpj(f.document),
+      phone: f.phone.trim() ? f.phone : (i.phone ?? ""),
+      email: f.email.trim() ? f.email : (i.email ?? ""),
+      category: f.category,
+      // Busca repetida troca o bloco da Receita em vez de repetir.
+      notes: [
+        ...f.notes
+          .split(/\n{2,}/)
+          .map((p) => p.trim())
+          .filter((p) => p && !p.startsWith("Dados da Receita (BrasilAPI)")),
+        cnpjNotes(i, todayISO()),
+      ].join("\n\n"),
+    }));
+    setLookup(
+      i.active
+        ? { tone: "ok", text: `Encontrado: ${i.legalName} · situação ATIVA na Receita. Confira e salve.` }
+        : {
+            tone: "warn",
+            text: `Encontrado: ${i.legalName}, mas a situação na Receita é ${i.status ?? "desconhecida"}. Confira antes de comprar.`,
+          },
+    );
+  }
+
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        const { error } = await supabase.from("suppliers").insert({
+          name: form.name.trim(),
+          document: txt(form.document),
+          phone: txt(form.phone),
+          email: txt(form.email),
+          category: txt(form.category),
+          notes: txt(form.notes),
+        });
+        setBusy(false);
+        if (error) {
+          toast.error(error.message.includes("unique") ? "Fornecedor já cadastrado." : error.message);
+          return;
+        }
+        toast.success("Fornecedor cadastrado.");
+        await qc.invalidateQueries({ queryKey: ["suppliers"] });
+        close();
+      }}
+    >
+      <div className="space-y-1.5">
+        <label htmlFor="supplier-document" className="text-sm">
+          CNPJ / CPF
+        </label>
+        <div className="flex gap-2">
+          <Input
+            id="supplier-document"
+            name="document"
+            value={form.document}
+            onChange={set("document")}
+            autoComplete="off"
+            className="h-11 min-w-0 flex-1"
+            placeholder="00.000.000/0000-00"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11"
+            disabled={!validCnpj || looking}
+            onClick={() => void search()}
+          >
+            <Search className="mr-1 h-4 w-4" />
+            {looking ? "Buscando…" : "Buscar"}
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {looksLikeCpf(form.document)
+            ? "CPF não tem consulta pública: preencha à mão."
+            : form.document && !validCnpj && cleanDocument(form.document).length >= 14
+              ? "CNPJ inválido: confira os números."
+              : "Com o CNPJ, toque em Buscar: nome, telefone e endereço vêm da Receita (grátis)."}
+        </p>
+        {lookup && (
+          <p
+            role="status"
+            className={`rounded-lg px-3 py-2 text-sm ${lookup.tone === "ok" ? "bg-primary/10" : "bg-amber-500/15"}`}
+          >
+            {lookup.text}
+          </p>
+        )}
+      </div>
+      <Field label="Nome / razão social *">
+        <Input
+          name="name"
+          required
+          minLength={2}
+          className="h-11"
+          value={form.name}
+          onChange={set("name")}
+        />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Ramo">
+          <Input
+            name="category"
+            className="h-11"
+            placeholder="Ração, farmácia, manutenção…"
+            value={form.category}
+            onChange={set("category")}
+          />
+        </Field>
+        <Field label="Telefone">
+          <Input name="phone" type="tel" className="h-11" value={form.phone} onChange={set("phone")} />
+        </Field>
+      </div>
+      <Field label="E-mail">
+        <Input name="email" type="email" className="h-11" value={form.email} onChange={set("email")} />
+      </Field>
+      <Field label="Observações">
+        <Textarea name="notes" rows={form.notes.includes("\n") ? 6 : 2} value={form.notes} onChange={set("notes")} />
+      </Field>
+      <SubmitRow busy={busy} />
+    </form>
   );
 }
