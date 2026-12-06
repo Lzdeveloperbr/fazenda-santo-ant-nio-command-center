@@ -35,6 +35,11 @@ export const Route = createFileRoute("/_authenticated/almoxarifado")({
         content:
           "Materiais, insumos, fornecedores, movimentações e alertas de estoque, ração e farmácia.",
       },
+
+      { property: "og:title", content: "Estoque geral | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Materiais, insumos, fornecedores, movimentações e alertas de estoque, ração e farmácia." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Almoxarifado,

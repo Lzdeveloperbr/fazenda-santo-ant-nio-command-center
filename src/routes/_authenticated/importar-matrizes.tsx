@@ -26,6 +26,11 @@ export const Route = createFileRoute("/_authenticated/importar-matrizes")({
         content:
           "Cadastro em lote de matrizes a partir de planilha CSV, com conferência antes de gravar.",
       },
+
+      { property: "og:title", content: "Importar matrizes | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Cadastro em lote de matrizes a partir de planilha CSV, com conferência antes de gravar." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ImportarMatrizes,

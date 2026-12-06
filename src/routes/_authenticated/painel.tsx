@@ -71,6 +71,11 @@ export const Route = createFileRoute("/_authenticated/painel")({
         content:
           "Visão operacional da suinocultura com dados registrados da Fazenda Santo Antônio.",
       },
+
+      { property: "og:title", content: "Central de comando | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Visão operacional da suinocultura com dados registrados da Fazenda Santo Antônio." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Dashboard,
@@ -245,8 +250,8 @@ function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <section className="flex items-end justify-between gap-3 rounded-2xl border bg-card p-4">
-        <div>
+      <section className="farm-overview flex flex-col justify-between gap-5 pb-5 sm:flex-row sm:items-end">
+        <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">
             {upperFirst(
               new Date().toLocaleDateString("pt-BR", {
@@ -256,19 +261,20 @@ function Dashboard() {
               }),
             )}
           </p>
-          <h1 className="text-xl font-extrabold">Fazenda Santo Antônio</h1>
+          <h1 className="mt-2 text-3xl font-extrabold leading-tight text-foreground sm:text-4xl">Fazenda Santo Antônio</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Central da granja</p>
         </div>
-        <div className="flex gap-4 text-right">
+        <div className="grid grid-cols-3 gap-4 sm:gap-6">
           <Link to="/matrizes" className="leading-tight">
-            <span className="block text-2xl font-bold">{data.activeSows}</span>
+            <span className="block font-mono text-2xl font-bold text-primary">{data.activeSows}</span>
             <span className="text-[11px] text-muted-foreground">matrizes</span>
           </Link>
           <Link to="/gestacao" className="leading-tight">
-            <span className="block text-2xl font-bold">{data.pregnant}</span>
+            <span className="block font-mono text-2xl font-bold text-petrol">{data.pregnant}</span>
             <span className="text-[11px] text-muted-foreground">gestantes</span>
           </Link>
           <Link to="/maternidade" className="leading-tight">
-            <span className="block text-2xl font-bold">{data.liveInMaternity}</span>
+            <span className="block font-mono text-2xl font-bold text-olive">{data.liveInMaternity}</span>
             <span className="text-[11px] text-muted-foreground">leitões</span>
           </Link>
         </div>

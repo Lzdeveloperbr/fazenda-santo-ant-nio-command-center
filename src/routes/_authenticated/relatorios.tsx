@@ -23,6 +23,11 @@ export const Route = createFileRoute("/_authenticated/relatorios")({
         content:
           "Relatórios de rebanho, reprodução, maternidade, sanidade, estoque, financeiro, instalações, indicadores e auditoria em PDF, Excel e CSV.",
       },
+
+      { property: "og:title", content: "Central de relatórios | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Relatórios de rebanho, reprodução, maternidade, sanidade, estoque, financeiro, instalações, indicadores e auditoria em PDF, Excel e CSV." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Relatorios,

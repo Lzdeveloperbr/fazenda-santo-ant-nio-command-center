@@ -33,6 +33,11 @@ export const Route = createFileRoute("/_authenticated/parto")({
         name: "description",
         content: "Dia do parto, nascidos vivos, natimortos, mumificados e mortes, em uma tela.",
       },
+
+      { property: "og:title", content: "Registrar parto | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Dia do parto, nascidos vivos, natimortos, mumificados e mortes, em uma tela." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Parto,

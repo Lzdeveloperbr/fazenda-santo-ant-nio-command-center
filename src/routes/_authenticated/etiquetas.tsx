@@ -14,6 +14,11 @@ export const Route = createFileRoute("/_authenticated/etiquetas")({
     meta: [
       { title: "Etiquetas com QR Code | Fazenda Santo Antônio" },
       { name: "description", content: "Etiquetas imprimíveis com QR Code para baias e matrizes." },
+
+      { property: "og:title", content: "Etiquetas com QR Code | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Etiquetas imprimíveis com QR Code para baias e matrizes." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Etiquetas,

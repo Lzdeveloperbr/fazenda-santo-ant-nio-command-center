@@ -26,6 +26,11 @@ export const Route = createFileRoute("/_authenticated/reproducao")({
         content:
           "Área de quem cuida da reprodução: porcas para cobrir, observar cio, diagnóstico, gestantes e as que vão para a maternidade.",
       },
+
+      { property: "og:title", content: "Reprodução | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Área de quem cuida da reprodução: porcas para cobrir, observar cio, diagnóstico, gestantes e as que vão para a maternidade." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Reproducao,

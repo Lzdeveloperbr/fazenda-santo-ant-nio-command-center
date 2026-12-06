@@ -8,7 +8,12 @@ export const Route = createFileRoute("/_authenticated/calculadoras")({
   head: () => ({ meta: [
     { title: "Calculadoras e ferramentas | Fazenda Santo Antônio" },
     { name: "description", content: "Central de cálculos operacionais, zootécnicos e financeiros da suinocultura." },
-  ] }),
+
+      { property: "og:title", content: "Calculadoras e ferramentas | Fazenda Santo Antônio" },
+      { property: "og:description", content: "Central de cálculos operacionais, zootécnicos e financeiros da suinocultura." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ] }),
   component: Calculadoras,
 });
 

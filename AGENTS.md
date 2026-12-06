@@ -16,3 +16,5 @@
 - Indicators must come from recorded data only — never show invented numbers or comparisons.
 - No 3D scenes: the owner asked to remove them; keep the UI flat and readable.
 - Reproductive cycles live on `breedings` (cycle_status/heat_check); diagnoses, gestation losses and farrowings (litters.breeding_id, unique) close cycles via DB triggers; alerts are derived from dates in `src/lib/farm/gestation.ts` (one per cycle stage, never stored) so they can't duplicate.
+
+- Keep the farm shell category navigation and shared light/dark surface tokens in the existing shell and global stylesheet; this keeps all modules consistent without changing data access.
