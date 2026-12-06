@@ -15,7 +15,8 @@ import { friendlyError } from "@/lib/errors";
 const db = supabase as any;
 const batchesQuery = { queryKey: ["production_batches"], queryFn: async () => { const {data,error}=await db.from("production_batches").select("*").order("entry_date",{ascending:false}); if(error)throw error; return data??[]; } };
 const weightsQuery = { queryKey: ["batch_weights"], queryFn: async () => { const {data,error}=await db.from("batch_weights").select("*").order("weigh_date",{ascending:false}); if(error)throw error; return data??[]; } };
-const feedQuery = { queryKey: ["batch_feed_consumption"], queryFn: async () => { const {data,error}=await db.from("feed_movements").select("batch_id,quantity,movement_date,feed_products(unit)").eq("movement_type","saida").not("batch_id","is",null); if(error)throw error; return data??[]; } };
+// Ração dada aos lotes fica em batch_feed_movements (feed_movements é o estoque das baias e não tem lote).
+const feedQuery = { queryKey: ["batch_feed_consumption"], queryFn: async () => { const {data,error}=await db.from("batch_feed_movements").select("batch_id,quantity,movement_date,batch_feed_products(unit)").eq("movement_type","saida").not("batch_id","is",null); if(error)throw error; return data??[]; } };
 const PHASES:Record<string,string>={creche:"Creche",crescimento:"Crescimento",terminacao:"Terminação",reprodutores:"Reprodutores",quarentena:"Quarentena"};
 
 export const Route=createFileRoute("/_authenticated/desempenho")({head:()=>({meta:[{title:"Desempenho dos lotes | Fazenda Santo Antônio"},{name:"description",content:"Pesagens, evolução do peso médio e ganho médio diário por lote."},{property:"og:title",content:"Desempenho dos lotes | Fazenda Santo Antônio"},{property:"og:description",content:"Indicadores zootécnicos calculados a partir das pesagens registradas."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}]}),component:Desempenho});
@@ -46,7 +47,7 @@ function Desempenho(){
     const days=prev?Math.round((new Date(last.weigh_date+"T12:00:00").getTime()-new Date(prev.weigh_date+"T12:00:00").getTime())/86400000):0;
     const gmd=prev&&days>0?(Number(last.average_weight_kg)-Number(prev.average_weight_kg))/days*1000:null;
     const first=history[0]?.weigh_date;
-    const feedKg=first&&last?(feed.data??[]).filter((m:any)=>m.batch_id===b.id&&m.movement_date>=first&&m.movement_date<=last.weigh_date&&m.feed_products?.unit==="kg").reduce((n:number,m:any)=>n+Number(m.quantity),0):null;
+    const feedKg=first&&last?(feed.data??[]).filter((m:any)=>m.batch_id===b.id&&m.movement_date>=first&&m.movement_date<=last.weigh_date&&m.batch_feed_products?.unit==="kg").reduce((n:number,m:any)=>n+Number(m.quantity),0):null;
     return <article key={b.id} className="farm-surface space-y-4 p-4 md:p-5">
      <div className="flex items-start justify-between gap-3"><div><p className="label-tech">{PHASES[b.phase]??b.phase} · {b.pen||"Baia não informada"}</p><h2 className="mt-1 text-lg font-semibold">{b.name}</h2><p className="text-xs text-muted-foreground">{b.current_headcount} animais alojados</p></div><WeighForm batch={b} onDone={refresh}/></div>
      <div className="grid grid-cols-2 gap-3">

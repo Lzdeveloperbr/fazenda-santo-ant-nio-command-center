@@ -90,7 +90,7 @@ function Gestacao() {
 
     <>
     <Tabs value={tab} onValueChange={setTab}>
-      <div className="-mx-4 overflow-x-auto px-4 pb-1"><TabsList className="h-auto w-max flex-nowrap">{MAIN_TABS.map(([v, l]) => <TabsTrigger key={v} value={v} className="py-2">{l}</TabsTrigger>)}</TabsList></div>
+      <div className="overflow-x-auto pb-1"><TabsList className="h-auto w-max flex-nowrap">{MAIN_TABS.map(([v, l]) => <TabsTrigger key={v} value={v} className="py-2">{l}</TabsTrigger>)}</TabsList></div>
       <select aria-label="Outras telas da gestação" value={MORE_TABS.some(([v]) => v === tab) ? tab : ""} onChange={(e) => setTab(e.target.value || "painel")} className={selectCls + " mt-2 sm:w-80"}><option value="">{MORE_TABS.some(([v]) => v === tab) ? "Voltar ao painel" : "Outras telas: calendário, perdas, sêmen…"}</option>{MORE_TABS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
 
       <TabsContent value="painel" className="space-y-6">

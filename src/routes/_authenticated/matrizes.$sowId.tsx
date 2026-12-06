@@ -14,6 +14,7 @@ import { SowConditionSection } from "@/components/farm/ReproExtras";
 import { SowActions } from "@/components/farm/SowActions";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
@@ -39,9 +40,22 @@ export const Route = createFileRoute("/_authenticated/matrizes/$sowId")({
   component: SowRecord,
 });
 
+type RecordTab = "partos" | "coberturas" | "saude" | "historico" | "cadastro";
+const RECORD_TABS: [RecordTab, string][] = [
+  ["partos", "Partos"],
+  ["coberturas", "Coberturas"],
+  ["saude", "Saúde"],
+  ["historico", "Histórico"],
+  ["cadastro", "Cadastro"],
+];
+
+// Na tela só aparece a aba escolhida; na impressão sai a ficha inteira.
+const PRINT_CSS = `@media screen { .sow-record [role=tabpanel][data-state=inactive] { display: none; } } @media print { @page { size: A4 portrait; margin: 12mm; } body * { visibility: hidden !important; } .sow-record, .sow-record * { visibility: visible !important; } .sow-record { position: absolute !important; inset: 0 !important; width: 100% !important; } .sow-record .panel { box-shadow: none !important; break-inside: avoid; } .no-print { display: none !important; } }`;
+
 function SowRecord() {
   const { sowId } = Route.useParams();
   const qc = useQueryClient();
+  const [tab, setTab] = useState<RecordTab | null>(null);
   const sows = useQuery(allSowsQuery);
   const pens = useQuery(pensQuery);
   const settings = useQuery(farmSettingsQuery);
@@ -62,7 +76,6 @@ function SowRecord() {
   const totalAlive = countedLitters.reduce((sum, litter) => sum + litter.born_alive, 0);
   const totalWeaned = countedLitters.reduce((sum, litter) => sum + (litter.weaned ?? 0), 0);
   const totalDeaths = countedLitters.reduce((sum, litter) => sum + litter.deaths, 0);
-  const averageAlive = countedLitters.length ? (totalAlive / countedLitters.length).toFixed(1) : "—";
   const today = todayISO();
   const cfg = settings.data ?? DEFAULT_FARM_SETTINGS;
   const situation = sowSituation(sow, sowBreedings, sowLitters, { attentionStart: cfg.gestation.attentionStart, gestationDays: cfg.gestation.gestationDays, maternityTransferDay: cfg.maternityTransferDay }, today);
@@ -84,112 +97,150 @@ function SowRecord() {
     ["Situação gravada", SOW_STATUS[sow.status]?.label ?? sow.status],
     ["Cadastro", fmtDate(sow.created_at)],
   ];
+  // Abre na aba de quem cuida dela agora: maternidade vê os partos; o resto, as coberturas.
+  const current: RecordTab = tab ?? (sowLitters.some((l) => l.status === "maternidade") ? "partos" : "coberturas");
 
   return (
-    <div className="sow-record space-y-6">
-      <style>{`@media print { @page { size: A4 portrait; margin: 12mm; } body * { visibility: hidden !important; } .sow-record, .sow-record * { visibility: visible !important; } .sow-record { position: absolute !important; inset: 0 !important; width: 100% !important; } .sow-record .panel { box-shadow: none !important; break-inside: avoid; } .no-print { display: none !important; } }`}</style>
-      <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <Link to="/matrizes"><Button variant="outline"><ArrowLeft className="mr-2 h-4 w-4" />Voltar às matrizes</Button></Link>
-        <div className="flex flex-wrap gap-2"><SowFormDialog sow={sow} onDone={() => void qc.invalidateQueries({ queryKey: ["sows"] })} trigger={<Button variant="outline"><Pencil className="mr-2 h-4 w-4" />Editar cadastro</Button>} /><ArchiveSowButton sow={sow} /><DeleteSowButton sow={sow} /><Button onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Imprimir / salvar PDF</Button></div>
+    <div className="sow-record space-y-4">
+      <style>{PRINT_CSS}</style>
+      <div className="no-print flex items-center justify-between gap-2">
+        <Link to="/matrizes" className="inline-flex h-10 items-center gap-2 rounded-lg pr-2 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" />Matrizes</Link>
+        <SowFormDialog sow={sow} onDone={() => void qc.invalidateQueries({ queryKey: ["sows"] })} trigger={<Button variant="outline" size="sm"><Pencil className="mr-2 h-4 w-4" />Editar cadastro</Button>} />
       </div>
+
+      <section className="panel p-4 sm:p-5">
+        {sow.archived_at && <p className="mb-4 rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm">Cadastro arquivado em {fmtDate(sow.archived_at)}: {sow.archived_reason}. Fora das listas e indicadores; histórico preservado.</p>}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="label-tech">Matriz</p>
+            <div className="mt-1 flex items-center gap-2">
+              <h1 className="font-mono text-4xl font-bold leading-none">{sow.ear_tag}</h1>
+              <FavoriteButton kind="matriz" path={sow.id} label={sow.ear_tag} className="no-print h-9 w-9 items-center justify-center rounded-lg border border-border hover:bg-muted" />
+            </div>
+            {sow.name && <p className="mt-1 text-sm text-muted-foreground">{sow.name}</p>}
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1.5">
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">{situation.label}</span>
+            {situation.condition && <span className="rounded-full bg-warn/15 px-3 py-1 text-xs font-semibold text-warn">{situation.condition}</span>}
+          </div>
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">{situation.reason}</p>
+        {sow.notes && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-muted/50 p-3 text-sm leading-6">{sow.notes}</p>}
+        <dl className="mt-4 grid grid-cols-4 gap-2 border-t pt-4 text-center">
+          <MiniStat label={countedLitters.length === 1 ? "parto" : "partos"} value={countedLitters.length} />
+          <MiniStat label="nascidos vivos" value={totalAlive} />
+          <MiniStat label="desmamados" value={totalWeaned} />
+          <MiniStat label="mortes" value={totalDeaths} />
+        </dl>
+      </section>
 
       <SowActions sow={sow} health={<><NewAnimalVaccine sow={sow} litters={countedLitters} onDone={() => void qc.invalidateQueries()} /><NewAnimalMedication sow={sow} litters={countedLitters} onDone={() => void qc.invalidateQueries()} /></>} />
 
-      <section className="panel p-5 sm:p-6">
-        {sow.archived_at && <p className="mb-4 rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm">Cadastro arquivado em {fmtDate(sow.archived_at)}: {sow.archived_reason}. Fora das listas e indicadores; histórico preservado.</p>}
-        <div className="flex flex-wrap items-start gap-4">
-          <SowPhoto sow={sow} />
-          <div className="min-w-0 flex-1">
-            <p className="label-tech">Ficha individual da matriz</p>
-            <div className="mt-2 flex items-center gap-2"><h1 className="font-mono text-3xl font-bold">{sow.ear_tag}</h1><FavoriteButton kind="matriz" path={sow.id} label={sow.ear_tag} className="no-print h-10 w-10 items-center justify-center rounded-lg border border-border hover:bg-muted" /><a href={`/cartoes-matriz?matriz=${sow.id}`} className="no-print inline-flex h-10 items-center rounded-lg border border-border px-3 text-sm hover:bg-muted">Cartão da gaiola</a></div>
-            <p className="mt-1 text-lg">{sow.name || "Sem nome cadastrado"}</p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm font-semibold text-primary">{situation.label}</span>
-              {situation.condition && <span className="rounded-full bg-warn/15 px-3 py-1.5 text-sm font-semibold text-warn">{situation.condition}</span>}
+      <Tabs value={current} onValueChange={(v) => setTab(v as RecordTab)}>
+        <TabsList className="no-print grid h-auto w-full grid-cols-5">
+          {RECORD_TABS.map(([v, l]) => <TabsTrigger key={v} value={v} className="px-1 py-2 text-xs sm:text-sm">{l}</TabsTrigger>)}
+        </TabsList>
+
+        <TabsContent value="partos" forceMount className="mt-4 space-y-4">
+          {countedLitters.length > 0 && (() => {
+            const herd = sowVsHerd(litters.data ?? []);
+            const me = herd.rows.find((r) => r.sowId === sow.id);
+            const interval = farrowingInterval(countedLitters.map((l) => l.farrowing_date));
+            const fmt = (v: number | null | undefined) => (v == null ? "—" : v.toFixed(1).replace(".", ","));
+            const sign = (v: number | null | undefined) => (v == null || Math.abs(v) < 0.05 ? "" : ` (${v > 0 ? "+" : ""}${v.toFixed(1).replace(".", ",")})`);
+            return (
+              <section className="panel p-4 sm:p-5">
+                <h2 className="font-bold">Comparada com o plantel</h2>
+                <dl className="mt-1 divide-y text-sm">
+                  <CompareRow label="Vivos por parto" value={fmt(me?.bornAlive.value)} hint={`Plantel: ${fmt(herd.herdNV.value)}${sign(me?.nvDiff)}`} />
+                  <CompareRow label="Desmamados por leitegada" value={fmt(me?.weaned.value)} hint={`Plantel: ${fmt(herd.herdW.value)}${sign(me?.wDiff)}`} />
+                  <CompareRow label="Intervalo médio entre partos" value={interval == null ? "—" : `${interval} d`} hint={interval == null ? "Precisa de 2 partos registrados" : `${countedLitters.length} partos registrados`} />
+                </dl>
+              </section>
+            );
+          })()}
+
+          <section className="panel p-4 sm:p-5">
+            <SectionTitle kicker="Produção" title="Partos e leitegadas" />
+            {sowLitters.length === 0 ? <Empty>Nenhum parto registrado.</Empty> : <div className="space-y-4">{sowLitters.map((litter) => {
+              const eventsForLitter = (litterEvents.data ?? []).filter((event) => event.litter_id === litter.id);
+              return <article key={litter.id} className="rounded-xl border p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div><p className="flex items-center gap-2 font-semibold"><Baby className="h-4 w-4 text-primary" />Parto em {fmtDate(litter.farrowing_date)}</p><p className="mt-1 text-xs text-muted-foreground">{litter.status === "desmamada" ? `Desmamada em ${fmtDate(litter.weaning_date)}` : litter.status === "cancelada" ? "Cadastro arquivado — histórico preservado" : "Em maternidade"}</p></div>
+                  <p className="font-mono text-sm">{litter.status === "maternidade" ? `${livePiglets(litter)} vivos agora` : litter.status === "cancelada" ? "Arquivada" : `${litter.weaned ?? 0} desmamados`}</p>
+                </div>
+                <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-muted/50 p-3 text-center text-sm sm:grid-cols-6">
+                  <div><dt className="text-xs text-muted-foreground">Total</dt><dd className="font-mono font-semibold">{litter.born_total}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Vivos</dt><dd className="font-mono font-semibold">{litter.born_alive}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Natimortos</dt><dd className="font-mono font-semibold">{litter.stillborn}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Mortes</dt><dd className="font-mono font-semibold">{litter.deaths}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Transferências</dt><dd className="font-mono font-semibold">+{litter.transfers_in} / −{litter.transfers_out}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Peso médio</dt><dd className="font-mono font-semibold">{litter.avg_weight ? `${litter.avg_weight} kg` : "—"}</dd></div>
+                </dl>
+                {litter.farrowing_notes && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">{litter.farrowing_notes}</p>}
+                {eventsForLitter.length > 0 && <div className="mt-3 border-t pt-3"><p className="label-tech mb-2">Eventos da leitegada</p><ul className="space-y-2">{eventsForLitter.map((event) => <li key={event.id} className="text-sm"><span className="font-mono text-xs text-muted-foreground">{fmtDate(event.event_date)}</span> · <strong>{LITTER_EVENT_LABEL[event.event_type] ?? event.event_type}</strong>{event.quantity > 0 ? ` · ${event.quantity} leitão(ões)` : ""}{event.value ? ` · ${event.value} kg` : ""}{event.note ? <span className="block pl-1 text-xs text-muted-foreground">{event.note}</span> : null}</li>)}</ul></div>}
+              </article>;
+            })}</div>}
+          </section>
+        </TabsContent>
+
+        <TabsContent value="coberturas" forceMount className="mt-4 space-y-4">
+          <section className="panel p-4 sm:p-5">
+            <SectionTitle kicker="Reprodução" title="Coberturas e diagnósticos" />
+            {sowBreedings.length === 0 ? <Empty>Nenhuma cobertura registrada.</Empty> : <div className="space-y-3">{sowBreedings.map((breeding) => (
+              <article key={breeding.id} className="rounded-xl border p-3 sm:flex sm:items-center sm:justify-between">
+                <div><p className="font-semibold">Cobertura em {fmtDate(breeding.breeding_date)}</p><p className="mt-1 text-xs text-muted-foreground">Reprodutor / sêmen: {breeding.boar || "não informado"}</p></div>
+                <div className="mt-2 text-sm sm:mt-0 sm:text-right"><p>Diagnóstico: <strong>{breeding.pregnancy_check}</strong></p><p className="mt-1 text-xs text-muted-foreground">Parto estimado: {fmtDate(breeding.expected_farrowing)}</p></div>
+              </article>
+            ))}</div>}
+          </section>
+          <SowConditionSection sow={sow} />
+        </TabsContent>
+
+        <TabsContent value="saude" forceMount className="mt-4 space-y-4">
+          <SowHealthSummary sow={sow} />
+          <AnimalHealthSection sow={sow} litters={countedLitters} />
+        </TabsContent>
+
+        <TabsContent value="historico" forceMount className="mt-4 space-y-4">
+          <SowTimeline sow={sow} breedings={sowBreedings} litters={sowLitters} litterEvents={litterEvents.data ?? []} sowEvents={events} />
+          <section className="panel p-4 sm:p-5">
+            <SectionTitle kicker="Ocorrências e movimentação" title="Histórico da matriz" />
+            {events.length === 0 ? <Empty>Nenhum evento individual registrado.</Empty> : <ul className="divide-y">{events.map((event) => <li key={event.id} className="py-3"><div className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-muted-foreground" /><span className="font-mono text-xs">{fmtDate(event.event_date)}</span><strong className="text-sm">{SOW_EVENT_LABEL[event.event_type] ?? event.event_type}</strong></div>{event.notes && <p className="mt-1 whitespace-pre-wrap pl-6 text-sm text-muted-foreground">{event.notes}</p>}</li>)}</ul>}
+          </section>
+        </TabsContent>
+
+        <TabsContent value="cadastro" forceMount className="mt-4 space-y-4">
+          <section className="panel p-4 sm:p-5">
+            <div className="flex flex-wrap items-start gap-4">
+              <SowPhoto sow={sow} />
+              <div className="hidden sm:block print:block"><SowQrCode sow={sow} /></div>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">{situation.reason}</p>
-          </div>
-          <div className="hidden sm:block print:block"><SowQrCode sow={sow} /></div>
-        </div>
-        <dl className="mt-5 grid gap-3 border-t pt-5 text-sm sm:grid-cols-3 lg:grid-cols-4">
-          {info.map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold">{value}</dd></div>)}
-        </dl>
-        {sow.notes && <p className="mt-4 whitespace-pre-wrap rounded-xl bg-muted/50 p-3 text-sm leading-6">{sow.notes}</p>}
-      </section>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <RecordStat label="Partos" value={countedLitters.length} />
-        <RecordStat label="Nascidos vivos" value={totalAlive} hint={`Média ${averageAlive} por parto`} />
-        <RecordStat label="Desmamados" value={totalWeaned} />
-        <RecordStat label="Mortes registradas" value={totalDeaths} />
-      </div>
-      {countedLitters.length > 0 && (() => {
-        const herd = sowVsHerd(litters.data ?? []);
-        const me = herd.rows.find((r) => r.sowId === sow.id);
-        const interval = farrowingInterval(countedLitters.map((l) => l.farrowing_date));
-        const fmt = (v: number | null | undefined) => (v == null ? "—" : v.toFixed(1).replace(".", ","));
-        const sign = (v: number | null | undefined) => (v == null || Math.abs(v) < 0.05 ? "" : ` (${v > 0 ? "+" : ""}${v.toFixed(1).replace(".", ",")})`);
-        return (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <RecordStat label="Vivos por parto × plantel" value={fmt(me?.bornAlive.value)} hint={`Plantel: ${fmt(herd.herdNV.value)}${sign(me?.nvDiff)}`} />
-            <RecordStat label="Desmamados por leitegada × plantel" value={fmt(me?.weaned.value)} hint={`Plantel: ${fmt(herd.herdW.value)}${sign(me?.wDiff)}`} />
-            <RecordStat label="Intervalo médio entre partos" value={interval == null ? "—" : `${interval} d`} hint={interval == null ? "Precisa de 2 partos registrados" : `${countedLitters.length} partos registrados`} />
-          </div>
-        );
-      })()}
-      <SowHealthSummary sow={sow} />
-
-      <section className="panel p-4 sm:p-5">
-        <SectionTitle kicker="Reprodução" title="Coberturas e diagnósticos" />
-        {sowBreedings.length === 0 ? <Empty>Nenhuma cobertura registrada.</Empty> : <div className="space-y-3">{sowBreedings.map((breeding) => (
-          <article key={breeding.id} className="rounded-xl border p-3 sm:flex sm:items-center sm:justify-between">
-            <div><p className="font-semibold">Cobertura em {fmtDate(breeding.breeding_date)}</p><p className="mt-1 text-xs text-muted-foreground">Reprodutor / sêmen: {breeding.boar || "não informado"}</p></div>
-            <div className="mt-2 text-sm sm:mt-0 sm:text-right"><p>Diagnóstico: <strong>{breeding.pregnancy_check}</strong></p><p className="mt-1 text-xs text-muted-foreground">Parto estimado: {fmtDate(breeding.expected_farrowing)}</p></div>
-          </article>
-        ))}</div>}
-      </section>
-
-      <section className="panel p-4 sm:p-5">
-        <SectionTitle kicker="Produção" title="Partos e leitegadas" />
-        {sowLitters.length === 0 ? <Empty>Nenhum parto registrado.</Empty> : <div className="space-y-4">{sowLitters.map((litter) => {
-          const eventsForLitter = (litterEvents.data ?? []).filter((event) => event.litter_id === litter.id);
-          return <article key={litter.id} className="rounded-xl border p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><p className="flex items-center gap-2 font-semibold"><Baby className="h-4 w-4 text-primary" />Parto em {fmtDate(litter.farrowing_date)}</p><p className="mt-1 text-xs capitalize text-muted-foreground">{litter.status === "desmamada" ? `Desmamada em ${fmtDate(litter.weaning_date)}` : litter.status === "cancelada" ? "Cadastro arquivado — histórico preservado" : "Em maternidade"}</p></div>
-              <p className="font-mono text-sm">{litter.status === "maternidade" ? `${livePiglets(litter)} vivos agora` : litter.status === "cancelada" ? "Arquivada" : `${litter.weaned ?? 0} desmamados`}</p>
-            </div>
-            <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-muted/50 p-3 text-center text-sm sm:grid-cols-6">
-              <div><dt className="text-xs text-muted-foreground">Total</dt><dd className="font-mono font-semibold">{litter.born_total}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Vivos</dt><dd className="font-mono font-semibold">{litter.born_alive}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Natimortos</dt><dd className="font-mono font-semibold">{litter.stillborn}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Mortes</dt><dd className="font-mono font-semibold">{litter.deaths}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Transferências</dt><dd className="font-mono font-semibold">+{litter.transfers_in} / −{litter.transfers_out}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Peso médio</dt><dd className="font-mono font-semibold">{litter.avg_weight ? `${litter.avg_weight} kg` : "—"}</dd></div>
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-4">
+              {info.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words font-semibold">{value}</dd></div>)}
             </dl>
-            {litter.farrowing_notes && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">{litter.farrowing_notes}</p>}
-            {eventsForLitter.length > 0 && <div className="mt-3 border-t pt-3"><p className="label-tech mb-2">Eventos da leitegada</p><ul className="space-y-2">{eventsForLitter.map((event) => <li key={event.id} className="text-sm"><span className="font-mono text-xs text-muted-foreground">{fmtDate(event.event_date)}</span> · <strong>{LITTER_EVENT_LABEL[event.event_type] ?? event.event_type}</strong>{event.quantity > 0 ? ` · ${event.quantity} leitão(ões)` : ""}{event.value ? ` · ${event.value} kg` : ""}{event.note ? <span className="block pl-1 text-xs text-muted-foreground">{event.note}</span> : null}</li>)}</ul></div>}
-          </article>;
-        })}</div>}
-      </section>
-
-      <SowConditionSection sow={sow} />
-
-      <AnimalHealthSection sow={sow} litters={countedLitters} />
-
-      <SowTimeline sow={sow} breedings={sowBreedings} litters={sowLitters} litterEvents={litterEvents.data ?? []} sowEvents={events} />
-
-      <section className="panel p-4 sm:p-5">
-        <SectionTitle kicker="Ocorrências e movimentação" title="Histórico da matriz" />
-        {events.length === 0 ? <Empty>Nenhum evento individual registrado.</Empty> : <ul className="divide-y">{events.map((event) => <li key={event.id} className="py-3"><div className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-muted-foreground" /><span className="font-mono text-xs">{fmtDate(event.event_date)}</span><strong className="text-sm">{SOW_EVENT_LABEL[event.event_type] ?? event.event_type}</strong></div>{event.notes && <p className="mt-1 whitespace-pre-wrap pl-6 text-sm text-muted-foreground">{event.notes}</p>}</li>)}</ul>}
-      </section>
+            <div className="no-print mt-5 flex flex-wrap gap-2 border-t pt-4">
+              <a href={`/cartoes-matriz?matriz=${sow.id}`} className="inline-flex h-9 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted">Cartão da gaiola</a>
+              <Button size="sm" variant="outline" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Imprimir / salvar PDF</Button>
+              <ArchiveSowButton sow={sow} />
+              <DeleteSowButton sow={sow} />
+            </div>
+          </section>
+        </TabsContent>
+      </Tabs>
 
       <p className="flex items-center gap-2 text-xs text-muted-foreground"><PiggyBank className="h-4 w-4" />Ficha gerada somente com os registros lançados no sistema. <Scale className="ml-2 h-4 w-4" />Valores sem registro aparecem como “—”.</p>
     </div>
   );
 }
 
-function RecordStat({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
-  return <div className="panel p-4"><p className="label-tech">{label}</p><p className="mt-2 font-mono text-3xl font-bold">{value}</p>{hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}</div>;
+/** Número grande com o nome embaixo (dentro de um <dl>). */
+function MiniStat({ label, value }: { label: string; value: number | string }) {
+  return <div className="flex min-w-0 flex-col-reverse justify-end"><dt className="mt-1 text-[11px] leading-tight text-muted-foreground">{label}</dt><dd className="font-mono text-2xl font-bold leading-none">{value}</dd></div>;
+}
+
+function CompareRow({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return <div className="flex items-center justify-between gap-3 py-2"><dt className="min-w-0"><span className="block">{label}</span><span className="block text-xs text-muted-foreground">{hint}</span></dt><dd className="shrink-0 font-mono text-lg font-bold">{value}</dd></div>;
 }
 
 
@@ -205,7 +256,7 @@ function AnimalHealthSection({sow,litters}:{sow:Sow;litters:Litter[]}) {
  const V=vaccines.data??[], M=meds.data??[];
  return <section className="panel space-y-5 p-4 sm:p-5">
   <div className="flex flex-wrap items-start justify-between gap-3"><div><SectionTitle kicker="Prontuário sanitário individual" title="Vacinação e medicamentos"/><p className="mt-1 text-xs leading-5 text-muted-foreground">Histórico vinculado a esta matriz, suas leitegadas e aos leitões identificados individualmente.</p></div><ShieldCheck className="h-6 w-6 text-primary"/></div>
-  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><RecordStat label="Vacinações" value={V.length}/><RecordStat label="Medicamentos" value={M.length}/><RecordStat label="Próximos reforços" value={V.filter((x:any)=>x.next_due_date&&x.next_due_date>=todayISO()).length}/><RecordStat label="Antimicrobianos" value={M.filter((x:any)=>x.is_antimicrobial).length}/></div>
+  <dl className="grid grid-cols-4 gap-2 rounded-xl bg-muted/40 p-3 text-center"><MiniStat label="vacinações" value={V.length}/><MiniStat label="medicamentos" value={M.length}/><MiniStat label="reforços a vir" value={V.filter((x:any)=>x.next_due_date&&x.next_due_date>=todayISO()).length}/><MiniStat label="antimicrobianos" value={M.filter((x:any)=>x.is_antimicrobial).length}/></dl>
   <div className="space-y-3">
    <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Syringe className="h-4 w-4 text-primary"/><h3 className="font-semibold">Tabela de vacinação</h3></div><NewAnimalVaccine sow={sow} litters={litters} onDone={refresh}/></div>
    {vaccines.isLoading?<p className="text-xs text-muted-foreground">Carregando vacinações…</p>:vaccines.isError?<p className="rounded-lg bg-warn/10 p-3 text-xs">Não foi possível carregar as vacinações: {(vaccines.error as Error).message}</p>:V.length===0?<Empty>Nenhuma vacinação vinculada a esta matriz foi registrada.</Empty>:<div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[760px] text-sm"><thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr>{["Data","Vacina / produto","Alvo / identificação","Quantidade","Próxima data","Lote / validade","Responsáveis"].map(x=><th key={x} className="px-3 py-3 font-medium">{x}</th>)}</tr></thead><tbody className="divide-y">{V.map((x:any)=><tr key={x.id}><td className="px-3 py-3 font-mono text-xs">{fmtDate(x.vaccination_date)}</td><td className="px-3 py-3"><b>{x.vaccine_name}</b><p className="text-xs text-muted-foreground">{healthScopeText(x.animal_scope,x.piglet_identifier)}</p></td><td className="px-3 py-3 text-xs">{healthScopeText(x.animal_scope,x.piglet_identifier)}<p className="text-muted-foreground">{x.target_group}</p></td><td className="px-3 py-3 font-mono text-xs">{x.animals_vaccinated}/{x.animals_planned||"—"}</td><td className="px-3 py-3 font-mono text-xs">{fmtDate(x.next_due_date)}</td><td className="px-3 py-3 text-xs">{x.batch||"—"}<p className="text-muted-foreground">Val.: {fmtDate(x.expiry_date)}</p></td><td className="px-3 py-3 text-xs">{x.veterinarian||"Vet. —"}<p className="text-muted-foreground">{x.responsible||"Aplicador —"}</p></td></tr>)}</tbody></table></div>}
