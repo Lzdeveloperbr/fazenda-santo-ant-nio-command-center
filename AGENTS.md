@@ -18,3 +18,5 @@
 - Reproductive cycles live on `breedings` (cycle_status/heat_check); diagnoses, gestation losses and farrowings (litters.breeding_id, unique) close cycles via DB triggers; alerts are derived from dates in `src/lib/farm/gestation.ts` (one per cycle stage, never stored) so they can't duplicate.
 
 - Keep the farm shell category navigation and shared light/dark surface tokens in the existing shell and global stylesheet; this keeps all modules consistent without changing data access.
+- Regional forecasts use a fixed-location cached server function and pure ambience rules; never label model output as indoor sensor readings or actuate curtains from it.
+- Automatic care dates are reminders; vaccine/medication shortcuts require a matching validated active protocol and confirmation of actual application, so reference dates cannot fabricate health records.

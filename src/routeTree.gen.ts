@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedAjudaRouteImport } from './routes/_authenticated/ajuda'
 import { Route as AuthenticatedAlmoxarifadoRouteImport } from './routes/_authenticated/almoxarifado'
+import { Route as AuthenticatedAmbienciaRouteImport } from './routes/_authenticated/ambiencia'
 import { Route as AuthenticatedAssistenteRouteImport } from './routes/_authenticated/assistente'
 import { Route as AuthenticatedAuditoriaRouteImport } from './routes/_authenticated/auditoria'
 import { Route as AuthenticatedBaiasRouteImport } from './routes/_authenticated/baias'
@@ -83,6 +84,11 @@ const AuthenticatedAlmoxarifadoRoute =
     path: '/almoxarifado',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAmbienciaRoute = AuthenticatedAmbienciaRouteImport.update({
+  id: '/ambiencia',
+  path: '/ambiencia',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAssistenteRoute = AuthenticatedAssistenteRouteImport.update({
   id: '/assistente',
   path: '/assistente',
@@ -287,6 +293,7 @@ export interface FileRoutesByFullPath {
   '/agenda': typeof AuthenticatedAgendaRoute
   '/ajuda': typeof AuthenticatedAjudaRoute
   '/almoxarifado': typeof AuthenticatedAlmoxarifadoRoute
+  '/ambiencia': typeof AuthenticatedAmbienciaRoute
   '/assistente': typeof AuthenticatedAssistenteRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/baias': typeof AuthenticatedBaiasRoute
@@ -331,6 +338,7 @@ export interface FileRoutesByTo {
   '/agenda': typeof AuthenticatedAgendaRoute
   '/ajuda': typeof AuthenticatedAjudaRoute
   '/almoxarifado': typeof AuthenticatedAlmoxarifadoRoute
+  '/ambiencia': typeof AuthenticatedAmbienciaRoute
   '/assistente': typeof AuthenticatedAssistenteRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/baias': typeof AuthenticatedBaiasRoute
@@ -377,6 +385,7 @@ export interface FileRoutesById {
   '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/ajuda': typeof AuthenticatedAjudaRoute
   '/_authenticated/almoxarifado': typeof AuthenticatedAlmoxarifadoRoute
+  '/_authenticated/ambiencia': typeof AuthenticatedAmbienciaRoute
   '/_authenticated/assistente': typeof AuthenticatedAssistenteRoute
   '/_authenticated/auditoria': typeof AuthenticatedAuditoriaRoute
   '/_authenticated/baias': typeof AuthenticatedBaiasRoute
@@ -423,6 +432,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/ajuda'
     | '/almoxarifado'
+    | '/ambiencia'
     | '/assistente'
     | '/auditoria'
     | '/baias'
@@ -467,6 +477,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/ajuda'
     | '/almoxarifado'
+    | '/ambiencia'
     | '/assistente'
     | '/auditoria'
     | '/baias'
@@ -512,6 +523,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agenda'
     | '/_authenticated/ajuda'
     | '/_authenticated/almoxarifado'
+    | '/_authenticated/ambiencia'
     | '/_authenticated/assistente'
     | '/_authenticated/auditoria'
     | '/_authenticated/baias'
@@ -599,6 +611,13 @@ declare module '@tanstack/react-router' {
       path: '/almoxarifado'
       fullPath: '/almoxarifado'
       preLoaderRoute: typeof AuthenticatedAlmoxarifadoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ambiencia': {
+      id: '/_authenticated/ambiencia'
+      path: '/ambiencia'
+      fullPath: '/ambiencia'
+      preLoaderRoute: typeof AuthenticatedAmbienciaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/assistente': {
@@ -880,6 +899,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgendaRoute: typeof AuthenticatedAgendaRoute
   AuthenticatedAjudaRoute: typeof AuthenticatedAjudaRoute
   AuthenticatedAlmoxarifadoRoute: typeof AuthenticatedAlmoxarifadoRoute
+  AuthenticatedAmbienciaRoute: typeof AuthenticatedAmbienciaRoute
   AuthenticatedAssistenteRoute: typeof AuthenticatedAssistenteRoute
   AuthenticatedAuditoriaRoute: typeof AuthenticatedAuditoriaRoute
   AuthenticatedBaiasRoute: typeof AuthenticatedBaiasRoute
@@ -922,6 +942,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgendaRoute: AuthenticatedAgendaRoute,
   AuthenticatedAjudaRoute: AuthenticatedAjudaRoute,
   AuthenticatedAlmoxarifadoRoute: AuthenticatedAlmoxarifadoRoute,
+  AuthenticatedAmbienciaRoute: AuthenticatedAmbienciaRoute,
   AuthenticatedAssistenteRoute: AuthenticatedAssistenteRoute,
   AuthenticatedAuditoriaRoute: AuthenticatedAuditoriaRoute,
   AuthenticatedBaiasRoute: AuthenticatedBaiasRoute,

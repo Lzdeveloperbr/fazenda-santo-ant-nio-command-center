@@ -1,4 +1,5 @@
 import { AutoSchedule } from "@/components/farm/AutoSchedule";
+import { WeatherPanel, ThermalReference } from "@/components/farm/Ambience";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -56,7 +57,7 @@ function Maternidade() {
   return (
     <div className="space-y-6">
       <SectionTitle kicker="Central da maternidade" title="Leitegadas ativas" action={<Link to="/farmacia-ai"><Button variant="outline" size="sm"><Stethoscope className="mr-2 h-4 w-4" />Tratamentos</Button></Link>} />
-      <AutoSchedule only="/maternidade" />
+      <div className="grid items-start gap-6 xl:grid-cols-[1.3fr_1fr]"><AutoSchedule only="/maternidade" /><div className="min-w-0"><WeatherPanel compact /><ThermalReference compact /></div></div>
       <div className="grid grid-cols-3 gap-3">
         <Stat label="Leitegadas" v={active.length} />
         <Stat label="Leitões vivos" v={total} tone="text-ok-glow" />

@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { canRecordScheduledAction } from "@/lib/farm/schedule-safety";
 import {
   Check,
   CheckCheck,
@@ -140,6 +142,7 @@ export function AutoSchedule({
   const pens = useQuery({ ...pensQuery, retry: false });
   const [busy, setBusy] = useState<string | null>(null);
   const [showNext, setShowNext] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const today = todayISO();
   const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
   const items = autoSchedule(cycles.data ?? [], litters.data ?? [], tag, today, 14, 7, {
@@ -159,6 +162,8 @@ export function AutoSchedule({
   const upcoming = home ? items.filter((i) => i.status === "proximo") : [];
   const shown = home && !showNext ? items.filter((i) => i.status !== "proximo") : items;
   const canWrite = perms ? perms.canWrite : false;
+  const canRecord = (i: AutoItem) => canRecordScheduledAction(i.action, protos.data ?? []);
+  const visible = showAll ? shown : shown.slice(0, 6);
 
   // Mesmo manejo vencido em várias porcas/leitegadas: um toque para todas.
   const groups = canWrite
@@ -167,7 +172,7 @@ export function AutoSchedule({
           // ferro já tem o "Já dei ferro em todos"
           .filter(
             (i) =>
-              i.action &&
+              i.action && canRecord(i) &&
               i.status !== "proximo" &&
               !(i.action.type === "litter" && i.action.kind === "ferro"),
           )
@@ -190,7 +195,8 @@ export function AutoSchedule({
     let ok = 0;
     let fail: string | null = null;
     for (const i of list) {
-      const { error } = await markDone(i.action!, today);
+      if (!i.action) continue;
+      const { error } = await markDone(i.action, today);
       if (error) {
         fail = `${i.who}: ${friendlyError(error)}`;
         break;
@@ -208,7 +214,8 @@ export function AutoSchedule({
   };
 
   const done = async (i: AutoItem) => {
-    if (!i.action) return;
+    if (!i.action || !canRecord(i)) return;
+    if (!window.confirm(`Confirmar que "${i.title}" realmente foi realizado hoje em ${i.who}? Não registre apenas por estar na data prevista.`)) return;
     setBusy(i.id);
     const { error } = await markDone(i.action, today);
     setBusy(null);
@@ -225,19 +232,19 @@ export function AutoSchedule({
   };
 
   return (
-    <section className="rounded-2xl border bg-card p-4 sm:p-5">
+    <section className="border-y border-border py-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
           <CalendarCheck2 className="h-5 w-5" />
         </span>
         <div>
           <h2 className="text-base font-bold">
-            {home ? "Para fazer hoje" : "Próximos manejos (automático)"}
+            {home ? "Operação de hoje" : "Próximos manejos"}
           </h2>
           <p className="text-xs text-muted-foreground">
             {home
-              ? "Calculado sozinho pelas coberturas e partos. Terminou? Toque em Feito."
-              : "Calculado pela data da cobertura e do parto. Vacinas seguem o protocolo validado pelo veterinário; sem protocolo, datas de referência. Toque em Feito e pronto."}
+              ? "Coberturas, partos e protocolos da granja."
+              : "Datas estimadas pelas coberturas e partos. Vacinas: protocolo validado pelo veterinário."}
           </p>
         </div>
       </div>
@@ -249,7 +256,7 @@ export function AutoSchedule({
       {groups.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {groups.map(([title, list]) => (
-            <button
+            <Button variant="outline"
               key={title}
               type="button"
               onClick={() => void doneAll(title, list)}
@@ -258,20 +265,20 @@ export function AutoSchedule({
             >
               <CheckCheck className="h-4 w-4" />
               {title}: feito em todas ({list.length})
-            </button>
+            </Button>
           ))}
         </div>
       )}
       {shown.length === 0 ? (
         <p className="mt-4 rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
           {home
-            ? "Nada atrasado nem para hoje. 👍"
+            ? "Nenhum manejo previsto para hoje ou atrasado nesta janela."
             : "Nenhum manejo nos próximos 14 dias. Registre uma cobertura ou um parto e as datas aparecem aqui sozinhas."}
         </p>
       ) : (
         <ul className="mt-4 divide-y">
-          {shown.map((i) => (
-            <li key={i.id} className="flex items-center gap-2">
+          {visible.map((i) => (
+            <li key={i.id} className="flex flex-wrap items-center gap-2 py-1 sm:flex-nowrap">
               <Link
                 to={i.href}
                 className="flex min-w-0 flex-1 items-center gap-3 py-3 hover:bg-muted/40"
@@ -286,6 +293,7 @@ export function AutoSchedule({
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{i.title}</p>
+                  {i.action && !canRecord(i) && <p className="text-[11px] font-medium text-warn">Referência · validar protocolo antes da aplicação</p>}
                   <p className="text-xs text-muted-foreground">
                     {i.who} · {i.detail}
                   </p>
@@ -322,8 +330,8 @@ export function AutoSchedule({
                   {SHORT[i.shortcut.fluxo]}
                 </Link>
               )}
-              {i.action && i.status !== "proximo" && canWrite && (
-                <button
+              {i.action && canRecord(i) && i.status !== "proximo" && canWrite && (
+                <Button variant="outline"
                   type="button"
                   onClick={() => void done(i)}
                   disabled={busy === i.id}
@@ -332,20 +340,21 @@ export function AutoSchedule({
                 >
                   <Check className="h-3.5 w-3.5" />
                   Feito
-                </button>
+                </Button>
               )}
             </li>
           ))}
         </ul>
       )}
+      {shown.length > 6 && <Button variant="ghost" className="mt-2 w-full" onClick={() => setShowAll(!showAll)}>{showAll ? "Mostrar menos" : `Ver todos (${shown.length})`}</Button>}
       {home && upcoming.length > 0 && (
-        <button
+        <Button variant="outline"
           type="button"
           onClick={() => setShowNext(!showNext)}
           className="mt-3 w-full rounded-xl border py-2.5 text-sm font-semibold text-muted-foreground hover:bg-muted/50"
         >
           {showNext ? "Esconder os próximos dias" : `Ver os próximos dias (${upcoming.length})`}
-        </button>
+        </Button>
       )}
     </section>
   );
