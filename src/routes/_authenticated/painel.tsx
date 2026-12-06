@@ -60,6 +60,7 @@ import {
   litterEventsQuery,
   diagnosesQuery,
   financeQuery,
+  fmtDec,
 } from "@/lib/farm";
 import { isActiveSowStatus } from "@/lib/farm/reproduction";
 import { usePermissions } from "@/lib/access";
@@ -430,8 +431,8 @@ function Dashboard() {
               <PStat label="Diagnósticos −" value={ps.diagNegativos} prev={pp.diagNegativos} />
               <PStat
                 label="Taxa de concepção"
-                value={ps.taxaConcepcao == null ? "—" : ps.taxaConcepcao.toFixed(1) + "%"}
-                prev={pp.taxaConcepcao == null ? "—" : pp.taxaConcepcao.toFixed(1) + "%"}
+                value={ps.taxaConcepcao == null ? "—" : fmtDec(ps.taxaConcepcao) + "%"}
+                prev={pp.taxaConcepcao == null ? "—" : fmtDec(pp.taxaConcepcao) + "%"}
               />
               <PStat label="Partos" value={ps.partos} prev={pp.partos} />
               <PStat label="Nascidos vivos" value={ps.nascidosVivos} prev={pp.nascidosVivos} />
@@ -439,13 +440,13 @@ function Dashboard() {
               <PStat label="Mumificados" value={ps.mumificados} prev={pp.mumificados} />
               <PStat
                 label="Média vivos/parto"
-                value={ps.mediaVivos == null ? "—" : ps.mediaVivos.toFixed(1)}
-                prev={pp.mediaVivos == null ? "—" : pp.mediaVivos.toFixed(1)}
+                value={ps.mediaVivos == null ? "—" : fmtDec(ps.mediaVivos)}
+                prev={pp.mediaVivos == null ? "—" : fmtDec(pp.mediaVivos)}
               />
               <PStat
                 label="Média totais/parto"
-                value={ps.mediaTotais == null ? "—" : ps.mediaTotais.toFixed(1)}
-                prev={pp.mediaTotais == null ? "—" : pp.mediaTotais.toFixed(1)}
+                value={ps.mediaTotais == null ? "—" : fmtDec(ps.mediaTotais)}
+                prev={pp.mediaTotais == null ? "—" : fmtDec(pp.mediaTotais)}
               />
               <PStat label="Mortes de leitões" value={ps.mortesLeitoes} prev={pp.mortesLeitoes} />
               <PStat label="Desmamados" value={ps.desmamados} prev={pp.desmamados} />

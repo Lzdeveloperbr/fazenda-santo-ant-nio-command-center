@@ -20,7 +20,9 @@ import {
   deadAfter,
   litterPayload,
   simpleFarrowingErrors,
+  sowFarrowingCheck,
   type SimpleFarrowing,
+  type SowFarrowingCheck,
 } from "@/lib/farm/simple-farrowing";
 import { useOfflineBatch, usePendingQueue, type BatchOp } from "@/components/farm/OfflineSync";
 import { usePermissions } from "@/lib/access";
@@ -35,7 +37,10 @@ export const Route = createFileRoute("/_authenticated/parto")({
       },
 
       { property: "og:title", content: "Registrar parto | Fazenda Santo Antônio" },
-      { property: "og:description", content: "Dia do parto, nascidos vivos, natimortos, mumificados e mortes, em uma tela." },
+      {
+        property: "og:description",
+        content: "Dia do parto, nascidos vivos, natimortos, mumificados e mortes, em uma tela.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -75,6 +80,14 @@ function Parto() {
   const tag = new Map((sows.data ?? []).map((s) => [s.id, s.ear_tag]));
   const recent = (litters.data ?? []).slice(0, 15);
   const n = (v: string) => (v.trim() === "" ? 0 : Number(v) || 0);
+  // Confere a matriz enquanto digita: parto em dobro, número trocado ou porca nova.
+  const check = sowFarrowingCheck(
+    f.tag,
+    f.date || today,
+    sows.data ?? [],
+    breedings.data ?? [],
+    litters.data ?? [],
+  );
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -85,6 +98,21 @@ function Parto() {
     }
     setBusy(true);
     try {
+      if (
+        check.kind === "pariu" &&
+        !window.confirm(
+          `A ${check.tag} já tem parto em ${fmtDate(check.last)}. Salvar outro parto para ela mesmo assim?`,
+        )
+      )
+        return;
+      if (
+        check.kind === "gestante" &&
+        check.unusual &&
+        !window.confirm(
+          `A ${check.tag} está no dia ${check.day} da gestação (coberta em ${fmtDate(check.breedingDate)}). O número está certo? Salvar mesmo assim?`,
+        )
+      )
+        return;
       const wanted = f.tag.trim().toLowerCase();
       const existing = (sows.data ?? []).find(
         (s) => !s.archived_at && s.ear_tag.trim().toLowerCase() === wanted,
@@ -193,7 +221,7 @@ function Parto() {
               onChange={set("tag")}
               required
               className="h-14 text-xl"
-              placeholder="A0131"
+              placeholder="Ex.: 112"
               autoComplete="off"
             />
           </Field>
@@ -208,6 +236,7 @@ function Parto() {
             />
           </Field>
         </div>
+        <SowHint check={check} />
         <div className="grid grid-cols-2 gap-3">
           <Field label="Nascidos vivos *">
             <Input
@@ -422,5 +451,39 @@ function AddDeath({ litter, sowTag }: { litter: Litter; sowTag: string }) {
         </form>
       )}
     </FormDialog>
+  );
+}
+
+/** Linha de conferência da matriz digitada (fica vazia enquanto não há número). */
+function SowHint({ check }: { check: SowFarrowingCheck }) {
+  if (check.kind === "vazio") return null;
+  const warn = "rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm";
+  const info = "rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground";
+  if (check.kind === "pariu")
+    return (
+      <p role="alert" className={warn}>
+        <b>Atenção:</b> a {check.tag} já tem parto em {fmtDate(check.last)}
+        {check.days > 0 ? ` (há ${check.days} ${check.days === 1 ? "dia" : "dias"})` : ""}. Confira
+        o número antes de salvar.
+      </p>
+    );
+  if (check.kind === "nova")
+    return (
+      <p className={warn}>
+        A {check.tag} não está cadastrada. Ao salvar, ela é cadastrada com esse número.
+      </p>
+    );
+  if (check.kind === "sem_cobertura")
+    return (
+      <p className={info}>
+        A {check.tag} não tem cobertura em aberto anotada. O parto é salvo assim mesmo.
+      </p>
+    );
+  return (
+    <p className={check.unusual ? warn : info}>
+      Matriz <b className="text-foreground">{check.tag}</b> · dia {check.day} da gestação (coberta
+      em {fmtDate(check.breedingDate)}).
+      {check.unusual ? " Dia fora do normal para parto: confira o número." : ""}
+    </p>
   );
 }

@@ -56,6 +56,16 @@ export function addDaysISO(iso: string, days: number) {
   return d.toISOString().slice(0, 10);
 }
 
+/** Número com vírgula decimal (jeito brasileiro), para mostrar na tela: 24.5 → "24,5". */
+export function fmtDec(value: number, digits = 1) {
+  return value.toFixed(digits).replace(".", ",");
+}
+
+/** Número com até `max` casas, sem zeros sobrando: 6.2 → "6,2"; 1.455 → "1,46". */
+export function fmtNum(value: number, max = 2) {
+  return value.toLocaleString("pt-BR", { maximumFractionDigits: max });
+}
+
 export function fmtDate(iso?: string | null) {
   if (!iso) return "—";
   const [y, m, d] = iso.slice(0, 10).split("-");

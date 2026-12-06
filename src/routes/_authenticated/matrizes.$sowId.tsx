@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Pencil, Printer, PiggyBank, CalendarDays, Baby, Scale, Syringe, Pill, ShieldCheck, CalendarClock } from "lucide-react";
-import { allSowsQuery, breedingsQuery, litterEventsQuery, littersQuery, LITTER_EVENT_LABEL, pensQuery, SOW_EVENT_LABEL, SOW_STATUS, sowEventsQuery, fmtDate, livePiglets, todayISO, isCountedLitter } from "@/lib/farm";
+import { allSowsQuery, breedingsQuery, litterEventsQuery, littersQuery, LITTER_EVENT_LABEL, pensQuery, SOW_EVENT_LABEL, SOW_STATUS, sowEventsQuery, fmtDate, fmtNum, livePiglets, todayISO, isCountedLitter } from "@/lib/farm";
 import { farmSettingsQuery, DEFAULT_FARM_SETTINGS } from "@/lib/farm/farm-settings";
 import { parityOf, SOW_CATEGORY_LABEL, sowSituation } from "@/lib/farm/sow-profile";
 import { daysBetween } from "@/lib/farm/gestation";
@@ -175,7 +175,7 @@ function SowRecord() {
                   <div><dt className="text-xs text-muted-foreground">Natimortos</dt><dd className="font-mono font-semibold">{litter.stillborn}</dd></div>
                   <div><dt className="text-xs text-muted-foreground">Mortes</dt><dd className="font-mono font-semibold">{litter.deaths}</dd></div>
                   <div><dt className="text-xs text-muted-foreground">Transferências</dt><dd className="font-mono font-semibold">+{litter.transfers_in} / −{litter.transfers_out}</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Peso médio</dt><dd className="font-mono font-semibold">{litter.avg_weight ? `${litter.avg_weight} kg` : "—"}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Peso médio</dt><dd className="font-mono font-semibold">{litter.avg_weight ? `${fmtNum(litter.avg_weight)} kg` : "—"}</dd></div>
                 </dl>
                 {litter.farrowing_notes && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">{litter.farrowing_notes}</p>}
                 {eventsForLitter.length > 0 && <div className="mt-3 border-t pt-3"><p className="label-tech mb-2">Eventos da leitegada</p><ul className="space-y-2">{eventsForLitter.map((event) => <li key={event.id} className="text-sm"><span className="font-mono text-xs text-muted-foreground">{fmtDate(event.event_date)}</span> · <strong>{LITTER_EVENT_LABEL[event.event_type] ?? event.event_type}</strong>{event.quantity > 0 ? ` · ${event.quantity} leitão(ões)` : ""}{event.value ? ` · ${event.value} kg` : ""}{event.note ? <span className="block pl-1 text-xs text-muted-foreground">{event.note}</span> : null}</li>)}</ul></div>}
