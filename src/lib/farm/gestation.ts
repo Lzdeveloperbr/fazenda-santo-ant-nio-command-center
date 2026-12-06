@@ -59,7 +59,8 @@ export function cycleAlert(b: CycleLike, today: string, c: GestationConfig = DEF
   if (day >= c.intensiveDay) return mk("intensiva", d.intensive, "importante", `Dia ${day}: preparação intensificada`, "Conferir checklist de maternidade e observar sinais de parto.");
   if (day >= c.approachDay) return mk("aproximando", d.approach, "importante", `Dia ${day}: parto se aproximando`, "Confirmar baia de maternidade e transferência.");
   if (day >= c.attentionStart) return mk("janela_parto", d.attention, "atencao", `Dia ${day}: início da janela de atenção`, "Incluir na preparação de maternidade.");
-  if (b.heat_check === "pendente") {
+  // Diagnóstico positivo já responde se voltou ao cio: não cobra mais a observação.
+  if (b.heat_check === "pendente" && b.pregnancy_check !== "positivo") {
     if (day > c.heatEnd) return mk("cio_pendente", d.heatEnd, "urgente", `Dia ${day}: observação de cio não registrada`, "Registrar se apresentou ou não cio.");
     if (day === c.heatEnd) return mk("cio_final", d.heatEnd, "importante", "Dia 21: finalizar verificação de cio", "Registrar o resultado da observação.");
     if (day >= c.heatStart) return mk("cio_janela", d.heatStart, "atencao", `Dia ${day}: verificar retorno ao cio`, "Observar a matriz com o cachaço/sinais de cio.");

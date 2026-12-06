@@ -24,6 +24,10 @@ describe("heat return and alerts", () => {
   it("keeps one alert key for the same stage on different days", () => {
     expect(cycleAlert(base, "2026-08-24")?.key).toBe(cycleAlert(base, "2026-08-30")?.key);
   });
+  it("a positive diagnosis replaces the heat check: no false urgent alert", () => {
+    expect(cycleAlert({ ...base, pregnancy_check: "positivo" }, "2026-09-10")).toBeNull();
+    expect(cycleStage({ ...base, pregnancy_check: "positivo" }, "2026-09-10").key).toBe("gestante");
+  });
   it("closed cycles generate no alerts", () => {
     expect(cycleAlert({ ...base, cycle_status: "parido" }, "2026-11-23")).toBeNull();
   });

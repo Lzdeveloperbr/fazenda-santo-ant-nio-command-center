@@ -254,12 +254,14 @@ function Dashboard() {
     <div className="space-y-6">
       <section className="farm-overview flex flex-col justify-between gap-5 pb-5 sm:flex-row sm:items-end">
         <div className="min-w-0">
-          <p className="text-xs font-medium capitalize text-muted-foreground">
-            {new Date().toLocaleDateString("pt-BR", {
-              weekday: "long",
-              day: "2-digit",
-              month: "long",
-            })}
+          <p className="text-xs font-medium text-muted-foreground">
+            {upperFirst(
+              new Date().toLocaleDateString("pt-BR", {
+                weekday: "long",
+                day: "2-digit",
+                month: "long",
+              }),
+            )}
           </p>
           <h1 className="mt-2 text-3xl font-extrabold leading-tight text-foreground sm:text-4xl">Fazenda Santo Antônio</h1>
           <p className="mt-2 text-sm text-muted-foreground">Central da granja</p>
@@ -607,6 +609,11 @@ function EmptyChart() {
   );
 }
 
+/** "sexta-feira, 04 de dezembro" -> "Sexta-feira, 04 de dezembro" (o CSS capitalize mudava todas as palavras). */
+function upperFirst(t: string) {
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 function brl(v: number) {
   return v.toLocaleString("pt-BR", {
     style: "currency",
@@ -656,9 +663,8 @@ function MainButtons() {
   return (
     <div className="grid grid-cols-4 gap-2" aria-label="Lançamentos rápidos">
       {items.map((b) => (
-        <Button asChild variant="outline" className="h-auto whitespace-normal rounded-lg py-3">
+        <Button key={b.label} asChild variant="outline" className="h-auto whitespace-normal rounded-lg py-3">
         <Link
-          key={b.label}
           to="/manejo-guiado"
           search={b.search as never}
           className="flex flex-col items-center gap-1 text-xs font-semibold"

@@ -49,6 +49,9 @@ cd ~/bot-granja && nano .env
 | `PHONE` | seu número só com dígitos: 55 + DDD + número |
 | `ALLOWED` | números do irmão e de quem mais puder lançar, separados por vírgula |
 | `SELF_CHAT` | `1` para usar a conversa "Você" |
+| `DAILY_AT` | horário do resumo da manhã (ex.: `06:30`; `0` desliga) |
+| `DAILY_TO` | (opcional) outros números que recebem o resumo (precisam estar em `ALLOWED`) |
+| `QUIET` | `1` esconde as mensagens técnicas da criptografia (`Closing session…`) |
 
 Salve (Ctrl+O, Enter, Ctrl+X) e inicie:
 
@@ -67,16 +70,32 @@ Mande na conversa "Você" (ou seu irmão manda para o seu número):
 - `porca 131 pariu hoje, 12 vivos, 1 natimorto`
 - `morreu um leitão da 131, esmagado`
 - `vacinei as porcas 131 e 132 com parvovirose`
-- `inseminei a 141 hoje` · `desmamei a 131` · `pesei a 131 deu 215 kg`
-- perguntas: `quais porcas vão parir essa semana?` · `quais porcas desmamo quinta?` · `o que tem pra fazer hoje?` · `resumo de hoje`
+- `inseminei a 141 hoje` · `desmamei a 131, 11 leitões, 75 kg no total` · `pesei a 131 deu 215 kg`
+- `pesei os leitões da 131, média de 6,5 kg`
+- `chegaram 40 sacos de ração lactação por R$ 3.200` · `usei 5 sacos de ração gestação`
+- `chegaram 2 caixas de luva` · `usei 10 seringas`
+- perguntas: `ficha da 131` (ou só `131?`) · `quanto gastei esse mês?` · `tem conta pra pagar?` ·
+  `quanto tem de ração?` · `o que tá acabando?` · `números do mês` · `quem tá pra cobrir?` ·
+  `quais leitões tem que vacinar?` · `o que eu lancei hoje?` · `resumo da manhã`
 - áudio também funciona (até 3 minutos)
+- **foto** da página do caderno: o bot lê e mostra o que entendeu para você conferir (número
+  que não dá para ler fica de fora; ele avisa)
 
 O bot responde com o resumo. Responda **SIM** para gravar ou **NÃO** para cancelar.
+Errou alguma coisa? Responda corrigindo: `não, foram 11` · `é a 132` · `foi ontem`.
+Se o brinco não existir, ele sugere os parecidos (ex.: `1311` → `131`).
+
+Todo dia às 06:30 (mude em `DAILY_AT`) o bot manda na conversa "Você" o **resumo da manhã**:
+manejos do dia, leitões para vacinar, partos da semana, tarefas, contas que vencem e o que está
+acabando no estoque. Esse resumo não é apagado sozinho.
 Depois do SIM, o bot **apaga a conversa do lançamento** (sua mensagem, o resumo e o "sim") e deixa
 só o ✅. Depois do NÃO, apaga tudo. Perguntas e respostas ficam. Para desligar: `CLEAN=0` no `.env`.
 
 Qualquer outra coisa (preço do suíno, clima, uma conta, dúvida de manejo) o bot responde com o
 Gemini, pesquisando na internet quando precisa. Ele não indica remédio nem dose: isso é com o veterinário.
+
+As mensagens `Closing session: SessionEntry {...}` que apareciam no Termux são da criptografia do
+WhatsApp (normais, não são erro). Agora ficam escondidas; `QUIET=0` no `.env` mostra de novo.
 
 ## Manter rodando
 

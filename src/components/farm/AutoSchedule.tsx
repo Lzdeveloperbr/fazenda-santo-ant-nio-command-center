@@ -36,6 +36,7 @@ import {
   QuickMaternityMove,
 } from "@/components/farm/QuickCycleActions";
 import { BulkIron } from "@/components/farm/BulkIron";
+import { groupByTitle } from "@/lib/farm/schedule-blocks";
 import {
   autoSchedule,
   isMaternityPen,
@@ -142,6 +143,7 @@ export function AutoSchedule({
   const pens = useQuery({ ...pensQuery, retry: false });
   const [busy, setBusy] = useState<string | null>(null);
   const [showNext, setShowNext] = useState(false);
+  const [open, setOpen] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
   const today = todayISO();
   const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
@@ -159,30 +161,14 @@ export function AutoSchedule({
   })
     .filter((i) => !only || i.href === only)
     .filter((i) => !home || i.shortcut?.fluxo !== "desmame");
-  const upcoming = home ? items.filter((i) => i.status === "proximo") : [];
-  const shown = home && !showNext ? items.filter((i) => i.status !== "proximo") : items;
+  const due = items.filter((i) => i.status !== "proximo");
+  const upcoming = items.filter((i) => i.status === "proximo");
   const canWrite = perms ? perms.canWrite : false;
+  // Vacina/medicação só pode ser marcada com protocolo validado do veterinário.
   const canRecord = (i: AutoItem) => canRecordScheduledAction(i.action, protos.data ?? []);
-  const visible = showAll ? shown : shown.slice(0, 6);
-
-  // Mesmo manejo vencido em várias porcas/leitegadas: um toque para todas.
-  const groups = canWrite
-    ? [
-        ...items
-          // ferro já tem o "Já dei ferro em todos"
-          .filter(
-            (i) =>
-              i.action && canRecord(i) &&
-              i.status !== "proximo" &&
-              !(i.action.type === "litter" && i.action.kind === "ferro"),
-          )
-          .reduce(
-            (m, i) => m.set(i.title, [...(m.get(i.title) ?? []), i]),
-            new Map<string, AutoItem[]>(),
-          )
-          .entries(),
-      ].filter(([, list]) => list.length > 1)
-    : [];
+  // Um bloco por manejo (ferro, vermífugo, levar para a maternidade...), com as porcas embaixo.
+  const blocks = groupByTitle(due);
+  const visibleBlocks = showAll ? blocks : blocks.slice(0, 6);
 
   const doneAll = async (title: string, list: AutoItem[]) => {
     if (
@@ -215,7 +201,12 @@ export function AutoSchedule({
 
   const done = async (i: AutoItem) => {
     if (!i.action || !canRecord(i)) return;
-    if (!window.confirm(`Confirmar que "${i.title}" realmente foi realizado hoje em ${i.who}? Não registre apenas por estar na data prevista.`)) return;
+    if (
+      !window.confirm(
+        `Confirmar que "${i.title}" realmente foi realizado hoje em ${i.who}? Não registre apenas por estar na data prevista.`,
+      )
+    )
+      return;
     setBusy(i.id);
     const { error } = await markDone(i.action, today);
     setBusy(null);
@@ -231,6 +222,52 @@ export function AutoSchedule({
     ]);
   };
 
+  const hasButton = (i: AutoItem) =>
+    canWrite &&
+    ((!!i.action && canRecord(i) && i.status !== "proximo") ||
+      showShortcut(i) ||
+      ((!!i.diagnose || !!i.heat || !!i.move) && i.status !== "proximo"));
+  const buttons = (i: AutoItem) =>
+    canWrite && (
+      <>
+        {i.diagnose && i.status !== "proximo" && <QuickDiagnosis {...i.diagnose} who={i.who} />}
+        {i.heat && i.status !== "proximo" && <QuickHeatCheck {...i.heat} who={i.who} />}
+        {i.move && i.status !== "proximo" && (
+          <QuickMaternityMove sowId={i.move.sowId} who={i.who} />
+        )}
+        {showShortcut(i) && (
+          <Link
+            to="/manejo-guiado"
+            search={i.shortcut as never}
+            className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
+            aria-label={`${SHORT[i.shortcut.fluxo]}: ${i.who}`}
+          >
+            {i.shortcut.fluxo === "cobertura" ? (
+              <HeartHandshake className="h-3.5 w-3.5" />
+            ) : i.shortcut.fluxo === "parto" ? (
+              <Baby className="h-3.5 w-3.5" />
+            ) : (
+              <PackageCheck className="h-3.5 w-3.5" />
+            )}
+            {SHORT[i.shortcut.fluxo]}
+          </Link>
+        )}
+        {i.action && canRecord(i) && i.status !== "proximo" && (
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() => void done(i)}
+            disabled={busy === i.id}
+            className="flex h-auto shrink-0 items-center gap-1 rounded-lg border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
+            aria-label={`Marcar feito: ${i.title}, ${i.who}`}
+          >
+            <Check className="h-3.5 w-3.5" />
+            Feito
+          </Button>
+        )}
+      </>
+    );
+
   return (
     <section className="border-y border-border py-4">
       <div className="flex items-start gap-3">
@@ -238,9 +275,7 @@ export function AutoSchedule({
           <CalendarCheck2 className="h-5 w-5" />
         </span>
         <div>
-          <h2 className="text-base font-bold">
-            {home ? "Operação de hoje" : "Próximos manejos"}
-          </h2>
+          <h2 className="text-base font-bold">{home ? "Operação de hoje" : "Manejos do dia"}</h2>
           <p className="text-xs text-muted-foreground">
             {home
               ? "Coberturas, partos e protocolos da granja."
@@ -253,108 +288,157 @@ export function AutoSchedule({
           <BulkIron compact />
         </div>
       )}
-      {groups.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {groups.map(([title, list]) => (
-            <Button variant="outline"
-              key={title}
-              type="button"
-              onClick={() => void doneAll(title, list)}
-              disabled={busy === `all-${title}`}
-              className="flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
-            >
-              <CheckCheck className="h-4 w-4" />
-              {title}: feito em todas ({list.length})
-            </Button>
-          ))}
-        </div>
-      )}
-      {shown.length === 0 ? (
+      {blocks.length === 0 ? (
         <p className="mt-4 rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
           {home
             ? "Nenhum manejo previsto para hoje ou atrasado nesta janela."
-            : "Nenhum manejo nos próximos 14 dias. Registre uma cobertura ou um parto e as datas aparecem aqui sozinhas."}
+            : "Nada atrasado nem para hoje neste setor."}
         </p>
       ) : (
-        <ul className="mt-4 divide-y">
-          {visible.map((i) => (
-            <li key={i.id} className="flex flex-wrap items-center gap-2 py-1 sm:flex-nowrap">
-              <Link
-                to={i.href}
-                className="flex min-w-0 flex-1 items-center gap-3 py-3 hover:bg-muted/40"
-              >
-                <div className="w-16 shrink-0 text-center">
-                  <p className="font-mono text-sm font-bold">{fmtDate(i.date).slice(0, 5)}</p>
-                  <span
-                    className={`mt-1 inline-block rounded-full border px-2 text-[10px] font-semibold ${TONE[i.status]}`}
+        <ul className="mt-4 space-y-3">
+          {visibleBlocks.map((b) => {
+            // ferro já tem o "Já dei ferro em todos"
+            const bulk = canWrite
+              ? b.items.filter(
+                  (i) =>
+                    i.action &&
+                    canRecord(i) &&
+                    !(i.action.type === "litter" && i.action.kind === "ferro"),
+                )
+              : [];
+            return (
+              <li key={b.title} className="rounded-xl border p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold">
+                      {b.title}
+                      <span className="rounded-full bg-muted px-2 text-xs font-semibold text-muted-foreground">
+                        {b.items.length}
+                      </span>
+                      {b.late > 0 && (
+                        <span
+                          className={`rounded-full border px-2 text-[10px] font-semibold ${TONE.atrasado}`}
+                        >
+                          {b.late === b.items.length ? "Atrasado" : `${b.late} atrasado(s)`}
+                        </span>
+                      )}
+                    </p>
+                    {b.detail && <p className="mt-0.5 text-xs text-muted-foreground">{b.detail}</p>}
+                  </div>
+                </div>
+                <ul className="mt-2 space-y-1.5">
+                  {(b.items.length > 4 && !open.has(b.title) ? b.items.slice(0, 3) : b.items).map(
+                    (i) => (
+                      <li
+                        key={i.id}
+                        className="flex items-center gap-2 rounded-lg bg-muted/40 px-2.5 py-1.5"
+                      >
+                        <Link to={i.href} className="min-w-0 flex-1 py-0.5">
+                          <span className="text-sm font-semibold">{i.who}</span>
+                          <span
+                            className={`text-xs ${i.status === "atrasado" ? "text-destructive" : "text-muted-foreground"}`}
+                          >
+                            {" · "}
+                            {i.status === "hoje" ? "hoje" : fmtDate(i.date).slice(0, 5)}
+                          </span>
+                          {!b.detail && (
+                            <span className="block text-xs text-muted-foreground">{i.detail}</span>
+                          )}
+                          {i.action && !canRecord(i) && (
+                            <span className="block text-[11px] font-medium text-warn">
+                              Referência · validar protocolo antes da aplicação
+                            </span>
+                          )}
+                        </Link>
+                        {hasButton(i) ? (
+                          buttons(i)
+                        ) : (
+                          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        )}
+                      </li>
+                    ),
+                  )}
+                </ul>
+                {b.items.length > 4 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpen((o) => {
+                        const n = new Set(o);
+                        if (n.has(b.title)) n.delete(b.title);
+                        else n.add(b.title);
+                        return n;
+                      })
+                    }
+                    className="mt-1.5 w-full rounded-lg py-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted/50"
                   >
-                    {LABEL[i.status]}
-                  </span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">{i.title}</p>
-                  {i.action && !canRecord(i) && <p className="text-[11px] font-medium text-warn">Referência · validar protocolo antes da aplicação</p>}
-                  <p className="text-xs text-muted-foreground">
-                    {i.who} · {i.detail}
-                  </p>
-                </div>
-                {!(i.action && i.status !== "proximo" && canWrite) &&
-                  !(showShortcut(i) && canWrite) &&
-                  !((i.diagnose || i.heat || i.move) && i.status !== "proximo" && canWrite) && (
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  )}
-              </Link>
-              {i.diagnose && i.status !== "proximo" && canWrite && (
-                <QuickDiagnosis {...i.diagnose} who={i.who} />
-              )}
-              {i.heat && i.status !== "proximo" && canWrite && (
-                <QuickHeatCheck {...i.heat} who={i.who} />
-              )}
-              {i.move && i.status !== "proximo" && canWrite && (
-                <QuickMaternityMove sowId={i.move.sowId} who={i.who} />
-              )}
-              {showShortcut(i) && canWrite && (
-                <Link
-                  to="/manejo-guiado"
-                  search={i.shortcut as never}
-                  className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
-                  aria-label={`${SHORT[i.shortcut.fluxo]}: ${i.who}`}
-                >
-                  {i.shortcut.fluxo === "cobertura" ? (
-                    <HeartHandshake className="h-3.5 w-3.5" />
-                  ) : i.shortcut.fluxo === "parto" ? (
-                    <Baby className="h-3.5 w-3.5" />
-                  ) : (
-                    <PackageCheck className="h-3.5 w-3.5" />
-                  )}
-                  {SHORT[i.shortcut.fluxo]}
-                </Link>
-              )}
-              {i.action && canRecord(i) && i.status !== "proximo" && canWrite && (
-                <Button variant="outline"
-                  type="button"
-                  onClick={() => void done(i)}
-                  disabled={busy === i.id}
-                  className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
-                  aria-label={`Marcar feito: ${i.title}, ${i.who}`}
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  Feito
-                </Button>
-              )}
-            </li>
-          ))}
+                    {open.has(b.title) ? "Mostrar menos" : `Ver mais ${b.items.length - 3}`}
+                  </button>
+                )}
+                {bulk.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => void doneAll(b.title, bulk)}
+                    disabled={busy === `all-${b.title}`}
+                    className="mt-2 flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/5 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
+                  >
+                    <CheckCheck className="h-4 w-4" />
+                    Feito em todas ({bulk.length})
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
-      {shown.length > 6 && <Button variant="ghost" className="mt-2 w-full" onClick={() => setShowAll(!showAll)}>{showAll ? "Mostrar menos" : `Ver todos (${shown.length})`}</Button>}
-      {home && upcoming.length > 0 && (
-        <Button variant="outline"
-          type="button"
-          onClick={() => setShowNext(!showNext)}
-          className="mt-3 w-full rounded-xl border py-2.5 text-sm font-semibold text-muted-foreground hover:bg-muted/50"
-        >
-          {showNext ? "Esconder os próximos dias" : `Ver os próximos dias (${upcoming.length})`}
+      {blocks.length > 6 && (
+        <Button variant="ghost" className="mt-2 w-full" onClick={() => setShowAll(!showAll)}>
+          {showAll ? "Mostrar menos" : `Ver todos (${blocks.length})`}
         </Button>
+      )}
+      {upcoming.length > 0 && (
+        <>
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() => setShowNext(!showNext)}
+            aria-expanded={showNext}
+            className="mt-3 h-auto w-full rounded-xl py-2.5 text-sm font-semibold text-muted-foreground hover:bg-muted/50"
+          >
+            {showNext ? "Esconder os próximos dias" : `Ver os próximos dias (${upcoming.length})`}
+          </Button>
+          {showNext && (
+            <ul className="mt-2 divide-y">
+              {upcoming.map((i) => (
+                <li key={i.id} className="flex items-center gap-2">
+                  <Link
+                    to={i.href}
+                    className="flex min-w-0 flex-1 items-center gap-3 py-2.5 hover:bg-muted/40"
+                  >
+                    <div className="w-14 shrink-0 text-center">
+                      <p className="font-mono text-sm font-bold">{fmtDate(i.date).slice(0, 5)}</p>
+                      <span
+                        className={`mt-0.5 inline-block rounded-full border px-1.5 text-[10px] font-semibold ${TONE[i.status]}`}
+                      >
+                        {LABEL[i.status]}
+                      </span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold">{i.title}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {i.who} · {i.detail}
+                      </p>
+                    </div>
+                    {!(showShortcut(i) && canWrite) && (
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    )}
+                  </Link>
+                  {showShortcut(i) && canWrite && buttons(i)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </section>
   );

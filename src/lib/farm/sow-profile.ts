@@ -59,6 +59,9 @@ export type SituationResult = {
   condition: string | null;
 };
 
+/** 2026-12-03 → 03/12/2026, para o motivo ficar no formato da granja. */
+const br = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+
 const latest = <T>(items: T[], date: (x: T) => string) =>
   [...items].sort((a, b) => date(b).localeCompare(date(a)))[0];
 
@@ -85,7 +88,10 @@ export function sowSituation(
   const counted = litters.filter((l) => l.status !== "cancelada");
   const nursing = counted.find((l) => l.status === "maternidade");
   if (nursing)
-    return r("em_lactacao", `Parto em ${nursing.farrowing_date}, leitegada ainda em maternidade.`);
+    return r(
+      "em_lactacao",
+      `Parto em ${br(nursing.farrowing_date)}, leitegada ainda em maternidade.`,
+    );
 
   const active = breedings.find((b) => b.cycle_status === "ativo");
   if (active) {
@@ -104,7 +110,7 @@ export function sowSituation(
       return r("gestante", `Diagnóstico positivo; dia ${day} de gestação.`);
     return r(
       "inseminada",
-      `Cobertura em ${active.breeding_date} (dia ${day}); diagnóstico ainda não positivo.`,
+      `Cobertura em ${br(active.breeding_date)} (dia ${day}); diagnóstico ainda não positivo.`,
     );
   }
 
@@ -113,15 +119,17 @@ export function sowSituation(
   const weanedAfterBreeding =
     lastLitter?.weaning_date &&
     (!lastBreeding || lastLitter.weaning_date >= lastBreeding.breeding_date);
-  if (lastBreeding && lastBreeding.cycle_status === "retorno" && !weanedAfterBreeding)
+  if (lastBreeding && lastBreeding.cycle_status === "retorno" && !weanedAfterBreeding) {
+    const heat = lastBreeding.closed_at ?? lastBreeding.heat_check_date;
     return r(
       "cio_identificado",
-      `Retorno ao cio em ${lastBreeding.closed_at ?? lastBreeding.heat_check_date ?? "data não informada"}; sem nova cobertura.`,
+      `Retorno ao cio em ${heat ? br(heat) : "data não informada"}; sem nova cobertura.`,
     );
+  }
   if (weanedAfterBreeding)
     return r(
       "desmamada",
-      `Desmame em ${lastLitter!.weaning_date}; sem cobertura registrada depois.`,
+      `Desmame em ${br(lastLitter!.weaning_date!)}; sem cobertura registrada depois.`,
     );
 
   if (counted.length === 0 && (sow.category === "leitoa" || sow.category === "em_preparacao"))
@@ -271,8 +279,19 @@ export function buildSowTimeline(input: {
   vaccines: { vaccination_date: string; vaccine_name: string; created_at: string }[];
   medications: { administration_start: string; product_name: string; created_at: string }[];
   labels: { sowEvent: Record<string, string>; litterEvent: Record<string, string> };
-  heats?: { started_at: string; ended_at: string | null; intensity: string | null; created_at: string }[];
-  conditions?: { record_date: string; body_condition_score: number | null; feed_kg_day: number | null; backfat_mm: number | null; created_at: string }[];
+  heats?: {
+    started_at: string;
+    ended_at: string | null;
+    intensity: string | null;
+    created_at: string;
+  }[];
+  conditions?: {
+    record_date: string;
+    body_condition_score: number | null;
+    feed_kg_day: number | null;
+    backfat_mm: number | null;
+    created_at: string;
+  }[];
 }): TimelineItem[] {
   const out: TimelineItem[] = [];
   const ts = (c: string) => Date.parse(c) || 0;
@@ -355,8 +374,33 @@ export function buildSowTimeline(input: {
       title: `Medicamento: ${m.product_name}`,
     });
   for (const h of input.heats ?? [])
-    out.push({ date: h.started_at.slice(0, 10), kind: "cio", order: ts(h.created_at), title: h.ended_at ? "Cio observado" : "Cio observado (sem término registrado)", detail: [h.intensity && `Intensidade ${h.intensity}`, h.ended_at && `Término ${h.ended_at.slice(0, 10).split("-").reverse().join("/")}`].filter(Boolean).join(" · ") || undefined });
+    out.push({
+      date: h.started_at.slice(0, 10),
+      kind: "cio",
+      order: ts(h.created_at),
+      title: h.ended_at ? "Cio observado" : "Cio observado (sem término registrado)",
+      detail:
+        [
+          h.intensity && `Intensidade ${h.intensity}`,
+          h.ended_at && `Término ${h.ended_at.slice(0, 10).split("-").reverse().join("/")}`,
+        ]
+          .filter(Boolean)
+          .join(" · ") || undefined,
+    });
   for (const c of input.conditions ?? [])
-    out.push({ date: c.record_date, kind: "condicao", order: ts(c.created_at), title: "Condição corporal / alimentação", detail: [c.body_condition_score !== null && `Escore ${c.body_condition_score}`, c.backfat_mm !== null && `Toucinho ${c.backfat_mm} mm`, c.feed_kg_day !== null && `${c.feed_kg_day} kg/dia`].filter(Boolean).join(" · ") || undefined });
+    out.push({
+      date: c.record_date,
+      kind: "condicao",
+      order: ts(c.created_at),
+      title: "Condição corporal / alimentação",
+      detail:
+        [
+          c.body_condition_score !== null && `Escore ${c.body_condition_score}`,
+          c.backfat_mm !== null && `Toucinho ${c.backfat_mm} mm`,
+          c.feed_kg_day !== null && `${c.feed_kg_day} kg/dia`,
+        ]
+          .filter(Boolean)
+          .join(" · ") || undefined,
+    });
   return out.sort((a, b) => b.date.localeCompare(a.date) || b.order - a.order);
 }

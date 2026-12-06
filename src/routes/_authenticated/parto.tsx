@@ -297,9 +297,25 @@ function Parto() {
                     </span>
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {l.born_alive} vivos · {l.stillborn} natimortos
-                    {l.mummified ? ` · ${l.mummified} mumificados` : ""} · {l.deaths} mortes ·{" "}
-                    <b className="text-foreground">{livePiglets(l)} vivos agora</b>
+                    {l.born_alive} {l.born_alive === 1 ? "vivo" : "vivos"} · {l.stillborn}{" "}
+                    {l.stillborn === 1 ? "natimorto" : "natimortos"}
+                    {l.mummified ? ` · ${l.mummified} mumificados` : ""} · {l.deaths}{" "}
+                    {l.deaths === 1 ? "morte" : "mortes"}
+                    {/* Depois do desmame os leitões saíram da porca: mostra o desmame, não "0 vivos". */}
+                    {l.status === "maternidade" ? (
+                      <>
+                        {" · "}
+                        <b className="text-foreground">{livePiglets(l)} vivos agora</b>
+                      </>
+                    ) : l.weaning_date ? (
+                      <>
+                        {" · "}
+                        <b className="text-foreground">
+                          {l.weaned != null ? `${l.weaned} desmamados` : "Desmamada"} em{" "}
+                          {fmtDate(l.weaning_date)}
+                        </b>
+                      </>
+                    ) : null}
                   </p>
                 </div>
                 {l.status === "maternidade" && livePiglets(l) > 0 && (

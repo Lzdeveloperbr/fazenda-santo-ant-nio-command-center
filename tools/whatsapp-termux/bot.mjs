@@ -5,6 +5,8 @@
 //  - Repassa ao bot do site só: o que você escreve na conversa "Você" (mensagem para mim)
 //    e o que os números de ALLOWED mandam para você. Nenhuma outra conversa sai do celular.
 //  - O site entende (regras + IA), responde o resumo e só grava depois do "SIM".
+//  - Texto, áudio e foto (página do caderno vira lançamento para conferir).
+//  - Todo dia no horário de DAILY_AT manda o resumo da manhã na conversa "Você".
 //
 // Atenção: o Baileys não é oficial do WhatsApp. O WhatsApp pode bloquear números que usam
 // automação não oficial. Use com moderação e por sua conta.
@@ -19,7 +21,7 @@ import makeWASocket, {
   useMultiFileAuthState,
 } from "baileys";
 import pino from "pino";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,6 +38,21 @@ function loadEnv() {
   }
 }
 loadEnv();
+
+// A biblioteca de criptografia do WhatsApp (libsignal) escreve direto no console a cada troca
+// de sessão ("Closing session: SessionEntry {...}"). É normal e não é erro: escondemos esse
+// barulho da tela e do bot.log. QUIET=0 no .env mostra tudo (para investigar problema).
+if (String(process.env.QUIET ?? "1") !== "0") {
+  const NOISE =
+    /^(Closing (?:open |stale open )?session|Opening session|Removing old closed session|Decrypted message with closed session|Session (?:error|already (?:closed|open))|Failed to decrypt|Bad MAC|Migrating session|V1 session storage migration)/i;
+  for (const k of ["log", "info", "warn", "error", "debug"]) {
+    const orig = console[k].bind(console);
+    console[k] = (...a) => {
+      if (typeof a[0] === "string" && NOISE.test(a[0].trim())) return;
+      orig(...a);
+    };
+  }
+}
 
 const digits = (s) => String(s ?? "").replace(/\D/g, "");
 /** Celular brasileiro com e sem o 9 extra. */
@@ -63,6 +80,20 @@ const CFG = {
   clean: String(process.env.CLEAN ?? "1") !== "0",
   /** Minutos até apagar perguntas e respostas (0 = não apaga). */
   answerTtl: Math.max(0, Number(process.env.ANSWER_TTL ?? "10") || 0),
+  /** Horário (HH:MM) do resumo da manhã na conversa "Você"; 0 = não manda. */
+  dailyAt: (() => {
+    const v = String(process.env.DAILY_AT ?? "06:30").trim();
+    if (v === "0" || v === "" || /^(nao|não|off)$/i.test(v)) return "";
+    const m = v.match(/^(\d{1,2})(?:[:h](\d{2}))?$/i);
+    if (!m || Number(m[1]) > 23 || Number(m[2] ?? 0) > 59) return "06:30";
+    return `${m[1].padStart(2, "0")}:${m[2] ?? "00"}`;
+  })(),
+  /** Outros números que também recebem o resumo da manhã (só vale para quem está em ALLOWED). */
+  dailyTo: String(process.env.DAILY_TO ?? "")
+    .split(",")
+    .map(digits)
+    .filter(Boolean),
+  tz: String(process.env.TZ_NAME ?? "America/Sao_Paulo").trim(),
 };
 
 function fail(msg) {
@@ -121,6 +152,7 @@ async function forward(payload) {
 
 // ---------- WhatsApp ----------
 const BOT_TAG = "🐷 *Bot da granja*";
+const MAX_PHOTO = 8 * 1024 * 1024;
 const STARTED_AT = Math.floor(Date.now() / 1000);
 const sentByBot = new Set();
 const remember = (id) => {
@@ -198,8 +230,34 @@ async function onMessage(sock, m) {
   const text = content?.conversation ?? content?.extendedTextMessage?.text ?? "";
   if (text.startsWith(BOT_TAG)) return; // resposta do próprio bot
   const audio = content?.audioMessage;
+  const image = content?.imageMessage;
   let payload;
-  if (audio) {
+  if (image) {
+    const fl = image.fileLength;
+    const size = fl && typeof fl === "object" ? (fl.toNumber?.() ?? Number(fl.low)) : Number(fl ?? 0);
+    if (size > MAX_PHOTO) {
+      await reply(sock, chat, m, "Foto muito grande. Mande uma foto normal (não como documento), por favor.");
+      return;
+    }
+    const buf = await downloadMediaMessage(
+      m,
+      "buffer",
+      {},
+      { logger: log, reuploadRequest: sock.updateMediaMessage },
+    );
+    if (buf.length > MAX_PHOTO) {
+      await reply(sock, chat, m, "Foto muito grande. Mande uma foto normal (não como documento), por favor.");
+      return;
+    }
+    payload = {
+      from,
+      id: m.key.id,
+      type: "image",
+      image_base64: buf.toString("base64"),
+      mime: image.mimetype || "image/jpeg",
+      caption: image.caption ?? "",
+    };
+  } else if (audio) {
     if ((audio.seconds ?? 0) > 180) {
       await reply(sock, chat, m, "Áudio muito longo. Mande até 3 minutos, por favor.");
       return;
@@ -223,7 +281,9 @@ async function onMessage(sock, m) {
     payload = { from, id: m.key.id, type: "other" };
   }
 
-  say(`📩 ${isSelf ? "Você" : "+" + from}: ${audio ? "🎤 áudio" : text.slice(0, 80)}`);
+  say(
+    `📩 ${isSelf ? "Você" : "+" + from}: ${image ? `📷 foto ${(image.caption ?? "").slice(0, 60)}` : audio ? "🎤 áudio" : text.slice(0, 80)}`,
+  );
   if (!isSelf) await sock.readMessages([m.key]).catch(() => {});
   await sock.sendPresenceUpdate("composing", chat).catch(() => {});
   const { replies, state } = await forward(payload);
@@ -278,6 +338,77 @@ async function reply(sock, chat, quoted, text) {
   remember(sent?.key?.id);
   say(`↪️  ${text.split("\n")[0].slice(0, 80)}`);
   return sent?.key;
+}
+
+// ---------- resumo da manhã ----------
+// Uma vez por dia, a partir de DAILY_AT (até 4 h depois, se o celular estava desligado),
+// pede ao site o "resumo da manhã" e manda na conversa "Você" (e para DAILY_TO).
+// O site também não repete: cada dia tem um id único.
+const DAILY_FILE = join(HERE, ".daily");
+function nowParts() {
+  let parts;
+  try {
+    parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: CFG.tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date());
+  } catch {
+    parts = new Intl.DateTimeFormat("en-GB", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date());
+  }
+  const g = (t) => parts.find((p) => p.type === t)?.value ?? "00";
+  return { day: `${g("year")}-${g("month")}-${g("day")}`, minutes: Number(g("hour")) * 60 + Number(g("minute")) };
+}
+let dailyBusy = false;
+let dailyRetryAt = 0;
+async function dailyTick() {
+  if (!CFG.dailyAt || dailyBusy || !current?.user || Date.now() < dailyRetryAt) return;
+  const { day, minutes } = nowParts();
+  const [h, mi] = CFG.dailyAt.split(":").map(Number);
+  const start = h * 60 + mi;
+  if (minutes < start || minutes > start + 240) return;
+  const last = existsSync(DAILY_FILE) ? readFileSync(DAILY_FILE, "utf8").trim() : "";
+  if (last === day) return;
+  dailyBusy = true;
+  try {
+    const sock = current;
+    // Só números liberados em ALLOWED recebem (além de você).
+    const others = CFG.dailyTo.filter((n) => CFG.allowed.has(n) && !variants(CFG.phone).includes(n));
+    let reached = false;
+    for (const n of [CFG.phone, ...others]) {
+      const { replies, state } = await forward({ from: n, id: `daily-${day}-${n}`, type: "text", text: "resumo da manhã" });
+      if (state === "error") continue;
+      reached = true;
+      if (!replies.length) continue;
+      let chat = "";
+      if (n === CFG.phone) chat = jidNormalizedUser(sock.user.id);
+      else {
+        const [hit] = await sock.onWhatsApp(n).catch(() => []);
+        chat = hit?.exists ? hit.jid : "";
+      }
+      if (!chat) continue;
+      for (const r of replies) await reply(sock, chat, null, r); // este não é apagado sozinho
+      say(`☀️ Resumo da manhã enviado para ${n === CFG.phone ? "você" : "+" + n}.`);
+    }
+    if (reached) writeFileSync(DAILY_FILE, day);
+    else dailyRetryAt = Date.now() + 15 * 60_000; // site fora do ar: tenta de novo em 15 min
+  } catch (e) {
+    dailyRetryAt = Date.now() + 15 * 60_000;
+    say("Resumo da manhã falhou:", e?.message ?? e);
+  } finally {
+    dailyBusy = false;
+  }
 }
 
 async function start() {
@@ -344,4 +475,8 @@ export { onMessage };
 if (process.env.FSA_NO_START !== "1") {
   say("Iniciando a ponte do WhatsApp da Fazenda Santo Antônio…");
   start();
+  if (CFG.dailyAt) {
+    say(`☀️ Resumo da manhã todo dia às ${CFG.dailyAt} (DAILY_AT=0 no .env desliga).`);
+    setInterval(() => dailyTick().catch(() => {}), 60_000);
+  }
 }

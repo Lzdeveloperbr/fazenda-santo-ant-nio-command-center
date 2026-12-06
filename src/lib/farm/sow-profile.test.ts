@@ -59,6 +59,31 @@ describe("sowSituation", () => {
       ).key,
     ).toBe("em_lactacao");
   });
+  it("o motivo mostra as datas no formato dia/mês/ano", () => {
+    const nursing = litter({
+      farrowing_date: "2026-11-20",
+      status: "maternidade",
+      weaning_date: null,
+    });
+    expect(sowSituation({ status: "lactante" }, [], [nursing], S, T).reason).toBe(
+      "Parto em 20/11/2026, leitegada ainda em maternidade.",
+    );
+    expect(sowSituation({ status: "coberta" }, [cycle()], [], S, T).reason).toContain(
+      "Cobertura em 01/10/2026",
+    );
+    expect(sowSituation({ status: "vazia" }, [], [litter()], S, T).reason).toContain(
+      "Desmame em 22/06/2026",
+    );
+    expect(
+      sowSituation(
+        { status: "vazia" },
+        [cycle({ cycle_status: "retorno", closed_at: "2026-10-22T10:00:00Z" })],
+        [],
+        S,
+        T,
+      ).reason,
+    ).toContain("Retorno ao cio em 22/10/2026");
+  });
   it("ciclo ativo: coberta, gestante, pré-parto e maternidade configurada", () => {
     expect(
       sowSituation({ status: "coberta" }, [cycle({ breeding_date: "2026-11-10" })], [], S, T).key,

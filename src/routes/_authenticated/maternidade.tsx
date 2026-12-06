@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ClipboardList, History, Stethoscope, AlertTriangle, AlertCircle, Info, CheckCircle2 } from "lucide-react";
+import { ClipboardList, History, Stethoscope, AlertTriangle, AlertCircle, Info, CheckCircle2, ChevronDown, Search } from "lucide-react";
 import { litterAlerts, daysSince, type LitterAlert } from "@/lib/farm/litter-alerts";
 import { supabase } from "@/integrations/supabase/client";
 import { sowsQuery, littersQuery, litterEventsQuery, pensQuery, pigletsQuery, livePiglets, fmtDate, todayISO, LITTER_EVENT_LABEL, type Litter, type LitterEvent } from "@/lib/farm";
@@ -39,6 +39,7 @@ function Maternidade() {
   const sows = useQuery(sowsQuery);
   const litters = useQuery(littersQuery);
   const events = useQuery(litterEventsQuery);
+  const [q, setQ] = useState("");
   const active = (litters.data ?? []).filter((l) => l.status === "maternidade");
   const recentWeaned = (litters.data ?? []).filter((l) => l.status === "desmamada").sort((a, b) => (b.weaning_date ?? "").localeCompare(a.weaning_date ?? "")).slice(0, 6);
   const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
@@ -47,41 +48,64 @@ function Maternidade() {
   const ageGroups = useMemo(() => {
     const groups = [{ faixa: "0–7 dias", total: 0 }, { faixa: "8–14 dias", total: 0 }, { faixa: "15–21 dias", total: 0 }, { faixa: "22+ dias", total: 0 }];
     for (const l of active) {
-      const age = Math.max(0, Math.floor((Date.now() - new Date(l.farrowing_date + "T12:00:00").getTime()) / 86400000));
+      const age = daysSince(l.farrowing_date);
       const index = age <= 7 ? 0 : age <= 14 ? 1 : age <= 21 ? 2 : 3;
       groups[index]!.total += livePiglets(l);
     }
     return groups;
   }, [active]);
 
+  const shownLitters = q.trim() ? active.filter((l) => tag(l.sow_id).toLowerCase().includes(q.trim().toLowerCase())) : active;
+
   return (
     <div className="space-y-6">
       <SectionTitle kicker="Central da maternidade" title="Leitegadas ativas" action={<Link to="/farmacia-ai"><Button variant="outline" size="sm"><Stethoscope className="mr-2 h-4 w-4" />Tratamentos</Button></Link>} />
-      <div className="grid items-start gap-6 xl:grid-cols-[1.3fr_1fr]"><AutoSchedule only="/maternidade" /><div className="min-w-0"><WeatherPanel compact /><ThermalReference compact /></div></div>
       <div className="grid grid-cols-3 gap-3">
         <Stat label="Leitegadas" v={active.length} />
         <Stat label="Leitões vivos" v={total} tone="text-ok-glow" />
         <Stat label="Mortes registradas" v={active.reduce((a, l) => a + l.deaths, 0)} tone="text-destructive" />
       </div>
 
-      {!litters.isLoading && active.length > 0 && <div className="grid gap-4 lg:grid-cols-5">
-        <section className="panel p-4 sm:p-5 lg:col-span-2">
-          <SectionTitle kicker="Distribuição etária" title="Leitões por idade" />
-          <p className="mb-2 text-xs text-muted-foreground">Quantidade de leitões vivos por faixa de dias desde o parto.</p>
-          <div className="h-56"><ResponsiveContainer width="100%" height="100%"><BarChart data={ageGroups} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}><CartesianGrid stroke="var(--border)" vertical={false} strokeDasharray="4 5" /><XAxis dataKey="faixa" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} /><YAxis allowDecimals={false} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} /><Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 12 }} /><Bar dataKey="total" name="Leitões vivos" fill="var(--ok)" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer></div>
-        </section>
-        <section className="panel overflow-hidden lg:col-span-3">
-          <div className="flex items-center gap-2 border-b border-border px-4 py-4"><ClipboardList className="h-4 w-4 text-muted-foreground" /><div><h2 className="text-sm font-semibold">Resumo das leitegadas</h2><p className="text-xs text-muted-foreground">Conferência rápida da maternidade</p></div></div>
-          <div className="overflow-x-auto"><table className="w-full min-w-[570px] text-sm"><thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3 font-medium">Matriz</th><th className="px-3 py-3 font-medium">Parto</th><th className="px-3 py-3 font-medium">Dias</th><th className="px-3 py-3 font-medium">Nascidos vivos</th><th className="px-3 py-3 font-medium">Mortes</th><th className="px-3 py-3 font-medium">Vivos agora</th></tr></thead><tbody className="divide-y divide-border">{active.map((l) => { const days = Math.max(0, Math.floor((Date.now() - new Date(l.farrowing_date + "T12:00:00").getTime()) / 86400000)); return <tr key={l.id}><td className="px-4 py-3 font-mono font-semibold">{tag(l.sow_id)}</td><td className="px-3 py-3 font-mono text-xs">{fmtDate(l.farrowing_date)}</td><td className="px-3 py-3 font-mono">{days}</td><td className="px-3 py-3 font-mono">{l.born_alive}</td><td className="px-3 py-3 font-mono">{l.deaths}</td><td className="px-3 py-3 font-mono font-semibold">{livePiglets(l)}</td></tr>; })}</tbody></table></div>
-        </section>
-      </div>}
-
-      {!litters.isLoading && active.length > 0 && <Diagnosis active={active} tag={tag} />}
-
+      {/* As leitegadas vêm primeiro: é aqui que se lança morte, desmame e adoção no dia a dia. */}
       {litters.isLoading ? <p className="label-tech animate-pulse-soft">Carregando…</p> : active.length === 0 ? (
-        <Empty>Nenhuma leitegada na maternidade. Registre um parto em <Link to="/matrizes" className="text-info underline">Matrizes</Link>.</Empty>
+        <Empty>Nenhuma leitegada na maternidade. Registre um parto em <Link to="/parto" className="text-info underline">Registrar parto</Link>.</Empty>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{active.map((l, i) => <LitterCard key={l.id} l={l} tag={tag(l.sow_id)} others={active.filter((o) => o.id !== l.id).map((o) => ({ id: o.id, label: tag(o.sow_id) }))} events={(events.data ?? []).filter((event) => event.litter_id === l.id)} delay={i * 40} onDone={refresh} />)}</div>
+        <section className="space-y-3">
+          {active.length > 4 && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} inputMode="search" placeholder="Achar porca pelo número" aria-label="Achar porca pelo número" className="h-11 pl-9" />
+            </div>
+          )}
+          {shownLitters.length === 0 ? <Empty>Nenhuma porca na maternidade com o número “{q.trim()}”.</Empty> : (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{shownLitters.map((l, i) => <LitterCard key={l.id} l={l} tag={tag(l.sow_id)} others={active.filter((o) => o.id !== l.id).map((o) => ({ id: o.id, label: tag(o.sow_id) }))} events={(events.data ?? []).filter((event) => event.litter_id === l.id)} delay={i * 40} onDone={refresh} />)}</div>
+          )}
+        </section>
+      )}
+
+      <div className="grid items-start gap-6 xl:grid-cols-[1.3fr_1fr]"><AutoSchedule only="/maternidade" /><div className="min-w-0"><WeatherPanel compact /><ThermalReference compact /></div></div>
+
+      {!litters.isLoading && active.length > 0 && (
+        <details className="group panel">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 sm:p-5">
+            <span><span className="block text-base font-bold">Números da maternidade</span><span className="block text-xs text-muted-foreground">Leitões por idade, resumo das leitegadas e pontos de atenção de cada uma.</span></span>
+            <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="space-y-4 border-t p-3 sm:p-4">
+            <div className="grid gap-4 lg:grid-cols-5">
+              <section className="panel p-4 sm:p-5 lg:col-span-2">
+                <SectionTitle kicker="Distribuição etária" title="Leitões por idade" />
+                <p className="mb-2 text-xs text-muted-foreground">Quantidade de leitões vivos por faixa de dias desde o parto.</p>
+                <div className="h-56"><ResponsiveContainer width="100%" height="100%"><BarChart data={ageGroups} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}><CartesianGrid stroke="var(--border)" vertical={false} strokeDasharray="4 5" /><XAxis dataKey="faixa" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} /><YAxis allowDecimals={false} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} /><Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 12 }} /><Bar dataKey="total" name="Leitões vivos" fill="var(--ok)" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer></div>
+              </section>
+              <section className="panel overflow-hidden lg:col-span-3">
+                <div className="flex items-center gap-2 border-b border-border px-4 py-4"><ClipboardList className="h-4 w-4 text-muted-foreground" /><div><h2 className="text-sm font-semibold">Resumo das leitegadas</h2><p className="text-xs text-muted-foreground">Conferência rápida da maternidade</p></div></div>
+                <div className="overflow-x-auto"><table className="w-full min-w-[570px] text-sm"><thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3 font-medium">Matriz</th><th className="px-3 py-3 font-medium">Parto</th><th className="px-3 py-3 font-medium">Dias</th><th className="px-3 py-3 font-medium">Nascidos vivos</th><th className="px-3 py-3 font-medium">Mortes</th><th className="px-3 py-3 font-medium">Vivos agora</th></tr></thead><tbody className="divide-y divide-border">{active.map((l) => { const days = daysSince(l.farrowing_date); return <tr key={l.id}><td className="px-4 py-3 font-mono font-semibold">{tag(l.sow_id)}</td><td className="px-3 py-3 font-mono text-xs">{fmtDate(l.farrowing_date)}</td><td className="px-3 py-3 font-mono">{days}</td><td className="px-3 py-3 font-mono">{l.born_alive}</td><td className="px-3 py-3 font-mono">{l.deaths}</td><td className="px-3 py-3 font-mono font-semibold">{livePiglets(l)}</td></tr>; })}</tbody></table></div>
+              </section>
+            </div>
+            <Diagnosis active={active} tag={tag} />
+          </div>
+        </details>
       )}
 
       {recentWeaned.length > 0 && <section><p className="label-tech mb-3">Desmamadas recentemente</p><div className="panel divide-y">{recentWeaned.map((l) => <div key={l.id} className="flex justify-between gap-3 px-4 py-3 text-sm"><span className="font-mono">{tag(l.sow_id)}</span><span className="text-right text-muted-foreground">{l.weaned ?? 0} desmamados · {fmtDate(l.weaning_date)}</span></div>)}</div></section>}
@@ -93,17 +117,23 @@ function Stat({ label, v, tone = "" }: { label: string; v: number; tone?: string
   return <div className="panel p-3"><p className="label-tech !text-[0.6rem]">{label}</p><p className={`mt-1 font-mono text-2xl ${tone}`}>{v}</p></div>;
 }
 
+// No cartão ficam à vista o que se usa todo dia; o resto abre em "Mais ações".
+const MAIN = ACTIONS.filter((a) => a.type === "morte" || a.type === "desmame");
+const OTHER = ACTIONS.filter((a) => a.type !== "morte" && a.type !== "desmame");
+
 function LitterCard({ l, tag, others, events, delay, onDone }: { l: Litter; tag: string; others: { id: string; label: string }[]; events: LitterEvent[]; delay: number; onDone: () => void }) {
+  const [more, setMore] = useState(false);
   const live = livePiglets(l);
-  const days = Math.floor((Date.now() - new Date(l.farrowing_date + "T12:00:00").getTime()) / 86400000);
+  const days = daysSince(l.farrowing_date);
   return (
     <div className="panel animate-rise p-4" style={{ animationDelay: `${delay}ms` }}>
       <div className="flex items-start justify-between"><div><p className="label-tech">Matriz</p><p className="font-mono text-xl">{tag}</p></div><div className="text-right"><p className="font-mono text-3xl text-ok-glow">{live}</p><p className="text-xs text-muted-foreground">leitões vivos</p></div></div>
       <div className="mt-3 flex flex-wrap gap-1.5" aria-label={`${live} leitões`}>{Array.from({ length: live }).map((_, i) => <span key={i} className="h-3 w-3 rounded-full bg-ok/80" />)}{Array.from({ length: l.deaths }).map((_, i) => <span key={"d" + i} className="h-3 w-3 rounded-full border border-destructive/60" />)}</div>
-      <dl className="mt-3 grid grid-cols-4 gap-2 border-t pt-3 font-mono text-xs"><div><dt className="text-muted-foreground">Vivos</dt><dd>{l.born_alive}</dd></div><div><dt className="text-muted-foreground">Mortes</dt><dd>{l.deaths}</dd></div><div><dt className="text-muted-foreground">Transf.</dt><dd>{l.transfers_in - l.transfers_out >= 0 ? "+" : ""}{l.transfers_in - l.transfers_out}</dd></div><div><dt className="text-muted-foreground">Peso</dt><dd>{l.avg_weight ? `${l.avg_weight}kg` : "—"}</dd></div></dl>
-      <p className="mt-2 font-mono text-[0.7rem] text-muted-foreground">Parto {fmtDate(l.farrowing_date)} · {days} dias</p>
+      <dl className="mt-3 grid grid-cols-4 gap-2 border-t pt-3 font-mono text-xs"><div><dt className="font-sans text-muted-foreground">Nasc. vivos</dt><dd>{l.born_alive}</dd></div><div><dt className="font-sans text-muted-foreground">Mortes</dt><dd>{l.deaths}</dd></div><div><dt className="font-sans text-muted-foreground">Adoção</dt><dd>{l.transfers_in - l.transfers_out >= 0 ? "+" : ""}{l.transfers_in - l.transfers_out}</dd></div><div><dt className="font-sans text-muted-foreground">Peso</dt><dd>{l.avg_weight ? `${l.avg_weight}kg` : "—"}</dd></div></dl>
+      <p className="mt-2 font-mono text-[0.7rem] text-muted-foreground">Parto {fmtDate(l.farrowing_date)} · {days} {days === 1 ? "dia" : "dias"} de vida</p>
       <div className="mt-2 flex flex-wrap gap-1.5">{litterAlerts(l, live).map((al) => <span key={al.id} className={`rounded-full border px-2 py-0.5 text-[0.68rem] font-semibold ${LEVEL[al.level].chip}`}>{al.title}</span>)}</div>
-      <div className="mt-3 grid grid-cols-2 gap-2">{ACTIONS.map((a) => <EventAction key={a.type} a={a} l={l} tag={tag} live={live} onDone={onDone} />)}<AdoptionAction l={l} tag={tag} live={live} others={others} onDone={onDone} /><LitterHistory tag={tag} events={events} /><ArchiveLitter l={l} tag={tag} onDone={onDone} /></div>
+      <div className="mt-3 grid grid-cols-2 gap-2">{MAIN.map((a) => <EventAction key={a.type} a={a} l={l} tag={tag} live={live} onDone={onDone} />)}<AdoptionAction l={l} tag={tag} live={live} others={others} onDone={onDone} /><Button type="button" size="sm" variant="ghost" className="h-10 text-muted-foreground" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Menos ações" : "Mais ações"}<ChevronDown className={`ml-1 h-4 w-4 transition-transform ${more ? "rotate-180" : ""}`} /></Button></div>
+      {more && <div className="mt-2 grid grid-cols-2 gap-2 border-t pt-3">{OTHER.map((a) => <EventAction key={a.type} a={a} l={l} tag={tag} live={live} onDone={onDone} />)}<LitterHistory tag={tag} events={events} /><ArchiveLitter l={l} tag={tag} onDone={onDone} /></div>}
     </div>
   );
 }
