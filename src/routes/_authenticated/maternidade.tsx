@@ -1,4 +1,5 @@
 import { AutoSchedule } from "@/components/farm/AutoSchedule";
+import { WeatherPanel, ThermalReference } from "@/components/farm/Ambience";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -82,7 +83,7 @@ function Maternidade() {
         </section>
       )}
 
-      <AutoSchedule only="/maternidade" />
+      <div className="grid items-start gap-6 xl:grid-cols-[1.3fr_1fr]"><AutoSchedule only="/maternidade" /><div className="min-w-0"><WeatherPanel compact /><ThermalReference compact /></div></div>
 
       {!litters.isLoading && active.length > 0 && (
         <details className="group panel">

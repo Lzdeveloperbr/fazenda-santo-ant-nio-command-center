@@ -11,6 +11,8 @@ import {
 import { DashboardCommand } from "@/components/farm/DashboardCommand";
 import { QuickPanel } from "@/components/farm/Favorites";
 import { AutoSchedule } from "@/components/farm/AutoSchedule";
+import { WeatherPanel, ThermalReference } from "@/components/farm/Ambience";
+import { Button } from "@/components/ui/button";
 import { StrandedLitters } from "@/components/farm/StrandedLitters";
 import { PigletVaccineCard } from "@/components/farm/PigletVaccineCard";
 import { WeaningThursday } from "@/components/farm/WeaningThursday";
@@ -284,13 +286,12 @@ function Dashboard() {
 
       <StrandedLitters />
 
-      <PigletVaccineCard />
+      <div className="grid items-start gap-6 xl:grid-cols-[1.3fr_1fr]">
+        <div className="min-w-0 space-y-4"><AutoSchedule home /><WeaningThursday /><PigletVaccineCard /></div>
+        <div className="min-w-0"><WeatherPanel compact /><ThermalReference compact /></div>
+      </div>
 
-      <WeaningThursday />
-
-      <AutoSchedule home />
-
-      <TodayCard />
+      <Fold title="Agenda e outras pendências" hint="Conferência completa dos manejos e tarefas"><TodayCard /></Fold>
 
       <Fold
         title="Mais atalhos e favoritos"
@@ -660,25 +661,26 @@ function MainButtons() {
     { label: "Desmamar", icon: PackageCheck, search: { fluxo: "desmame" } },
   ] as const;
   return (
-    <div className="grid grid-cols-4 gap-2">
+    <div className="grid grid-cols-4 gap-2" aria-label="Lançamentos rápidos">
       {items.map((b) => (
+        <Button asChild variant="outline" className="h-auto whitespace-normal rounded-lg py-3">
         <Link
           key={b.label}
           to="/manejo-guiado"
           search={b.search as never}
-          className="flex flex-col items-center gap-1 rounded-2xl border bg-card py-3 text-sm font-bold hover:bg-muted/50"
+          className="flex flex-col items-center gap-1 text-xs font-semibold"
         >
           <b.icon className="h-6 w-6 text-primary" />
           {b.label}
-        </Link>
+        </Link></Button>
       ))}
-      <Link
+      <Button asChild variant="outline" className="h-auto whitespace-normal rounded-lg py-3"><Link
         to="/maternidade"
-        className="flex flex-col items-center gap-1 rounded-2xl border bg-card py-3 text-center text-sm font-bold leading-tight hover:bg-muted/50"
+        className="flex flex-col items-center gap-1 text-center text-xs font-semibold leading-tight"
       >
         <Skull className="h-6 w-6 text-primary" />
         Morte leitão
-      </Link>
+      </Link></Button>
     </div>
   );
 }

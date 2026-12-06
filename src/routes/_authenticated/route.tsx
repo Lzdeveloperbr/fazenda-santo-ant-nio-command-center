@@ -56,6 +56,7 @@ import {
   FileBarChart,
   Sparkles,
   Route as RouteIcon,
+  Wind,
 } from "lucide-react";
 import { accessQuery, ROLE_INFO } from "@/lib/access";
 import { InstallAppButton } from "@/components/farm/InstallAppButton";
@@ -121,6 +122,7 @@ const MENU_KEYWORDS: Record<string, string> = {
   "/financeiro": "dinheiro conta pagar receber caixa custo despesa receita",
   "/tarefas": "tarefa manejo rotina",
   "/agenda": "calendario lembrete tarefa protocolo",
+  "/ambiencia": "clima temperatura cortina maternidade ventilacao chuva poloni",
   "/relatorios": "relatorio indicadores exportar excel planilha",
   "/baias": "baia setor caderno racao",
   "/cartoes-matriz": "cartao ficha gaiola imprimir porca matriz",
@@ -142,6 +144,7 @@ const GROUPS = [
   "Configurações",
 ] as const;
 const NAV = [
+  { to: "/ambiencia", label: "Clima e ambiência", short: "Clima", icon: Wind, group: "Dia a dia" },
   {
     to: "/painel",
     label: "Visão geral",

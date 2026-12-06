@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { canRecordScheduledAction } from "@/lib/farm/schedule-safety";
 import {
   Check,
   CheckCheck,
@@ -142,6 +144,7 @@ export function AutoSchedule({
   const [busy, setBusy] = useState<string | null>(null);
   const [showNext, setShowNext] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [showAll, setShowAll] = useState(false);
   const today = todayISO();
   const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
   const items = autoSchedule(cycles.data ?? [], litters.data ?? [], tag, today, 14, 7, {
@@ -161,8 +164,11 @@ export function AutoSchedule({
   const due = items.filter((i) => i.status !== "proximo");
   const upcoming = items.filter((i) => i.status === "proximo");
   const canWrite = perms ? perms.canWrite : false;
+  // Vacina/medicação só pode ser marcada com protocolo validado do veterinário.
+  const canRecord = (i: AutoItem) => canRecordScheduledAction(i.action, protos.data ?? []);
   // Um bloco por manejo (ferro, vermífugo, levar para a maternidade...), com as porcas embaixo.
   const blocks = groupByTitle(due);
+  const visibleBlocks = showAll ? blocks : blocks.slice(0, 6);
 
   const doneAll = async (title: string, list: AutoItem[]) => {
     if (
@@ -175,7 +181,8 @@ export function AutoSchedule({
     let ok = 0;
     let fail: string | null = null;
     for (const i of list) {
-      const { error } = await markDone(i.action!, today);
+      if (!i.action) continue;
+      const { error } = await markDone(i.action, today);
       if (error) {
         fail = `${i.who}: ${friendlyError(error)}`;
         break;
@@ -193,7 +200,13 @@ export function AutoSchedule({
   };
 
   const done = async (i: AutoItem) => {
-    if (!i.action) return;
+    if (!i.action || !canRecord(i)) return;
+    if (
+      !window.confirm(
+        `Confirmar que "${i.title}" realmente foi realizado hoje em ${i.who}? Não registre apenas por estar na data prevista.`,
+      )
+    )
+      return;
     setBusy(i.id);
     const { error } = await markDone(i.action, today);
     setBusy(null);
@@ -211,7 +224,7 @@ export function AutoSchedule({
 
   const hasButton = (i: AutoItem) =>
     canWrite &&
-    ((!!i.action && i.status !== "proximo") ||
+    ((!!i.action && canRecord(i) && i.status !== "proximo") ||
       showShortcut(i) ||
       ((!!i.diagnose || !!i.heat || !!i.move) && i.status !== "proximo"));
   const buttons = (i: AutoItem) =>
@@ -239,35 +252,34 @@ export function AutoSchedule({
             {SHORT[i.shortcut.fluxo]}
           </Link>
         )}
-        {i.action && i.status !== "proximo" && (
-          <button
+        {i.action && canRecord(i) && i.status !== "proximo" && (
+          <Button
+            variant="outline"
             type="button"
             onClick={() => void done(i)}
             disabled={busy === i.id}
-            className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
+            className="flex h-auto shrink-0 items-center gap-1 rounded-lg border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
             aria-label={`Marcar feito: ${i.title}, ${i.who}`}
           >
             <Check className="h-3.5 w-3.5" />
             Feito
-          </button>
+          </Button>
         )}
       </>
     );
 
   return (
-    <section className="rounded-2xl border bg-card p-4 sm:p-5">
+    <section className="border-y border-border py-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
           <CalendarCheck2 className="h-5 w-5" />
         </span>
         <div>
-          <h2 className="text-base font-bold">
-            {home ? "Para fazer hoje" : "Manejos do dia (automático)"}
-          </h2>
+          <h2 className="text-base font-bold">{home ? "Operação de hoje" : "Manejos do dia"}</h2>
           <p className="text-xs text-muted-foreground">
             {home
-              ? "Calculado sozinho pelas coberturas e partos. Terminou? Toque em Feito."
-              : "Calculado pela data da cobertura e do parto. Vacinas seguem o protocolo validado pelo veterinário; sem protocolo, datas de referência. Toque em Feito e pronto."}
+              ? "Coberturas, partos e protocolos da granja."
+              : "Datas estimadas pelas coberturas e partos. Vacinas: protocolo validado pelo veterinário."}
           </p>
         </div>
       </div>
@@ -278,15 +290,20 @@ export function AutoSchedule({
       )}
       {blocks.length === 0 ? (
         <p className="mt-4 rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
-          {home ? "Nada atrasado nem para hoje. 👍" : "Nada atrasado nem para hoje neste setor."}
+          {home
+            ? "Nenhum manejo previsto para hoje ou atrasado nesta janela."
+            : "Nada atrasado nem para hoje neste setor."}
         </p>
       ) : (
         <ul className="mt-4 space-y-3">
-          {blocks.map((b) => {
+          {visibleBlocks.map((b) => {
             // ferro já tem o "Já dei ferro em todos"
             const bulk = canWrite
               ? b.items.filter(
-                  (i) => i.action && !(i.action.type === "litter" && i.action.kind === "ferro"),
+                  (i) =>
+                    i.action &&
+                    canRecord(i) &&
+                    !(i.action.type === "litter" && i.action.kind === "ferro"),
                 )
               : [];
             return (
@@ -326,6 +343,11 @@ export function AutoSchedule({
                           </span>
                           {!b.detail && (
                             <span className="block text-xs text-muted-foreground">{i.detail}</span>
+                          )}
+                          {i.action && !canRecord(i) && (
+                            <span className="block text-[11px] font-medium text-warn">
+                              Referência · validar protocolo antes da aplicação
+                            </span>
                           )}
                         </Link>
                         {hasButton(i) ? (
@@ -369,16 +391,22 @@ export function AutoSchedule({
           })}
         </ul>
       )}
+      {blocks.length > 6 && (
+        <Button variant="ghost" className="mt-2 w-full" onClick={() => setShowAll(!showAll)}>
+          {showAll ? "Mostrar menos" : `Ver todos (${blocks.length})`}
+        </Button>
+      )}
       {upcoming.length > 0 && (
         <>
-          <button
+          <Button
+            variant="outline"
             type="button"
             onClick={() => setShowNext(!showNext)}
             aria-expanded={showNext}
-            className="mt-3 w-full rounded-xl border py-2.5 text-sm font-semibold text-muted-foreground hover:bg-muted/50"
+            className="mt-3 h-auto w-full rounded-xl py-2.5 text-sm font-semibold text-muted-foreground hover:bg-muted/50"
           >
             {showNext ? "Esconder os próximos dias" : `Ver os próximos dias (${upcoming.length})`}
-          </button>
+          </Button>
           {showNext && (
             <ul className="mt-2 divide-y">
               {upcoming.map((i) => (
