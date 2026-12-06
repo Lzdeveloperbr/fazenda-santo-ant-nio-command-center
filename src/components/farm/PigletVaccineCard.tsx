@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Check, CheckCheck, Settings2, Syringe } from "lucide-react";
@@ -9,6 +10,7 @@ import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
 import {
   fmtDate,
+  healthProtocolsQuery,
   litterHealthQuery,
   littersQuery,
   livePiglets,
@@ -22,11 +24,14 @@ import {
   setPigletVaccineConfig,
   type PigletVaccineConfig,
 } from "@/lib/farm/piglet-vaccine";
+import { canRecordScheduledAction } from "@/lib/farm/schedule-safety";
 
 /**
  * Tela inicial: porcas com leitões de 7 a 10 dias (ou a faixa escolhida) que ainda não
  * tomaram a vacina. "Vacinei" grava a vacina na leitegada com a data de hoje.
  * Não indica produto nem dose: o nome é o que a granja usa, conforme o veterinário.
+ * Só deixa marcar se houver protocolo de vacina de leitegada validado com o mesmo nome;
+ * sem ele, a lista é só lembrete (a data prevista não vira registro de vacina).
  */
 export function PigletVaccineCard() {
   const qc = useQueryClient();
@@ -35,6 +40,7 @@ export function PigletVaccineCard() {
   const litters = useQuery(littersQuery);
   const sows = useQuery(sowsQuery);
   const health = useQuery({ ...litterHealthQuery, retry: false });
+  const protos = useQuery({ ...healthProtocolsQuery, retry: false });
   const [cfg, setCfg] = useState<PigletVaccineConfig>(DEFAULT_PIGLET_VACCINE);
   const [busy, setBusy] = useState<string | null>(null);
   const [edit, setEdit] = useState(false);
@@ -48,12 +54,21 @@ export function PigletVaccineCard() {
     today,
     cfg,
   );
+  const validated = (protos.data ?? []).filter(
+    (p) => p.active && p.validated_at && p.target === "leitegada" && p.kind === "vacina",
+  );
+  const allowed = canRecordScheduledAction(
+    { type: "litter", litterId: "", sowId: "", kind: "vacina", name: cfg.name },
+    protos.data ?? [],
+  );
+  const canMark = canWrite && allowed;
   const due = rows.filter((r) => r.status !== "proxima");
   const next = rows.filter((r) => r.status === "proxima");
   if (!rows.length && !edit) return null;
   const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
 
   async function vaccinate(list: typeof rows) {
+    if (!allowed) return;
     setBusy(list.length > 1 ? "todas" : list[0]!.litter.id);
     const done: string[] = [];
     let fail: string | null = null;
@@ -102,13 +117,28 @@ export function PigletVaccineCard() {
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
         {due.length
-          ? `${due.length} porca(s) · ${total} leitões. Toque em Vacinei quando terminar.`
+          ? `${due.length} porca(s) · ${total} leitões.${canMark ? " Toque em Vacinei depois de aplicar." : ""}`
           : "Nenhuma leitegada na idade hoje."}{" "}
         Vacina: <b>{cfg.name}</b>
       </p>
 
       {edit && (
-        <Config cfg={cfg} onSave={(c) => (setPigletVaccineConfig(c), setCfg(c), setEdit(false))} />
+        <Config
+          cfg={cfg}
+          options={validated.map((p) => p.name)}
+          onSave={(c) => (setPigletVaccineConfig(c), setCfg(c), setEdit(false))}
+        />
+      )}
+
+      {canWrite && !allowed && due.length > 0 && (
+        <p className="mt-2 rounded-lg border border-warn/40 bg-warn/10 p-2 text-xs">
+          Lembrete pela idade dos leitões. Para marcar aqui, a vacina precisa de um protocolo
+          validado pelo veterinário com este mesmo nome em{" "}
+          <Link to="/sanidade" className="font-semibold underline">
+            Protocolos sanitários
+          </Link>
+          .
+        </p>
       )}
 
       {due.length > 0 && (
@@ -127,11 +157,18 @@ export function PigletVaccineCard() {
                   {fmtDate(r.litter.farrowing_date)}
                 </span>
               </span>
-              {canWrite && (
+              {canMark && (
                 <button
                   type="button"
                   disabled={!!busy}
-                  onClick={() => void vaccinate([r])}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Confirmar que "${cfg.name}" foi aplicada hoje nos leitões da ${tag(r.litter.sow_id)}? Não registre só por estar na data.`,
+                      )
+                    )
+                      void vaccinate([r]);
+                  }}
                   className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
                   aria-label={`Vacinei os leitões da ${tag(r.litter.sow_id)}`}
                 >
@@ -143,12 +180,16 @@ export function PigletVaccineCard() {
           ))}
         </ul>
       )}
-      {canWrite && due.length > 1 && (
+      {canMark && due.length > 1 && (
         <Button
           className="mt-2 h-11 w-full"
           disabled={!!busy}
           onClick={() => {
-            if (window.confirm(`Registrar "${cfg.name}" hoje nas ${due.length} leitegadas?`))
+            if (
+              window.confirm(
+                `Confirmar que "${cfg.name}" foi aplicada hoje nas ${due.length} leitegadas (${due.map((r) => tag(r.litter.sow_id)).join(", ")})?`,
+              )
+            )
               void vaccinate(due);
           }}
         >
@@ -168,9 +209,11 @@ export function PigletVaccineCard() {
 
 function Config({
   cfg,
+  options,
   onSave,
 }: {
   cfg: PigletVaccineConfig;
+  options: string[];
   onSave: (c: PigletVaccineConfig) => void;
 }) {
   const [name, setName] = useState(cfg.name);
@@ -194,6 +237,23 @@ function Config({
         Nome da vacina (como o veterinário orientou)
         <Input value={name} onChange={(e) => setName(e.target.value)} className="mt-1 h-10" />
       </label>
+      {options.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          <span className="w-full text-[11px] text-muted-foreground">
+            Protocolos validados de vacina dos leitões:
+          </span>
+          {options.map((o) => (
+            <button
+              key={o}
+              type="button"
+              onClick={() => setName(o)}
+              className="rounded-full border px-2.5 py-1 text-xs hover:bg-muted"
+            >
+              {o}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <label className="block text-xs font-semibold">
           De (dias)

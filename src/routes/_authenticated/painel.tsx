@@ -663,9 +663,8 @@ function MainButtons() {
   return (
     <div className="grid grid-cols-4 gap-2" aria-label="Lançamentos rápidos">
       {items.map((b) => (
-        <Button asChild variant="outline" className="h-auto whitespace-normal rounded-lg py-3">
+        <Button key={b.label} asChild variant="outline" className="h-auto whitespace-normal rounded-lg py-3">
         <Link
-          key={b.label}
           to="/manejo-guiado"
           search={b.search as never}
           className="flex flex-col items-center gap-1 text-xs font-semibold"
