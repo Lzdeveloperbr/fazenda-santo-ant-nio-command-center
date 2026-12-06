@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { friendlyError, isMissingSchema } from "./errors";
+import { friendlyError, functionErrorMessage, isMissingSchema } from "./errors";
 
 describe("mensagens de erro", () => {
   it("regras do banco passam como estão", () => {
@@ -29,5 +29,21 @@ describe("mensagens de erro", () => {
       isMissingSchema({ code: "42703", message: "column sows.weight_date does not exist" }),
     ).toBe(true);
     expect(isMissingSchema({ code: "23505", message: "x" })).toBe(false);
+  });
+});
+
+describe("functionErrorMessage", () => {
+  it("usa o texto que a função devolveu no corpo", async () => {
+    const error = {
+      context: new Response(JSON.stringify({ error: "IA no limite" }), { status: 429 }),
+    };
+    expect(await functionErrorMessage(error, "padrão")).toBe("IA no limite");
+  });
+  it("sem corpo legível, usa o texto padrão", async () => {
+    expect(await functionErrorMessage(null, "padrão")).toBe("padrão");
+    expect(await functionErrorMessage({ context: new Response("não é json") }, "padrão")).toBe(
+      "padrão",
+    );
+    expect(await functionErrorMessage(new Error("x"), "padrão")).toBe("padrão");
   });
 });

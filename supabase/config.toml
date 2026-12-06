@@ -5,3 +5,6 @@ verify_jwt = false
 # Leitura para o assistente: sem login, protegida pelo secret FARM_READONLY_TOKEN.
 [functions.farm-readonly]
 verify_jwt = false
+# Agenda no celular: o Google Agenda busca sem login; protegida pelo código secreto do link.
+[functions.calendar-feed]
+verify_jwt = false

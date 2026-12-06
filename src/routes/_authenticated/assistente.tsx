@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { functionErrorMessage } from "@/lib/errors";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -197,13 +198,7 @@ function Assistente() {
       });
       setBusy(false);
       if (error || !res?.answer) {
-        let msg = "Não consegui responder com a IA agora.";
-        try {
-          const body = await (error as { context?: Response })?.context?.json();
-          if (body?.error) msg = body.error;
-        } catch {
-          /* sem detalhe */
-        }
+        const msg = await functionErrorMessage(error, "Não consegui responder com a IA agora.");
         setMsgs((m) => [
           ...m,
           {

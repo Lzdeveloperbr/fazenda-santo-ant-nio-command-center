@@ -28,6 +28,7 @@ import {
   type HealthProtocol,
 } from "@/lib/farm";
 import { addDays } from "@/lib/farm/gestation";
+import { holidayKind, holidayOn, holidaysBetween } from "@/lib/farm/holidays";
 import { AGENDA_KIND_LABEL, type AgendaItem, type AgendaKind } from "@/lib/farm/agenda";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
@@ -105,6 +106,7 @@ function Agenda() {
     return m;
   }, [shown]);
   const present = Array.from(new Set(items.map((i) => i.kind)));
+  const holidays = holidaysBetween(from, to);
   const title =
     view === "dia"
       ? fmtDate(anchor)
@@ -195,6 +197,18 @@ function Agenda() {
             › Configurações) e não substituem a observação. Diagnóstico, transferência e desmame só
             aparecem se o prazo estiver configurado.
           </p>
+          {holidays.length > 0 && (
+            <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+              <b>Feriados nacionais no período:</b>{" "}
+              {holidays
+                .map(
+                  (h) =>
+                    `${WEEK[dow(h.date)]} ${fmtDate(h.date).slice(0, 5)} ${h.name}${h.optional ? " (ponto facultativo)" : ""}`,
+                )
+                .join(" · ")}
+              . Feriados da cidade não entram.
+            </p>
+          )}
           {error ? (
             <Empty>Não foi possível carregar a agenda: {error.message}</Empty>
           ) : loading ? (
@@ -257,6 +271,7 @@ function MonthGrid({
           if (!d) return <div key={`e${i}`} />;
           const list = byDay.get(d) ?? [];
           const open = list.filter((x) => !x.done).length;
+          const holiday = holidayOn(d);
           return (
             <button
               key={d}
@@ -267,6 +282,11 @@ function MonthGrid({
               <span className={`font-mono ${d === today ? "font-bold text-primary" : ""}`}>
                 {Number(d.slice(8))}
               </span>
+              {holiday && (
+                <span className="block truncate text-[.62rem] font-semibold text-amber-700 dark:text-amber-400">
+                  {holiday.name}
+                </span>
+              )}
               {list.length > 0 && (
                 <span className="mt-1 block space-y-0.5">
                   {list.slice(0, 2).map((x) => (
@@ -292,6 +312,7 @@ function MonthGrid({
 }
 
 function DayBlock({ date, today, items }: { date: string; today: string; items: AgendaItem[] }) {
+  const holiday = holidayOn(date);
   return (
     <section>
       <p
@@ -299,6 +320,11 @@ function DayBlock({ date, today, items }: { date: string; today: string; items: 
       >
         {WEEK[dow(date)]}, {fmtDate(date)}
         {date === today && " · hoje"}
+        {holiday && (
+          <span className="ml-1 font-normal text-amber-700 dark:text-amber-400">
+            · {holidayKind(holiday)}: {holiday.name}
+          </span>
+        )}
       </p>
       <ul className="space-y-1.5">
         {items.map((i) => (

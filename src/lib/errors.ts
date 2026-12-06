@@ -58,3 +58,21 @@ export function friendlyError(
   if (/jwt|refresh token|not authenticated/i.test(msg)) return "Sua sessão expirou. Entre de novo.";
   return msg || fallback;
 }
+
+/**
+ * Mensagem que uma função do servidor devolveu no corpo da resposta. O supabase-js só
+ * informa "non-2xx status code"; o texto útil (limite de uso, IA não ligada…) vem no JSON.
+ */
+export async function functionErrorMessage(error: unknown, fallback: string): Promise<string> {
+  try {
+    const context = (error as { context?: unknown } | null)?.context;
+    if (context instanceof Response) {
+      const body: unknown = await context.clone().json();
+      const message = (body as { error?: unknown } | null)?.error;
+      if (typeof message === "string" && message.trim()) return message.trim();
+    }
+  } catch {
+    /* sem detalhe */
+  }
+  return fallback;
+}

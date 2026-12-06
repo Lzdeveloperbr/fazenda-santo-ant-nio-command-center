@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { DatabaseBackup, FileCheck2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,6 +9,7 @@ import { Field } from "@/components/farm/FormDialog";
 import { FarmSettingsForm } from "@/components/farm/FarmSettingsForm";
 import { SystemStatus } from "@/components/farm/SystemStatus";
 import { WhatsAppSettings } from "@/components/farm/WhatsAppSettings";
+import { IntegrationsSettings } from "@/components/farm/IntegrationsSettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
       { title: "Configurações da granja | Fazenda Santo Antônio" },
       {
         name: "description",
-        content: "Dados da granja, parâmetros de manejo e cópia de segurança.",
+        content: "Dados da granja, parâmetros de manejo, integrações e cópia de segurança.",
       },
 
       { property: "og:title", content: "Configurações da granja | Fazenda Santo Antônio" },
@@ -39,14 +40,22 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
 
 function Configuracoes() {
   const perms = usePermissions();
+  // Aberta por link (?aba=...): a aba escolhida pode ficar fora da tela no celular.
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = tabsRef.current;
+    const active = list?.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+    if (list && active) list.scrollLeft = active.offsetLeft - (list.clientWidth - active.clientWidth) / 2;
+  }, [perms?.canViewAudit]);
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <SectionTitle kicker="Gestão" title="Configurações da granja" />
       <Tabs defaultValue={(typeof window !== "undefined" && new URLSearchParams(window.location.search).get("aba")) || "granja"}>
-        <TabsList className="max-w-full justify-start overflow-x-auto">
+        <TabsList ref={tabsRef} className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="granja">Dados da granja</TabsTrigger>
           <TabsTrigger value="parametros">Parâmetros de manejo</TabsTrigger>
           {perms?.canViewAudit && <TabsTrigger value="backup">Cópia de segurança</TabsTrigger>}
+          {perms?.canViewAudit && <TabsTrigger value="integracoes">Integrações</TabsTrigger>}
           {perms?.canViewAudit && <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>}
           {perms?.canViewAudit && <TabsTrigger value="sistema">Sistema</TabsTrigger>}
         </TabsList>
@@ -59,6 +68,11 @@ function Configuracoes() {
         {perms?.canViewAudit && (
           <TabsContent value="backup" className="mt-4">
             <Backup />
+          </TabsContent>
+        )}
+        {perms?.canViewAudit && (
+          <TabsContent value="integracoes" className="mt-4">
+            <IntegrationsSettings />
           </TabsContent>
         )}
         {perms?.canViewAudit && (
