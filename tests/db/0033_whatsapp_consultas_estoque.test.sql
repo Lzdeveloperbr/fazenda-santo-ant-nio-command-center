@@ -69,10 +69,11 @@ begin
   assert (select avg_weight from public.litters where id = l) = 2.5, 'peso médio na leitegada';
   r := public.whatsapp_lookup(c, 'ficha', '150');
   assert r like '%*12 vivos* agora%' and r like '%Feito nos leitões: nada registrado ainda%', r;
+  -- Mais que o registrado não passa (menos passa desde a 0036: mortes lançadas no geral).
   begin
-    perform public.whatsapp_lancar(c, '{"tipo":"desmame","matriz":"150","quantidade":11,"peso_medio":7}', false);
-    raise exception 'aceitou quantidade diferente';
-  exception when others then if sqlerrm not like '%tem 12 leitões vivos, e você disse 11%' then raise; end if; end;
+    perform public.whatsapp_lancar(c, '{"tipo":"desmame","matriz":"150","quantidade":13,"peso_medio":7}', false);
+    raise exception 'aceitou quantidade acima do registrado';
+  exception when others then if sqlerrm not like '%tem 12 leitões, e você disse 13%' then raise; end if; end;
   begin
     perform public.whatsapp_lancar(c, '{"tipo":"desmame","matriz":"150","peso_medio":70}', false);
     raise exception 'aceitou peso absurdo';

@@ -1,4 +1,5 @@
 /** Period indicators computed only from recorded data. */
+import { deathsBetween } from "./mortality";
 export type PeriodKey = "hoje" | "7d" | "30d" | "90d" | "12m" | "custom";
 export const PERIOD_LABEL: Record<PeriodKey, string> = {
   hoje: "Hoje",
@@ -35,7 +36,15 @@ type Fin = { entry_type: string; amount: number; entry_date: string; status: str
 export function periodStats(
   from: string,
   to: string,
-  d: { breedings: Breeding[]; litters: Litter[]; events: Ev[]; diagnoses: Diag[]; finance: Fin[] },
+  d: {
+    breedings: Breeding[];
+    litters: Litter[];
+    events: Ev[];
+    diagnoses: Diag[];
+    finance: Fin[];
+    /** Mortes de leitões lançadas no geral (sem porca). */
+    general?: { death_date: string; quantity: number }[];
+  },
 ) {
   const inR = (x?: string | null) => !!x && x >= from && x <= to;
   const br = d.breedings.filter((b) => inR(b.breeding_date));
@@ -68,10 +77,7 @@ export function periodStats(
     mumificados: sum(ls, (l) => l.mummified),
     mediaVivos: ls.length ? sum(ls, (l) => l.born_alive) / ls.length : null,
     mediaTotais: ls.length ? sum(ls, (l) => l.born_total) / ls.length : null,
-    mortesLeitoes: sum(
-      d.events.filter((e) => e.event_type === "morte" && inR(e.event_date)),
-      (e) => e.quantity,
-    ),
+    mortesLeitoes: deathsBetween(d.events, d.general ?? [], from, to).total,
     desmamados: sum(
       d.litters.filter((l) => inR(l.weaning_date)),
       (l) => l.weaned ?? 0,

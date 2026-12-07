@@ -14,7 +14,8 @@ import { friendlyError } from "@/lib/errors";
 
 /** Botões de manejo da leitegada (morte, adoção, transferência, pesagem, observação, desmame). */
 export const ACTIONS = [
-  { type: "morte", label: "Morte", qty: true, value: false, confirm: true },
+  // A morte do dia a dia é lançada no geral (sem porca); aqui fica a morte ligada a esta porca.
+  { type: "morte", label: "Morte nesta porca", qty: true, value: false, confirm: true },
   {
     type: "transferencia_entrada",
     label: "Adoção (recebeu)",
@@ -71,9 +72,13 @@ export function EventAction({
               toast.error(ruleError);
               return;
             }
+            const lost =
+              a.type === "desmame" && qty < live
+                ? ` A conta da porca tinha ${live}: ${live - qty} ${live - qty === 1 ? "fica" : "ficam"} como perda desta leitegada.`
+                : "";
             if (
               a.confirm &&
-              !confirm(`Confirmar "${a.label}": ${qty} leitão(ões) na matriz ${tag}?`)
+              !confirm(`Confirmar "${a.label}": ${qty} leitão(ões) na matriz ${tag}?${lost}`)
             )
               return;
             const opt = (k: string) => {
@@ -169,11 +174,12 @@ export function EventAction({
             <Input name="date" type="date" defaultValue={todayISO()} required className="h-11" />
           </Field>
           {a.qty && (
-            <Field label="Quantidade de leitões">
+            <Field label={a.type === "desmame" ? "Leitões que saíram" : "Quantidade de leitões"}>
               <Input
                 name="qty"
                 type="number"
                 min={1}
+                max={a.type === "desmame" ? live : undefined}
                 step={1}
                 inputMode="numeric"
                 defaultValue={a.type === "desmame" ? live : undefined}
@@ -190,8 +196,9 @@ export function EventAction({
           )}
           {a.type === "desmame" && (
             <p className="rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground">
-              O desmame encerra a leitegada e precisa incluir todos os {live} leitões vivos
-              registrados.
+              O desmame encerra a leitegada. Conte os leitões que estão saindo: a conta da porca tem{" "}
+              {live}. Se saírem menos (mortes lançadas no geral), a diferença fica como perda desta
+              leitegada.
             </p>
           )}
           {a.type === "morte" && <MortalityFields litterId={l.id} />}

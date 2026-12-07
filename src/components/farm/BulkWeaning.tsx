@@ -16,8 +16,9 @@ type Lit = { id: string; sow_id: string; farrowing_date: string; status: string 
 
 /**
  * "Desmamar todas": registra o desmame das porcas da quinta de uma vez. Cada desmame é um
- * evento da leitegada (o banco fecha a leitegada), com todos os leitões vivos, como no
- * desmame individual. Peso e sexo por leitegada ficam para quem quiser lançar um a um.
+ * evento da leitegada (o banco fecha a leitegada), com o número de leitões que saiu de cada
+ * porca (vem a conta da porca; corrige quando morreu leitão lançado no geral). Peso e sexo por
+ * leitegada ficam para quem quiser lançar um a um.
  */
 export function BulkWeaning({
   litters,
@@ -37,8 +38,14 @@ export function BulkWeaning({
   const pens = useQuery({ ...pensQuery, retry: false });
   const [busy, setBusy] = useState(false);
   const [skip, setSkip] = useState<Set<string>>(new Set());
+  const [counts, setCounts] = useState<Record<string, string>>({});
   if (!perms?.canWrite || !litters.length) return null;
   const chosen = litters.filter((x) => !skip.has(x.litter.id) && livePiglets(x.litter) > 0);
+  // Quantos saíram de cada porca: vazio = a conta da porca.
+  const outOf = (l: Lit) => {
+    const v = (counts[l.id] ?? "").trim();
+    return v === "" ? livePiglets(l) : Number(v);
+  };
 
   async function save(f: FormData, close: () => void) {
     const date = String(f.get("date") ?? "");
@@ -51,6 +58,16 @@ export function BulkWeaning({
       toast.error("Marque pelo menos uma porca.");
       return;
     }
+    const wrong = chosen.find(({ litter }) => {
+      const n = outOf(litter);
+      return !Number.isInteger(n) || n < 1 || n > livePiglets(litter);
+    });
+    if (wrong) {
+      toast.error(
+        `Na ${tag(wrong.litter.sow_id)}: de 1 a ${livePiglets(wrong.litter)} leitões (a conta da porca).`,
+      );
+      return;
+    }
     if (!navigator.onLine) {
       toast.error("O desmame precisa de internet para ser confirmado.");
       return;
@@ -61,15 +78,20 @@ export function BulkWeaning({
     let fail: string | null = null;
     // Uma por vez: se uma falhar, as anteriores ficam gravadas e a tela diz qual parou.
     for (const { litter } of chosen) {
+      const n = outOf(litter);
+      const live = livePiglets(litter);
       const { error } = await supabase.from("litter_events").insert({
         litter_id: litter.id,
         event_type: "desmame",
-        quantity: livePiglets(litter),
+        quantity: n,
         event_date: date,
         destination: opt("destination"),
         destination_pen_id: opt("destination_pen_id"),
         responsible: opt("responsible"),
-        note: "Desmame de quinta (lançamento em lote).",
+        note:
+          n < live
+            ? `Desmame de quinta (lançamento em lote). Conta da porca: ${live}; saíram ${n}.`
+            : "Desmame de quinta (lançamento em lote).",
       } as never);
       if (error) {
         fail = `${tag(litter.sow_id)}: ${friendlyError(error)}`;
@@ -94,10 +116,11 @@ export function BulkWeaning({
       return;
     }
     setSkip(new Set());
+    setCounts({});
     close();
   }
 
-  const total = chosen.reduce((a, x) => a + livePiglets(x.litter), 0);
+  const total = chosen.reduce((a, x) => a + (outOf(x.litter) || 0), 0);
   return (
     <FormDialog
       title={title}
@@ -118,7 +141,7 @@ export function BulkWeaning({
         >
           <p className="text-sm text-muted-foreground">
             {intro ??
-              "Registra o desmame com todos os leitões vivos de cada leitegada e libera a porca (vazia). Desmarque quem não saiu hoje. Peso e machos/fêmeas podem ser lançados na ficha de cada porca."}
+              "Confira quantos leitões saíram de cada porca: já vem a conta da porca; diminua se morreu leitão lançado no geral. Desmarque quem não saiu hoje. A porca fica vazia. Peso e machos/fêmeas podem ser lançados na ficha de cada porca."}
           </p>
           <Field label="Data do desmame">
             <Input
@@ -133,14 +156,15 @@ export function BulkWeaning({
           <ul className="max-h-64 divide-y overflow-y-auto rounded-xl border">
             {litters.map(({ litter, age }) => {
               const live = livePiglets(litter);
+              const on = live > 0 && !skip.has(litter.id);
               return (
-                <li key={litter.id}>
-                  <label className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                <li key={litter.id} className="flex items-center gap-2 px-3 py-2">
+                  <label className="flex min-w-0 flex-1 items-center gap-3 text-sm">
                     <input
                       type="checkbox"
-                      className="h-5 w-5"
+                      className="h-5 w-5 shrink-0"
                       disabled={live <= 0}
-                      checked={live > 0 && !skip.has(litter.id)}
+                      checked={on}
                       onChange={(e) => {
                         const n = new Set(skip);
                         if (e.target.checked) n.delete(litter.id);
@@ -148,10 +172,27 @@ export function BulkWeaning({
                         setSkip(n);
                       }}
                     />
-                    <span className="font-mono font-bold">{tag(litter.sow_id)}</span>
-                    <span className="text-muted-foreground">
-                      {live} leitões · {age} dias · parto {fmtDate(litter.farrowing_date)}
+                    <span className="min-w-0">
+                      <span className="block font-mono font-bold">{tag(litter.sow_id)}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {live} na conta · {age} dias · parto {fmtDate(litter.farrowing_date)}
+                      </span>
                     </span>
+                  </label>
+                  <label className="flex shrink-0 flex-col items-center text-[0.68rem] text-muted-foreground">
+                    Saíram
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={live || undefined}
+                      step={1}
+                      disabled={!on}
+                      value={counts[litter.id] ?? (live > 0 ? String(live) : "")}
+                      onChange={(e) => setCounts({ ...counts, [litter.id]: e.target.value })}
+                      aria-label={`Leitões que saíram da ${tag(litter.sow_id)}`}
+                      className="h-10 w-16 text-center text-base"
+                    />
                   </label>
                 </li>
               );

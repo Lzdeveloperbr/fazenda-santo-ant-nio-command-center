@@ -65,8 +65,9 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Morte ou transferência de leitão",
     link: "/maternidade",
     steps: [
-      "Na Maternidade, use Morte ou Transferir na leitegada.",
-      "Os totais da leitegada mudam só por esses eventos, então o histórico sempre explica o número atual.",
+      "Morte: na Maternidade (ou em Morte leitão, na tela inicial), toque em Registrar morte e diga quantos morreram, o dia e o motivo. Não precisa escolher a porca: entra no total da granja.",
+      "As mortes lançadas no geral não saem da conta de cada porca. No desmame, conte os leitões e lance quantos saíram: a diferença fica como perda daquela leitegada.",
+      "Transferência: use Adoção ou Mais ações na leitegada. Se quiser ligar uma morte a uma porca, também está em Mais ações › Morte nesta porca.",
     ],
   },
   {
@@ -76,6 +77,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     link: "/manejo-guiado",
     steps: [
       "Manejo guiado › Desmame. Escolha a leitegada.",
+      "Conte e informe quantos leitões saíram (vem a conta da porca; diminua se morreu leitão lançado no geral).",
       "Informe machos, fêmeas, peso médio ou os pesos individuais e o destino.",
       "A matriz volta para vazia e a tarefa de desmame da agenda é concluída.",
     ],

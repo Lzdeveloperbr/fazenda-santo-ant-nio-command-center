@@ -71,7 +71,7 @@ export function SowActions({ sow, health }: { sow: Sow; health?: ReactNode }) {
       {mine ? (
         <Group
           icon={<Baby className="h-4 w-4 text-primary" />}
-          title={`Leitegada: ${live} vivos · parto ${fmtDate(mine.farrowing_date)} (${daysBetween(mine.farrowing_date, todayISO())} dias)`}
+          title={`Leitegada: ${live} ${live === 1 ? "leitão" : "leitões"} · parto ${fmtDate(mine.farrowing_date)} (${daysBetween(mine.farrowing_date, todayISO())} dias)`}
         >
           <AdoptFromAction
             l={mine}

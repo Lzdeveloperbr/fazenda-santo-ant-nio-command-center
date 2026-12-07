@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Baby, CheckCircle2, Skull } from "lucide-react";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
-import { Field, FormDialog, SubmitRow } from "@/components/farm/FormDialog";
+import { Field } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,7 +14,6 @@ import {
   littersQuery,
   livePiglets,
   todayISO,
-  type Litter,
 } from "@/lib/farm";
 import {
   deadAfter,
@@ -25,6 +24,8 @@ import {
   type SowFarrowingCheck,
 } from "@/lib/farm/simple-farrowing";
 import { useOfflineBatch, usePendingQueue, type BatchOp } from "@/components/farm/OfflineSync";
+import { RegisterGeneralDeath } from "@/components/farm/GeneralDeaths";
+import { litterLosses } from "@/lib/farm/mortality";
 import { usePermissions } from "@/lib/access";
 
 export const Route = createFileRoute("/_authenticated/parto")({
@@ -297,7 +298,18 @@ function Parto() {
       </form>
 
       <section className="space-y-3">
-        <h2 className="font-bold">Últimos partos</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-bold">Últimos partos</h2>
+          {/* Morte de leitão depois do parto: lançada no geral, sem escolher a porca. */}
+          <RegisterGeneralDeath
+            trigger={
+              <Button size="sm" variant="outline">
+                <Skull className="mr-1 h-4 w-4" />
+                Morte de leitão
+              </Button>
+            }
+          />
+        </div>
         {pendingLitters.length > 0 && (
           <ul className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
             {pendingLitters.map((o) => (
@@ -328,13 +340,13 @@ function Parto() {
                   <p className="text-xs text-muted-foreground">
                     {l.born_alive} {l.born_alive === 1 ? "vivo" : "vivos"} · {l.stillborn}{" "}
                     {l.stillborn === 1 ? "natimorto" : "natimortos"}
-                    {l.mummified ? ` · ${l.mummified} mumificados` : ""} · {l.deaths}{" "}
-                    {l.deaths === 1 ? "morte" : "mortes"}
+                    {l.mummified ? ` · ${l.mummified} mumificados` : ""} · {litterLosses(l)}{" "}
+                    {litterLosses(l) === 1 ? "morte" : "mortes"}
                     {/* Depois do desmame os leitões saíram da porca: mostra o desmame, não "0 vivos". */}
                     {l.status === "maternidade" ? (
                       <>
                         {" · "}
-                        <b className="text-foreground">{livePiglets(l)} vivos agora</b>
+                        <b className="text-foreground">{livePiglets(l)} leitões na conta</b>
                       </>
                     ) : l.weaning_date ? (
                       <>
@@ -347,9 +359,6 @@ function Parto() {
                     ) : null}
                   </p>
                 </div>
-                {l.status === "maternidade" && livePiglets(l) > 0 && (
-                  <AddDeath litter={l} sowTag={tag.get(l.sow_id) ?? ""} />
-                )}
               </li>
             ))}
           </ul>
@@ -359,98 +368,6 @@ function Parto() {
         </Link>
       </section>
     </div>
-  );
-}
-
-function AddDeath({ litter, sowTag }: { litter: Litter; sowTag: string }) {
-  const saveBatch = useOfflineBatch();
-  const [busy, setBusy] = useState(false);
-  const live = livePiglets(litter);
-  async function save(e: FormEvent<HTMLFormElement>, close: () => void) {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const q = Number(fd.get("q"));
-    const date = String(fd.get("date"));
-    if (!Number.isInteger(q) || q < 1 || q > live) {
-      toast.error(`Informe de 1 a ${live}.`);
-      return;
-    }
-    if (!date || date > todayISO() || date < litter.farrowing_date) {
-      toast.error("Data entre o parto e hoje.");
-      return;
-    }
-    setBusy(true);
-    const out = await saveBatch([
-      {
-        kind: "insert",
-        table: "litter_events",
-        payload: {
-          litter_id: litter.id,
-          event_type: "morte",
-          quantity: q,
-          event_date: date,
-          note: String(fd.get("cause") ?? "").trim() || null,
-        },
-        label: `${q} morte(s) na leitegada da ${sowTag}`,
-      },
-    ]);
-    setBusy(false);
-    if (out.state === "erro") {
-      toast.error(out.message);
-      return;
-    }
-    toast.success(
-      out.state === "salvo"
-        ? `${q} morte(s) registrada(s) na leitegada da ${sowTag}.`
-        : "Sem internet: guardado no aparelho. Vai ser enviado sozinho quando a internet voltar.",
-    );
-    close();
-  }
-  return (
-    <FormDialog
-      title={`Morte de leitão · ${sowTag}`}
-      trigger={
-        <Button size="sm" variant="outline">
-          <Skull className="mr-1 h-4 w-4" />
-          Morte
-        </Button>
-      }
-    >
-      {(close) => (
-        <form className="space-y-3" onSubmit={(e) => void save(e, close)}>
-          <p className="text-sm text-muted-foreground">{live} leitões vivos nesta leitegada.</p>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Quantos morreram">
-              <Input
-                name="q"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={live}
-                defaultValue={1}
-                required
-                autoFocus
-                className="h-14 text-2xl"
-              />
-            </Field>
-            <Field label="Dia">
-              <Input
-                name="date"
-                type="date"
-                defaultValue={todayISO()}
-                min={litter.farrowing_date}
-                max={todayISO()}
-                className="h-14"
-              />
-            </Field>
-          </div>
-          <Field label="Causa (opcional)">
-            <Input name="cause" placeholder="Esmagamento, fraco, diarreia…" />
-          </Field>
-          <SubmitRow busy={busy} label="Registrar morte" />
-        </form>
-      )}
-    </FormDialog>
   );
 }
 

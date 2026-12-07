@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Litter, Sow } from "@/lib/farm";
 import { useState } from "react";
 import { friendlyError } from "@/lib/errors";
+import { litterLosses } from "@/lib/farm/mortality";
 
 
 export const Route = createFileRoute("/_authenticated/matrizes/$sowId")({
@@ -75,7 +76,8 @@ function SowRecord() {
   const events = (sowEvents.data ?? []).filter((item) => item.sow_id === sow.id);
   const totalAlive = countedLitters.reduce((sum, litter) => sum + litter.born_alive, 0);
   const totalWeaned = countedLitters.reduce((sum, litter) => sum + (litter.weaned ?? 0), 0);
-  const totalDeaths = countedLitters.reduce((sum, litter) => sum + litter.deaths, 0);
+  // Desmamadas: tudo o que não saiu no desmame (inclui mortes lançadas no geral); na maternidade: as lançadas na porca.
+  const totalDeaths = countedLitters.reduce((sum, litter) => sum + litterLosses(litter), 0);
   const today = todayISO();
   const cfg = settings.data ?? DEFAULT_FARM_SETTINGS;
   const situation = sowSituation(sow, sowBreedings, sowLitters, { attentionStart: cfg.gestation.attentionStart, gestationDays: cfg.gestation.gestationDays, maternityTransferDay: cfg.maternityTransferDay }, today);
@@ -167,13 +169,13 @@ function SowRecord() {
               return <article key={litter.id} className="rounded-xl border p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div><p className="flex items-center gap-2 font-semibold"><Baby className="h-4 w-4 text-primary" />Parto em {fmtDate(litter.farrowing_date)}</p><p className="mt-1 text-xs text-muted-foreground">{litter.status === "desmamada" ? `Desmamada em ${fmtDate(litter.weaning_date)}` : litter.status === "cancelada" ? "Cadastro arquivado — histórico preservado" : "Em maternidade"}</p></div>
-                  <p className="font-mono text-sm">{litter.status === "maternidade" ? `${livePiglets(litter)} vivos agora` : litter.status === "cancelada" ? "Arquivada" : `${litter.weaned ?? 0} desmamados`}</p>
+                  <p className="font-mono text-sm">{litter.status === "maternidade" ? `${livePiglets(litter)} leitões na conta` : litter.status === "cancelada" ? "Arquivada" : `${litter.weaned ?? 0} desmamados`}</p>
                 </div>
                 <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-muted/50 p-3 text-center text-sm sm:grid-cols-6">
                   <div><dt className="text-xs text-muted-foreground">Total</dt><dd className="font-mono font-semibold">{litter.born_total}</dd></div>
                   <div><dt className="text-xs text-muted-foreground">Vivos</dt><dd className="font-mono font-semibold">{litter.born_alive}</dd></div>
                   <div><dt className="text-xs text-muted-foreground">Natimortos</dt><dd className="font-mono font-semibold">{litter.stillborn}</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Mortes</dt><dd className="font-mono font-semibold">{litter.deaths}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Mortes</dt><dd className="font-mono font-semibold">{litterLosses(litter)}</dd></div>
                   <div><dt className="text-xs text-muted-foreground">Transferências</dt><dd className="font-mono font-semibold">+{litter.transfers_in} / −{litter.transfers_out}</dd></div>
                   <div><dt className="text-xs text-muted-foreground">Peso médio</dt><dd className="font-mono font-semibold">{litter.avg_weight ? `${fmtNum(litter.avg_weight)} kg` : "—"}</dd></div>
                 </dl>

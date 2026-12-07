@@ -7,6 +7,7 @@
 import { addDays, daysBetween, type GestationConfig } from "./gestation";
 import { sowSituation, SOW_SITUATIONS, type SowSituation } from "./sow-profile";
 import { maternityIndicators } from "./maternity";
+import { deathsBetween, generalSince } from "./mortality";
 import { sowVsHerd } from "./zootech";
 import { normalize } from "../search";
 import { DEFAULT_WEANING_AGE, nextWeekday, weaningList } from "./weaning-day";
@@ -65,8 +66,14 @@ export type AssistantData = {
   maternityTransferDay: number | null;
   /** Idade mínima de desmame (Configurações); vazio = padrão de 21 dias. */
   weaningAgeDays?: number | null;
+  /** Mortes de leitões lançadas no geral, sem porca (vazio se o banco ainda não tem a tabela). */
+  general?: { death_date: string; quantity: number }[];
   today: string;
 };
+
+/** Mortes de leitões entre duas datas: lançadas na porca + no geral. */
+const deathsIn = (d: AssistantData, from: string, to: string) =>
+  deathsBetween(d.events, d.general ?? [], from, to);
 
 export type Answer = { text: string; items?: string[]; source: string };
 
@@ -176,12 +183,11 @@ export function answerLocal(question: string, d: AssistantData): Answer | null {
     };
   }
   if (has("mortalidade", "morreram", "mortes")) {
-    const deaths = d.events
-      .filter((e) => e.event_type === "morte" && e.event_date >= ms)
-      .reduce((a, e) => a + e.quantity, 0);
+    const deaths = deathsIn(d, ms, d.today);
     const ind = maternityIndicators(d.litters, d.piglets, [], addDays(d.today, -89), d.today);
+    const pre = ind.preWeaningMortality;
     return {
-      text: `Neste mês foram registradas ${plural(deaths, "morte", "mortes")} de leitões na maternidade. Mortalidade pré-desmame dos últimos 90 dias: ${ind.preWeaningMortality.value === null ? "sem leitegadas desmamadas no período" : `${ind.preWeaningMortality.value.toFixed(1).replace(".", ",")}% (${ind.weanedLitters} leitegadas desmamadas)`}.`,
+      text: `Neste mês foram registradas ${plural(deaths.total, "morte", "mortes")} de leitões na maternidade${deaths.general ? ` (${deaths.general} no geral, sem porca)` : ""}. Mortalidade pré-desmame dos últimos 90 dias, pelo desmame: ${pre.value === null ? "sem leitegadas desmamadas no período" : `${pre.value.toFixed(1).replace(".", ",")}% (${plural(pre.n, "leitegada desmamada", "leitegadas desmamadas")})`}.`,
       source: src,
     };
   }
@@ -373,10 +379,7 @@ export function trends(d: AssistantData) {
     counted(d)
       .filter((l) => l.farrowing_date >= f && l.farrowing_date <= t)
       .reduce((a, l) => a + l.born_alive, 0);
-  const deaths = (f: string, t: string) =>
-    d.events
-      .filter((e) => e.event_type === "morte" && e.event_date >= f && e.event_date <= t)
-      .reduce((a, e) => a + e.quantity, 0);
+  const deaths = (f: string, t: string) => deathsIn(d, f, t).total;
   return [
     { label: "Nascidos vivos", current: born(curFrom, d.today), previous: born(prevMonth, prevTo) },
     {
@@ -397,13 +400,15 @@ export function dailySummary(d: AssistantData): string[] {
   const overdueTasks = d.tasks.filter(
     (t) => t.status !== "concluida" && t.due_date && t.due_date < d.today,
   );
-  const deathsYesterday = d.events
-    .filter((e) => e.event_type === "morte" && e.event_date === addDays(d.today, -1))
-    .reduce((a, e) => a + e.quantity, 0);
+  const yesterday = addDays(d.today, -1);
+  const deathsYesterday = deathsIn(d, yesterday, yesterday).total;
+  // Mortes no geral não saem da conta de cada porca: aí o total é "pela conta das porcas".
+  const oldest = nursing.reduce((m, l) => (l.farrowing_date < m ? l.farrowing_date : m), d.today);
+  const generalOpen = nursing.length ? generalSince(d.general ?? [], oldest) : 0;
   const issues = dataIssues(d);
   return [
     `Plantel ativo: ${plural(total, "matriz", "matrizes")} (${(sit.get("gestante")?.length ?? 0) + (sit.get("pre_parto")?.length ?? 0) + (sit.get("em_maternidade")?.length ?? 0)} gestantes confirmadas ou em fase final).`,
-    `Maternidade: ${plural(nursing.length, "leitegada", "leitegadas")} com ${nursing.reduce((a, l) => a + Math.max(0, l.born_alive - l.deaths + l.transfers_in - l.transfers_out), 0)} leitões vivos.`,
+    `Maternidade: ${plural(nursing.length, "leitegada", "leitegadas")} com ${nursing.reduce((a, l) => a + Math.max(0, l.born_alive - l.deaths + l.transfers_in - l.transfers_out), 0)} ${generalOpen ? "leitões pela conta das porcas" : "leitões vivos"}.`,
     `Partos previstos nos próximos 7 dias: ${week.length}${week.length ? ` (${week.map((w) => w.sow).join(", ")})` : ""}.`,
     ...(late.length
       ? [
@@ -469,9 +474,10 @@ export function snapshotForAI(d: AssistantData) {
       addDays(d.today, -89),
       d.today,
     ),
-    mortes_leitoes_mes: d.events
-      .filter((e) => e.event_type === "morte" && e.event_date >= ms)
-      .reduce((a, e) => a + e.quantity, 0),
+    mortes_leitoes_mes: deathsIn(d, ms, d.today).total,
+    mortes_leitoes_mes_no_geral: deathsIn(d, ms, d.today).general,
+    obs_mortes:
+      "Mortes lançadas no geral (sem porca) não saem da conta de leitões de cada porca; a conta certa de cada porca aparece no desmame.",
     tendencias: trends(d),
     alertas_estoque: d.stockAlerts.map((s) => `${s.module}: ${s.title}`),
     tarefas_abertas: d.tasks

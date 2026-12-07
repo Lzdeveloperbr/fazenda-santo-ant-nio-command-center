@@ -81,6 +81,13 @@ describe("fluxo de desmame", () => {
     expect(weaningErrors({ ...ok, live: 0 }, T)).toMatch(/vivos/);
     expect(weaningErrors({ ...ok, weights: [0] }, T)).toMatch(/individual/);
   });
+  it("aceita o número real que saiu, até a conta da porca", () => {
+    expect(weaningErrors({ ...ok, weaned: 8, males: 4, females: 4 }, T)).toBeNull();
+    expect(weaningErrors({ ...ok, weaned: 8 }, T)).toMatch(/passam dos 8/);
+    expect(weaningErrors({ ...ok, weaned: 11 }, T)).toMatch(/de 1 a 10/);
+    expect(weaningErrors({ ...ok, weaned: 0 }, T)).toMatch(/de 1 a 10/);
+    expect(weaningErrors({ ...ok, weaned: null }, T)).toBeNull();
+  });
   it("peso médio: informado ou dos pesos individuais", () => {
     expect(weaningAverage(7, [1])).toBe(7);
     expect(weaningAverage(null, [6, 6.5])).toBe(6.25);

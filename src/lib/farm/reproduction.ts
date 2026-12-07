@@ -22,8 +22,10 @@ export function litterEventError({
   if ((eventType === "morte" || eventType === "transferencia_saida") && quantity > live) {
     return `A leitegada tem ${live} leitões vivos registrados.`;
   }
-  if (eventType === "desmame" && quantity !== live) {
-    return `O desmame precisa registrar todos os ${live} leitões vivos da leitegada.`;
+  // Desmame: vale o número real que saiu (mortes lançadas no geral não saem da conta da porca),
+  // até o que está registrado. A diferença fica como perda da leitegada.
+  if (eventType === "desmame" && quantity > live) {
+    return `A leitegada tem ${live} leitões na conta da porca. Se ela recebeu leitões de outra porca, lance a adoção antes.`;
   }
   if (eventType === "pesagem" && (!Number.isFinite(value) || Number(value) <= 0)) {
     return "Informe um peso médio maior que zero.";

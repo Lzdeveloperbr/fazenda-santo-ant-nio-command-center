@@ -18,7 +18,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { askedThursday, weaningAnswer } from "../_shared/weaning-answer.ts";
 import { loadFarmSchedule } from "../_shared/farm-schedule.ts";
 import {
-  confirmation, correctIntent, EXTRA_TYPES, filterByAge, hasTag, HELP_TEXT, INTENT_TYPES, intentFromJson, isCorrection, normalize, parseLookup,
+  confirmation, correctIntent, EXTRA_TYPES, filterByAge, hasTag, HELP_TEXT, INTENT_TYPES, intentFromJson, isCorrection, isGeneralDeath, normalize, parseLookup,
   parseMessage, parseQuestion, phoneVariants, resolveTag, resolveTags, similarTags, summarize, usesLancar, validateIntent, type Intent,
 } from "../_shared/farm-intents.ts";
 
@@ -135,7 +135,7 @@ function intentFields(day: string, known: string[]): string {
   return `Hoje é ${day}. Datas em AAAA-MM-DD ("ontem" = dia anterior; "02/12" = dia 2 de dezembro; sem data = hoje).
 Campos por tipo:
 - parto: {"tipo":"parto","matriz","data","vivos","natimortos","mumificados","mortos"}  (mortos = morreram depois do parto)
-- morte: {"tipo":"morte","matriz","data","quantidade","causa"}  (morte de leitões da leitegada)
+- morte: {"tipo":"morte","matriz","data","quantidade","causa"}  (morte de leitões; "matriz" "" quando não disser a porca: a granja lança no geral, sem porca. Nunca invente a porca)
 - nova_matriz: {"tipo":"nova_matriz","matriz"}
 - peso: {"tipo":"peso","matriz","data","kg"}  (peso da PORCA)
 - vacina: {"tipo":"vacina","matrizes":[...],"data","vacina"}  (use ["TODAS"] se for todas)
@@ -269,6 +269,7 @@ async function runAction(contactId: string, action: Intent, apply: boolean): Pro
     return { data: out.join("\n"), error: null };
   }
   const [fn, migration] = action.tipo === "transferencia" ? ["whatsapp_transfer", "0031"]
+    : isGeneralDeath(action) ? ["whatsapp_morte_geral", "0036"]
     : usesLancar(action) ? ["whatsapp_lancar", "0033"]
     : EXTRA_TYPES.has(action.tipo) ? ["whatsapp_extra", "0032"] : ["", ""];
   const r = fn

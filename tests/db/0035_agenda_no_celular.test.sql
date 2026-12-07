@@ -25,7 +25,7 @@ end $$;
 -- Administrador cria; granja e autor preenchidos sozinhos.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 insert into public.calendar_feeds (id, token_hash, label, app_url)
-values ('35000000-0000-0000-0000-000000000001', repeat('b', 64), 'Celular do Alan', 'https://santo-ant.lovable.app');
+values ('35000000-0000-0000-0000-000000000001', repeat('b', 64), 'Celular da granja', 'https://santo-ant.lovable.app');
 do $$ begin
   assert (select farm_id from public.calendar_feeds where id = '35000000-0000-0000-0000-000000000001') = public.current_farm_id(), 'granja do usuário';
   assert (select created_by from public.calendar_feeds where id = '35000000-0000-0000-0000-000000000001') = auth.uid(), 'autor é quem criou';

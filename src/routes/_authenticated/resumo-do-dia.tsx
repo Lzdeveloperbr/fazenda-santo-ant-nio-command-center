@@ -13,6 +13,7 @@ import {
   farmQuery,
   fmtDate,
   litterEventsQuery,
+  pigletDeathsQuery,
   littersQuery,
   SOW_EVENT_LABEL,
   sowEventsQuery,
@@ -70,6 +71,8 @@ function ResumoDoDia() {
     diagnoses = useQuery(diagnosesQuery),
     tasks = useQuery(tasksQuery),
     farm = useQuery(farmQuery);
+  // Mortes lançadas no geral (sem porca); sem a tabela no banco, o resumo segue só com as da porca.
+  const general = useQuery(pigletDeathsQuery);
   const loading = [sows, breedings, litters, events, sowEvents, diagnoses, tasks].some(
     (q) => q.isLoading,
   );
@@ -81,6 +84,7 @@ function ResumoDoDia() {
         breedings: breedings.data ?? [],
         litters: litters.data ?? [],
         litterEvents: events.data ?? [],
+        general: general.data ?? [],
         sowEvents: sowEvents.data ?? [],
         diagnoses: diagnoses.data ?? [],
         tasks: tasks.data ?? [],
@@ -93,6 +97,7 @@ function ResumoDoDia() {
     breedings.data,
     litters.data,
     events.data,
+    general.data,
     sowEvents.data,
     diagnoses.data,
     tasks.data,

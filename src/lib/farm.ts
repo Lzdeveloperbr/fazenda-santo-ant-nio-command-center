@@ -1,7 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { isCountedLitter, livePiglets } from "@/lib/farm/litter-status";
+import type { GeneralDeath } from "@/lib/farm/mortality";
 export { isCountedLitter, livePiglets } from "@/lib/farm/litter-status";
 
 export type Sow = Database["public"]["Tables"]["sows"]["Row"];
@@ -153,6 +155,47 @@ export const profilesQuery = queryOptions({
     unwrap<{ id: string; display_name: string }[]>(
       supabase.from("profiles").select("id, display_name"),
     ),
+});
+
+// ---- Mortes de leitões lançadas no geral (sem porca) ----
+// Migration 0036 may not be applied yet in the connected database. Keep the authenticated
+// client (RLS) and describe only its documented table until generated types include it.
+type DeathsDatabase = Omit<Database, "public"> & {
+  public: Omit<Database["public"], "Tables"> & {
+    Tables: Database["public"]["Tables"] & {
+      piglet_deaths: {
+        Row: GeneralDeath & { farm_id: string };
+        Insert: {
+          id?: string;
+          death_date?: string;
+          quantity: number;
+          cause?: string | null;
+          notes?: string | null;
+        };
+        Update: never;
+        Relationships: [];
+      };
+    };
+  };
+};
+export const deathsClient = supabase as unknown as SupabaseClient<DeathsDatabase>;
+
+/** Últimos 2 anos de mortes no geral. Sem a tabela no banco, o erro chega com o código (42P01). */
+export const pigletDeathsQuery = queryOptions({
+  queryKey: ["piglet_deaths"],
+  retry: false,
+  queryFn: async (): Promise<GeneralDeath[]> => {
+    const since = new Date(Date.now() - 730 * 86_400_000).toISOString().slice(0, 10);
+    const { data, error } = await deathsClient
+      .from("piglet_deaths")
+      .select("id, death_date, quantity, cause, notes, created_by, created_at")
+      .gte("death_date", since)
+      .order("death_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(5000);
+    if (error) throw error;
+    return data ?? [];
+  },
 });
 
 export type FinanceEntry = Database["public"]["Tables"]["finance_entries"]["Row"];

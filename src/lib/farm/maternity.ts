@@ -4,6 +4,7 @@
  * sobre quantos registros foi calculado; sem dados, o valor é null.
  */
 import { daysBetween } from "./gestation";
+import { preWeaningMortality } from "./mortality";
 
 /** Motivos observados pela equipe. Não são diagnósticos veterinários. */
 export const MORTALITY_CAUSES = [
@@ -64,7 +65,8 @@ export type MortalityRow = {
   id: string;
   date: string;
   weekday: string;
-  ageDays: number;
+  /** null nas mortes lançadas no geral (sem porca, sem data de parto). */
+  ageDays: number | null;
   ageBand: string;
   quantity: number;
   sow: string;
@@ -76,6 +78,17 @@ export type MortalityRow = {
   piglet: string;
 };
 
+/** Rótulo das mortes lançadas no geral, no lugar do número da porca. */
+export const GENERAL_DEATH_SOW = "No geral";
+
+type GeneralLite = {
+  id: string;
+  death_date: string;
+  quantity: number;
+  cause?: string | null;
+  notes?: string | null;
+};
+
 export function mortalityRows(
   events: EventLite[],
   litters: LitterLite[],
@@ -84,11 +97,30 @@ export function mortalityRows(
   pigletName: (id: string | null | undefined) => string,
   from: string,
   to: string,
+  general: GeneralLite[] = [],
 ): MortalityRow[] {
   const byId = new Map(litters.map((l) => [l.id, l]));
+  // Mortes lançadas no geral: sem porca, baia ou idade (não se sabe de qual leitegada eram).
+  const fromGeneral: MortalityRow[] = general
+    .filter((g) => g.death_date >= from && g.death_date <= to)
+    .map((g) => ({
+      id: g.id,
+      date: g.death_date,
+      weekday: weekdayOf(g.death_date),
+      ageDays: null,
+      ageBand: "Não informada (no geral)",
+      quantity: g.quantity,
+      sow: GENERAL_DEATH_SOW,
+      pen: "—",
+      cause: g.cause?.trim() || "Não informado",
+      weight: null,
+      responsible: "—",
+      note: g.notes?.trim() || "",
+      piglet: "",
+    }));
   return events
     .filter((e) => e.event_type === "morte" && e.event_date >= from && e.event_date <= to)
-    .flatMap((e) => {
+    .flatMap((e): MortalityRow[] => {
       const l = byId.get(e.litter_id);
       if (!l || l.status === "cancelada") return [];
       const age = daysBetween(l.farrowing_date, e.event_date);
@@ -110,6 +142,7 @@ export function mortalityRows(
         },
       ];
     })
+    .concat(fromGeneral)
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
@@ -168,7 +201,6 @@ export function maternityIndicators(
   const total = farrowed.reduce((a, l) => a + l.born_total, 0);
   const farrowedIds = new Set(farrowed.map((l) => l.id));
   const weanedIds = new Set(weaned.map((l) => l.id));
-  const preWeanBase = weaned.reduce((a, l) => a + l.born_alive + l.transfers_in, 0);
   return {
     farrowings: farrowed.length,
     weanedLitters: weaned.length,
@@ -184,11 +216,8 @@ export function maternityIndicators(
       total,
       farrowed.length,
     ),
-    preWeaningMortality: ratio(
-      weaned.reduce((a, l) => a + l.deaths, 0),
-      preWeanBase,
-      weaned.length,
-    ),
+    // Pelo resultado do desmame: inclui as mortes lançadas no geral, sem contar duas vezes.
+    preWeaningMortality: preWeaningMortality(weaned),
     weanedPerLitter: avg(weaned.map((l) => l.weaned ?? 0)),
     weaningAgeDays: avg(weaned.map((l) => daysBetween(l.farrowing_date, l.weaning_date!))),
     birthWeight: avg(
