@@ -68,8 +68,9 @@ export function PigletVaccineCard() {
   const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
 
   async function vaccinate(list: typeof rows) {
-    if (!allowed) return;
-    setBusy(list.length > 1 ? "todas" : list[0]!.litter.id);
+    const first = list[0];
+    if (!allowed || !first) return;
+    setBusy(list.length > 1 ? "todas" : first.litter.id);
     const done: string[] = [];
     let fail: string | null = null;
     for (const { litter } of list) {
@@ -100,20 +101,20 @@ export function PigletVaccineCard() {
 
   const total = due.reduce((t, r) => t + livePiglets(r.litter), 0);
   return (
-    <section className="rounded-2xl border border-sky-500/50 bg-sky-500/10 p-4">
+    <section className="border-t py-4">
       <div className="flex items-start justify-between gap-2">
         <h2 className="flex items-center gap-2 font-bold">
-          <Syringe className="h-5 w-5 text-sky-600" />
-          Vacinar os leitões ({cfg.from} a {cfg.to} dias)
+          <Syringe className="h-5 w-5 text-petrol" />
+          {allowed ? "Vacinar os leitões" : "Conferir vacinação"} ({cfg.from} a {cfg.to} dias)
         </h2>
-        <button
+        <Button variant="ghost" size="icon"
           type="button"
           onClick={() => setEdit(!edit)}
           className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
           aria-label="Ajustar vacina e idade"
         >
           <Settings2 className="h-4 w-4" />
-        </button>
+        </Button>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
         {due.length
@@ -142,7 +143,7 @@ export function PigletVaccineCard() {
       )}
 
       {due.length > 0 && (
-        <ul className="mt-2 divide-y divide-sky-500/20">
+        <ul className="mt-2 divide-y divide-border">
           {due.map((r) => (
             <li key={r.litter.id} className="flex items-center gap-3 py-2">
               <span className="min-w-0 flex-1">
@@ -158,7 +159,7 @@ export function PigletVaccineCard() {
                 </span>
               </span>
               {canMark && (
-                <button
+                <Button variant="outline"
                   type="button"
                   disabled={!!busy}
                   onClick={() => {
@@ -174,7 +175,7 @@ export function PigletVaccineCard() {
                 >
                   <Check className="h-3.5 w-3.5" />
                   Vacinei
-                </button>
+                </Button>
               )}
             </li>
           ))}
@@ -243,14 +244,14 @@ function Config({
             Protocolos validados de vacina dos leitões:
           </span>
           {options.map((o) => (
-            <button
+            <Button variant="outline" size="sm"
               key={o}
               type="button"
               onClick={() => setName(o)}
               className="rounded-full border px-2.5 py-1 text-xs hover:bg-muted"
             >
               {o}
-            </button>
+            </Button>
           ))}
         </div>
       )}

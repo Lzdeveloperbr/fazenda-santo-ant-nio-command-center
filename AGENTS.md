@@ -22,3 +22,4 @@
 - Automatic care dates are reminders; vaccine/medication shortcuts require a matching validated active protocol and confirmation of actual application, so reference dates cannot fabricate health records.
 - Edge-function AI goes through `supabase/functions/_shared/ai.ts` (Gemini, then OpenAI); keys live only in Cloud secrets, and each feature must still work with a clear message when no key is set.
 - Calendar subscription links (`calendar_feeds`) store only the SHA-256 of the secret token; `calendar-feed` checks hash, farm and that the creator is still active, and only publishes reminders, never records.
+- Optional calendar migration uses a narrow typed extension of the existing authenticated client until generated database types include its table; preserve RLS and surface missing-table errors without applying unrelated migrations.
