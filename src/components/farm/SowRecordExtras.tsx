@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, Camera, History, QrCode, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Camera, History, QrCode, Trash2, UserRound } from "lucide-react";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
@@ -15,6 +15,7 @@ import {
   fmtDate,
   gestationEventsQuery,
   LITTER_EVENT_LABEL,
+  profilesQuery,
   SOW_EVENT_LABEL,
   type Litter,
   type LitterEvent,
@@ -22,7 +23,12 @@ import {
   type SowEvent,
   type Breeding,
 } from "@/lib/farm";
-import { buildSowTimeline, TIMELINE_KIND_LABEL, type TimelineKind } from "@/lib/farm/sow-profile";
+import {
+  buildSowTimeline,
+  TIMELINE_KIND_LABEL,
+  timelineAuthor,
+  type TimelineKind,
+} from "@/lib/farm/sow-profile";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
 
@@ -319,6 +325,9 @@ export function SowTimeline({
   });
   const heats = useQuery({ ...heatDetectionsQuery, retry: false });
   const conditions = useQuery({ ...sowConditionQuery, retry: false });
+  const profiles = useQuery(profilesQuery);
+  const names = new Map((profiles.data ?? []).map((p) => [p.id, p.display_name]));
+  const nameOf = (id: string) => names.get(id) ?? null;
   const [filter, setFilter] = useState<TimelineKind | "">("");
   const litterIds = new Set(litters.map((l) => l.id));
   const items = buildSowTimeline({
@@ -368,30 +377,39 @@ export function SowTimeline({
         <Empty>Nenhum registro na linha do tempo.</Empty>
       ) : (
         <ol className="relative space-y-3 border-l border-border pl-5">
-          {shown.map((i, n) => (
-            <li key={`${i.kind}-${i.date}-${n}`} className="relative">
-              <span
-                className="absolute -left-[1.6rem] top-1.5 h-2.5 w-2.5 rounded-full bg-primary"
-                aria-hidden
-              />
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="font-mono text-xs text-muted-foreground">{fmtDate(i.date)}</span>
+          {shown.map((i, n) => {
+            const author = timelineAuthor(i, nameOf);
+            return (
+              <li key={`${i.kind}-${i.date}-${n}`} className="relative">
                 <span
-                  className={`rounded px-1.5 py-0.5 text-[.68rem] font-semibold ${KIND_TONE[i.kind]}`}
-                >
-                  {TIMELINE_KIND_LABEL[i.kind]}
-                </span>
-                <strong>{i.title}</strong>
-              </div>
-              {i.detail && <p className="mt-0.5 text-xs text-muted-foreground">{i.detail}</p>}
-            </li>
-          ))}
+                  className="absolute -left-[1.6rem] top-1.5 h-2.5 w-2.5 rounded-full bg-primary"
+                  aria-hidden
+                />
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="font-mono text-xs text-muted-foreground">{fmtDate(i.date)}</span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[.68rem] font-semibold ${KIND_TONE[i.kind]}`}
+                  >
+                    {TIMELINE_KIND_LABEL[i.kind]}
+                  </span>
+                  <strong>{i.title}</strong>
+                </div>
+                {i.detail && <p className="mt-0.5 text-xs text-muted-foreground">{i.detail}</p>}
+                {author && (
+                  <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                    <UserRound className="h-3 w-3" aria-hidden />
+                    {author}
+                  </p>
+                )}
+              </li>
+            );
+          })}
         </ol>
       )}
       <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
         <History className="h-3.5 w-3.5" />
-        Mostra só o que foi registrado. Quem alterou cada registro aparece em Gestão › Histórico de
-        alterações.
+        Mostra só o que foi registrado e quem anotou. As alterações feitas depois aparecem em Gestão
+        › Histórico de alterações.
       </p>
     </section>
   );

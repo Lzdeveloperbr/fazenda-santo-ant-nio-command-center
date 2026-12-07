@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildSowTimeline,
   parityOf,
+  recordAuthor,
   sowSituation,
+  timelineAuthor,
   validateSowForm,
   type SituationSettings,
 } from "./sow-profile";
@@ -250,6 +252,93 @@ describe("buildSowTimeline", () => {
     expect(t[2]?.detail).toBe("14 nascidos: 12 vivos, 1 natimortos, 1 mumificados");
     expect(t[5]?.title).toBe("Inseminação artificial");
     expect(t[5]?.detail).toBe("Reprodutor: R1 · Sêmen: S9");
+    // Sem autoria nos registros, nenhum item ganha "quem fez".
+    expect(t.every((i) => i.createdBy === undefined && i.responsible === undefined)).toBe(true);
+  });
+
+  it("guarda quem anotou e quem fez, sem inventar quando falta", () => {
+    const t = buildSowTimeline({
+      breedings: [
+        {
+          breeding_date: "2026-01-10",
+          created_at: "2026-01-10T10:00:00Z",
+          created_by: "u1",
+          responsible: "  Irmão  ",
+        },
+      ],
+      diagnoses: [],
+      gestationEvents: [],
+      litters: [],
+      litterEvents: [
+        {
+          event_date: "2026-05-20",
+          event_type: "morte",
+          quantity: 1,
+          created_at: "2026-05-20T10:00:00Z",
+          created_by: null,
+          responsible: "",
+        },
+        {
+          event_date: "2026-05-18",
+          event_type: "pesagem",
+          quantity: 12,
+          value: 4.25,
+          created_at: "2026-05-18T10:00:00Z",
+        },
+      ],
+      sowEvents: [],
+      vaccines: [
+        {
+          vaccination_date: "2026-03-01",
+          vaccine_name: "V1",
+          created_at: "2026-03-01T10:00:00Z",
+          created_by: "u2",
+          responsible: null,
+        },
+      ],
+      medications: [],
+      labels: { sowEvent: {}, litterEvent: { morte: "Morte", pesagem: "Pesagem média" } },
+    });
+    const leitegada = t.filter((i) => i.kind === "leitegada").map((i) => i.detail);
+    expect(leitegada).toEqual(["1 leitão", "12 leitões · média 4,25 kg"]);
+    const by = Object.fromEntries(
+      t
+        .filter((i) => i.title !== "Pesagem média")
+        .map((i) => [i.kind, [i.createdBy, i.responsible]]),
+    );
+    expect(by["cobertura"]).toEqual(["u1", "Irmão"]);
+    expect(by["vacina"]).toEqual(["u2", undefined]);
+    // Registro do bot do WhatsApp: sem usuário e sem responsável.
+    expect(by["leitegada"]).toEqual([undefined, undefined]);
+  });
+});
+
+describe("autoria do registro", () => {
+  const nameOf = (id: string) => ({ u1: "Maria", u2: "  " })[id] ?? null;
+
+  it("mostra quem fez e quem anotou, juntando quando é a mesma pessoa", () => {
+    expect(timelineAuthor({ createdBy: "u1", responsible: "José" }, nameOf)).toBe(
+      "Feito por José · anotado por Maria",
+    );
+    expect(timelineAuthor({ createdBy: "u1", responsible: "maria" }, nameOf)).toBe(
+      "Feito por maria",
+    );
+    expect(timelineAuthor({ responsible: "José" }, nameOf)).toBe("Feito por José");
+    expect(timelineAuthor({ createdBy: "u1" }, nameOf)).toBe("Anotado por Maria");
+  });
+
+  it("não mostra nada quando não sabe quem foi", () => {
+    expect(timelineAuthor({}, nameOf)).toBeNull();
+    // Usuário sem nome no perfil ou de fora da lista: não vira "Usuário" genérico.
+    expect(timelineAuthor({ createdBy: "u2" }, nameOf)).toBeNull();
+    expect(timelineAuthor({ createdBy: "zz" }, nameOf)).toBeNull();
+  });
+
+  it("lê direto da linha do banco", () => {
+    expect(recordAuthor({ created_by: "u1", responsible: " José " }, nameOf)).toBe(
+      "Feito por José · anotado por Maria",
+    );
+    expect(recordAuthor({ created_by: null, responsible: null }, nameOf)).toBeNull();
   });
 });
 

@@ -179,7 +179,7 @@ describe("porcas com nome e mensagem copiada", () => {
   const known = ["CAIPIRA", "MOSA 300", '"61"', "A0131", "9", "11", "131"];
   it("nome novo derivado de um cadastrado (CAIPIRA 2) e cabeçalho copiado", () => {
     const msg =
-      "[04/12, 08:43] Alan Godoy: No momento Hoje a matriz CAIPIRA 2 pariu 11 leitões e nasceu 1 morto se ela n tiver registrada em matriz já registra";
+      "[04/12, 08:43] Fulano de Tal: No momento Hoje a matriz CAIPIRA 2 pariu 11 leitões e nasceu 1 morto se ela n tiver registrada em matriz já registra";
     expect(parseMessage(msg, T, known)).toMatchObject({
       tipo: "parto",
       matriz: "CAIPIRA 2",

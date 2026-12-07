@@ -200,7 +200,41 @@ export type TimelineItem = {
   title: string;
   detail?: string | undefined;
   order: number;
+  /** Usuário que anotou no app (created_by). Registros do bot do WhatsApp não têm. */
+  createdBy?: string | undefined;
+  /** Quem fez o manejo, como foi digitado no registro (campo "responsável"/"aplicador"). */
+  responsible?: string | undefined;
 };
+
+/** Quem anotou e quem fez, como veio do registro (nada é deduzido). */
+type Who = { created_by?: string | null; responsible?: string | null };
+const who = (r: Who): Pick<TimelineItem, "createdBy" | "responsible"> => ({
+  ...(r.created_by ? { createdBy: r.created_by } : {}),
+  ...(r.responsible?.trim() ? { responsible: r.responsible.trim() } : {}),
+});
+
+const sameName = (a: string, b: string) =>
+  a.localeCompare(b, "pt-BR", { sensitivity: "base" }) === 0;
+
+/**
+ * Texto curto de autoria: "Feito por X", "Anotado por Y" ou os dois quando são pessoas
+ * diferentes. `nameOf` devolve o nome do usuário pelo id, ou null se não souber.
+ */
+export function timelineAuthor(
+  item: Pick<TimelineItem, "createdBy" | "responsible">,
+  nameOf: (userId: string) => string | null,
+): string | null {
+  const writer = item.createdBy ? nameOf(item.createdBy)?.trim() || null : null;
+  const doer = item.responsible ?? null;
+  if (doer && writer && !sameName(doer, writer)) return `Feito por ${doer} · anotado por ${writer}`;
+  if (doer) return `Feito por ${doer}`;
+  if (writer) return `Anotado por ${writer}`;
+  return null;
+}
+
+/** O mesmo texto direto de um registro do banco (created_by / responsible). */
+export const recordAuthor = (row: Who, nameOf: (userId: string) => string | null) =>
+  timelineAuthor(who(row), nameOf);
 
 export const TIMELINE_KIND_LABEL: Record<TimelineKind, string> = {
   cio: "Cio",
@@ -233,26 +267,26 @@ const GESTATION_EVENT_LABEL: Record<string, string> = {
 
 /** Junta todos os registros da matriz numa linha do tempo, do mais recente ao mais antigo. */
 export function buildSowTimeline(input: {
-  breedings: {
+  breedings: (Who & {
     breeding_date: string;
     breeding_type?: string | null;
     boar?: string | null;
     semen_code?: string | null;
     created_at: string;
-  }[];
-  diagnoses: {
+  })[];
+  diagnoses: (Who & {
     diagnosis_date: string;
     result: string;
     method?: string | null;
     created_at: string;
-  }[];
-  gestationEvents: {
+  })[];
+  gestationEvents: (Who & {
     event_date: string;
     event_type: string;
     notes?: string | null;
     created_at: string;
-  }[];
-  litters: {
+  })[];
+  litters: (Who & {
     farrowing_date: string;
     born_total: number;
     born_alive: number;
@@ -262,36 +296,42 @@ export function buildSowTimeline(input: {
     weaning_date: string | null;
     weaned: number | null;
     created_at: string;
-  }[];
-  litterEvents: {
+  })[];
+  litterEvents: (Who & {
     event_date: string;
     event_type: string;
     quantity: number;
+    /** Peso médio (kg) na pesagem. */
+    value?: number | null;
     note?: string | null;
     created_at: string;
-  }[];
-  sowEvents: {
+  })[];
+  sowEvents: (Who & {
     event_date: string;
     event_type: string;
     notes?: string | null;
     created_at: string;
-  }[];
-  vaccines: { vaccination_date: string; vaccine_name: string; created_at: string }[];
-  medications: { administration_start: string; product_name: string; created_at: string }[];
+  })[];
+  vaccines: (Who & { vaccination_date: string; vaccine_name: string; created_at: string })[];
+  medications: (Who & {
+    administration_start: string;
+    product_name: string;
+    created_at: string;
+  })[];
   labels: { sowEvent: Record<string, string>; litterEvent: Record<string, string> };
-  heats?: {
+  heats?: (Who & {
     started_at: string;
     ended_at: string | null;
     intensity: string | null;
     created_at: string;
-  }[];
-  conditions?: {
+  })[];
+  conditions?: (Who & {
     record_date: string;
     body_condition_score: number | null;
     feed_kg_day: number | null;
     backfat_mm: number | null;
     created_at: string;
-  }[];
+  })[];
 }): TimelineItem[] {
   const out: TimelineItem[] = [];
   const ts = (c: string) => Date.parse(c) || 0;
@@ -300,6 +340,7 @@ export function buildSowTimeline(input: {
       date: b.breeding_date,
       kind: "cobertura",
       order: ts(b.created_at),
+      ...who(b),
       title: BREEDING_TYPE_LABEL[b.breeding_type ?? ""] ?? "Cobertura",
       detail:
         [b.boar && `Reprodutor: ${b.boar}`, b.semen_code && `Sêmen: ${b.semen_code}`]
@@ -311,6 +352,7 @@ export function buildSowTimeline(input: {
       date: d.diagnosis_date,
       kind: "diagnostico",
       order: ts(d.created_at),
+      ...who(d),
       title: `Diagnóstico ${d.result}`,
       detail: d.method ?? undefined,
     });
@@ -319,6 +361,7 @@ export function buildSowTimeline(input: {
       date: g.event_date,
       kind: "gestacao",
       order: ts(g.created_at),
+      ...who(g),
       title: GESTATION_EVENT_LABEL[g.event_type] ?? g.event_type,
       detail: g.notes ?? undefined,
     });
@@ -327,6 +370,7 @@ export function buildSowTimeline(input: {
       date: l.farrowing_date,
       kind: "parto",
       order: ts(l.created_at),
+      ...who(l),
       title: l.status === "cancelada" ? "Parto (cadastro arquivado)" : "Parto",
       detail: `${l.born_total} nascidos: ${l.born_alive} vivos, ${l.stillborn} natimortos${l.mummified ? `, ${l.mummified} mumificados` : ""}`,
     });
@@ -337,6 +381,7 @@ export function buildSowTimeline(input: {
         date: e.event_date,
         kind: "desmame",
         order: ts(e.created_at),
+        ...who(e),
         title: "Desmame",
         detail: `${e.quantity} leitões desmamados`,
       });
@@ -345,10 +390,18 @@ export function buildSowTimeline(input: {
         date: e.event_date,
         kind: "leitegada",
         order: ts(e.created_at),
+        ...who(e),
         title: input.labels.litterEvent[e.event_type] ?? e.event_type,
         detail:
-          [e.quantity > 0 ? `${e.quantity}` : null, e.note].filter(Boolean).join(" · ") ||
-          undefined,
+          [
+            e.quantity > 0 ? `${e.quantity} ${e.quantity === 1 ? "leitão" : "leitões"}` : null,
+            e.value
+              ? `média ${e.value.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg`
+              : null,
+            e.note,
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined,
       });
   }
   for (const e of input.sowEvents)
@@ -356,6 +409,7 @@ export function buildSowTimeline(input: {
       date: e.event_date,
       kind: "evento",
       order: ts(e.created_at),
+      ...who(e),
       title: input.labels.sowEvent[e.event_type] ?? e.event_type,
       detail: e.notes ?? undefined,
     });
@@ -364,6 +418,7 @@ export function buildSowTimeline(input: {
       date: v.vaccination_date,
       kind: "vacina",
       order: ts(v.created_at),
+      ...who(v),
       title: `Vacina: ${v.vaccine_name}`,
     });
   for (const m of input.medications)
@@ -371,6 +426,7 @@ export function buildSowTimeline(input: {
       date: m.administration_start,
       kind: "medicamento",
       order: ts(m.created_at),
+      ...who(m),
       title: `Medicamento: ${m.product_name}`,
     });
   for (const h of input.heats ?? [])
@@ -378,6 +434,7 @@ export function buildSowTimeline(input: {
       date: h.started_at.slice(0, 10),
       kind: "cio",
       order: ts(h.created_at),
+      ...who(h),
       title: h.ended_at ? "Cio observado" : "Cio observado (sem término registrado)",
       detail:
         [
@@ -392,6 +449,7 @@ export function buildSowTimeline(input: {
       date: c.record_date,
       kind: "condicao",
       order: ts(c.created_at),
+      ...who(c),
       title: "Condição corporal / alimentação",
       detail:
         [

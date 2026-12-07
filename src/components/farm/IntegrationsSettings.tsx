@@ -15,7 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fmtDate } from "@/lib/farm";
-import { friendlyError } from "@/lib/errors";
+import { friendlyError, isMissingSchema } from "@/lib/errors";
 import {
   aiTestMessage,
   appOrigin,
@@ -156,6 +156,10 @@ function AISection() {
   );
 }
 
+/** O que pedir no Lovable quando o banco ainda não tem a tabela da agenda (migration 0035). */
+export const CALENDAR_MIGRATION_PROMPT =
+  "Aplique a migration drizzle/migrations/0035_agenda_no_celular.sql (ela só cria a tabela nova calendar_feeds; não altere nem apague nada que já existe) e publique a edge function calendar-feed com verify_jwt = false (já está no supabase/config.toml).";
+
 function CalendarSection() {
   const qc = useQueryClient();
   const feeds = useQuery(calendarFeedsQuery);
@@ -203,9 +207,9 @@ function CalendarSection() {
     }
   }
 
-  function copy(url: string) {
+  function copy(url: string, done = "Link copiado.") {
     void navigator.clipboard.writeText(url).then(
-      () => toast.success("Link copiado."),
+      () => toast.success(done),
       () => toast.error("Não deu para copiar. Segure o dedo no link e copie."),
     );
   }
@@ -221,7 +225,27 @@ function CalendarSection() {
         aparecem na agenda do celular (Google Agenda ou iPhone) e se atualizam sozinhos, algumas
         vezes por dia. São lembretes: registrar continua sendo no app.
       </p>
-      {feeds.isError ? (
+      {feeds.isError && isMissingSchema(feeds.error as { code?: unknown; message?: unknown }) ? (
+        <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <p className="font-semibold">Falta ligar a agenda no banco de dados.</p>
+          <p>
+            Ela precisa de uma atualização do banco que ainda não foi aplicada. No Lovable, cole
+            esta mensagem no chat:
+          </p>
+          <p className="whitespace-pre-wrap rounded bg-background p-2 text-xs">
+            {CALENDAR_MIGRATION_PROMPT}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => copy(CALENDAR_MIGRATION_PROMPT, "Mensagem copiada.")}
+          >
+            <Copy className="mr-1 h-4 w-4" />
+            Copiar mensagem
+          </Button>
+        </div>
+      ) : feeds.isError ? (
         <p className="rounded-lg bg-amber-500/10 p-2 text-sm">
           {friendlyError(feeds.error, "Não deu para carregar os links da agenda.")}
         </p>
@@ -233,7 +257,7 @@ function CalendarSection() {
               value={name}
               maxLength={60}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex.: Celular do Alan"
+              placeholder="Ex.: Meu celular"
             />
           </label>
           <Button onClick={() => void create()} disabled={busy}>

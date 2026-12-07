@@ -8,7 +8,8 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { ClipboardList, History, Stethoscope, AlertTriangle, AlertCircle, Info, CheckCircle2, ChevronDown, Search } from "lucide-react";
 import { litterAlerts, daysSince, type LitterAlert } from "@/lib/farm/litter-alerts";
 import { supabase } from "@/integrations/supabase/client";
-import { sowsQuery, littersQuery, litterEventsQuery, pensQuery, pigletsQuery, livePiglets, fmtDate, fmtNum, todayISO, LITTER_EVENT_LABEL, type Litter, type LitterEvent } from "@/lib/farm";
+import { sowsQuery, littersQuery, litterEventsQuery, pensQuery, pigletsQuery, profilesQuery, livePiglets, fmtDate, fmtNum, todayISO, LITTER_EVENT_LABEL, type Litter, type LitterEvent } from "@/lib/farm";
+import { recordAuthor } from "@/lib/farm/sow-profile";
 import { litterEventError } from "@/lib/farm/reproduction";
 import { SectionTitle, Empty } from "@/components/farm/Kpi";
 import { FormDialog, SubmitRow, Field, selectCls } from "@/components/farm/FormDialog";
@@ -138,8 +139,14 @@ function LitterCard({ l, tag, others, events, delay, onDone }: { l: Litter; tag:
   );
 }
 
+function AuthorLine({ text }: { text: string | null }) {
+  return text ? <p className="mt-1 text-xs text-muted-foreground">{text}</p> : null;
+}
+
 function LitterHistory({ tag, events }: { tag: string; events: LitterEvent[] }) {
-  return <FormDialog title={`Histórico da leitegada · ${tag}`} trigger={<Button size="sm" variant="outline" className="h-10"><History className="mr-2 h-4 w-4" />Histórico</Button>}>{() => events.length === 0 ? <Empty>Nenhum evento lançado nesta leitegada.</Empty> : <ul className="divide-y">{events.map((event) => <li key={event.id} className="py-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{LITTER_EVENT_LABEL[event.event_type] ?? event.event_type}</strong><span className="font-mono text-xs text-muted-foreground">{fmtDate(event.event_date)}</span></div><p className="mt-1 text-sm">{event.quantity > 0 ? `${event.quantity} leitão(ões)` : ""}{event.value ? ` · ${event.value} kg` : ""}</p>{event.note && <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-muted-foreground">{event.note}</p>}</li>)}</ul>}</FormDialog>;
+  const profiles = useQuery(profilesQuery);
+  const nameOf = (id: string) => profiles.data?.find((p) => p.id === id)?.display_name ?? null;
+  return <FormDialog title={`Histórico da leitegada · ${tag}`} trigger={<Button size="sm" variant="outline" className="h-10"><History className="mr-2 h-4 w-4" />Histórico</Button>}>{() => events.length === 0 ? <Empty>Nenhum evento lançado nesta leitegada.</Empty> : <ul className="divide-y">{events.map((event) => <li key={event.id} className="py-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{LITTER_EVENT_LABEL[event.event_type] ?? event.event_type}</strong><span className="font-mono text-xs text-muted-foreground">{fmtDate(event.event_date)}</span></div><p className="mt-1 text-sm">{event.quantity > 0 ? `${event.quantity} leitão(ões)` : ""}{event.value ? ` · ${fmtNum(event.value)} kg` : ""}</p>{event.note && <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-muted-foreground">{event.note}</p>}<AuthorLine text={recordAuthor(event, nameOf)} /></li>)}</ul>}</FormDialog>;
 }
 
 function ArchiveLitter({ l, tag, onDone }: { l: Litter; tag: string; onDone: () => void }) {
