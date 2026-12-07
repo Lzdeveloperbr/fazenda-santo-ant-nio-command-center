@@ -20,6 +20,7 @@ import {
   aiTestMessage,
   appOrigin,
   calendarFeedsQuery,
+  calendarClient,
   feedUrl,
   googleCalendarAddUrl,
   integrationsStatusQuery,
@@ -169,7 +170,7 @@ function CalendarSection() {
     setBusy(true);
     try {
       const token = newFeedToken();
-      const { error } = await supabase.from("calendar_feeds").insert({
+      const { error } = await calendarClient.from("calendar_feeds").insert({
         token_hash: await sha256Hex(token),
         label: name.trim().slice(0, 60) || "Celular",
         app_url: appOrigin(typeof window === "undefined" ? undefined : window.location.origin),
@@ -191,7 +192,7 @@ function CalendarSection() {
       )
     )
       return;
-    const { error } = await supabase
+    const { error } = await calendarClient
       .from("calendar_feeds")
       .update({ revoked_at: new Date().toISOString() })
       .eq("id", f.id);

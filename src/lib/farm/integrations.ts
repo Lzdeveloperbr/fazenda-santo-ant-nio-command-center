@@ -1,6 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { functionErrorMessage } from "@/lib/errors";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 
 /** O que a função integrations-status responde: só sim/não, nunca o valor das chaves. */
 export type IntegrationsStatus = {
@@ -56,11 +58,23 @@ export type CalendarFeed = {
   last_seen_at: string | null;
 };
 
+// Migration 0035 is optional and may not exist yet in the connected database.
+// Preserve the authenticated client/RLS; model only its documented pending table.
+type FeedRow = CalendarFeed & { token_hash: string; app_url: string | null; farm_id: string; created_by: string };
+type CalendarDatabase = Omit<Database, "public"> & {
+  public: Omit<Database["public"], "Tables"> & {
+    Tables: Database["public"]["Tables"] & {
+      calendar_feeds: { Row: FeedRow; Insert: { token_hash: string; label: string; app_url: string | null }; Update: { revoked_at: string }; Relationships: [] };
+    };
+  };
+};
+export const calendarClient = supabase as unknown as SupabaseClient<CalendarDatabase>;
+
 export const calendarFeedsQuery = queryOptions({
   queryKey: ["calendar_feeds"],
   retry: false,
   queryFn: async (): Promise<CalendarFeed[]> => {
-    const { data, error } = await supabase
+    const { data, error } = await calendarClient
       .from("calendar_feeds")
       .select("id, label, created_at, revoked_at, last_seen_at")
       .order("created_at", { ascending: false })

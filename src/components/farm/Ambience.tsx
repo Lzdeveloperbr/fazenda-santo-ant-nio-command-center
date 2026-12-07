@@ -15,7 +15,7 @@ export function WeatherPanel({ compact = false }: { compact?: boolean }) {
   const rain = current?.symbol.includes("rain");
   const Icon = rain ? CloudRain : CloudSun;
   const review = current ? curtainReview(current) : null;
-  return <section className="border-y border-border py-4" aria-label="Clima e cortinas">
+  return <section className="min-w-0 border-y border-border py-4" aria-label="Clima e cortinas">
     <div className="flex items-center justify-between gap-3">
       <div className="flex items-center gap-2"><CloudSun className="h-5 w-5 text-petrol" /><h2 className="text-base font-bold">Clima e cortinas</h2></div>
       <Button variant="ghost" size="icon" aria-label="Atualizar clima" title="Atualizar clima" disabled={weather.isFetching} onClick={() => void weather.refetch()}><RefreshCw className={weather.isFetching ? "animate-spin" : ""} /></Button>
