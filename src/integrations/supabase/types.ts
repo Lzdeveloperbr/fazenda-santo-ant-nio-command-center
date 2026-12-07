@@ -647,51 +647,6 @@ export type Database = {
           },
         ]
       }
-      calendar_feeds: {
-        Row: {
-          app_url: string | null
-          created_at: string
-          created_by: string
-          farm_id: string
-          id: string
-          label: string
-          last_seen_at: string | null
-          revoked_at: string | null
-          token_hash: string
-        }
-        ComputedFields: never
-        Insert: {
-          app_url?: string | null
-          created_at?: string
-          created_by?: string
-          farm_id?: string
-          id?: string
-          label?: string
-          last_seen_at?: string | null
-          revoked_at?: string | null
-          token_hash: string
-        }
-        Update: {
-          app_url?: string | null
-          created_at?: string
-          created_by?: string
-          farm_id?: string
-          id?: string
-          label?: string
-          last_seen_at?: string | null
-          revoked_at?: string | null
-          token_hash?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "calendar_feeds_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       farm_access_codes: {
         Row: {
           active: boolean
