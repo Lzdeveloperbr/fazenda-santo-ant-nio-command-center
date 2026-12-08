@@ -60,7 +60,11 @@ import {
   litterEventsQuery,
   diagnosesQuery,
   financeQuery,
+  fmtDec,
+  pigletDeathsQuery,
 } from "@/lib/farm";
+import { deathsBetween, generalSince } from "@/lib/farm/mortality";
+import { RegisterGeneralDeath } from "@/components/farm/GeneralDeaths";
 import { isActiveSowStatus } from "@/lib/farm/reproduction";
 import { usePermissions } from "@/lib/access";
 
@@ -91,6 +95,8 @@ function Dashboard() {
   const events = useQuery(litterEventsQuery);
   const diagnoses = useQuery(diagnosesQuery);
   const finance = useQuery(financeQuery);
+  // Mortes lançadas no geral (sem porca). Sem a tabela no banco, a conta segue só com as da porca.
+  const general = useQuery(pigletDeathsQuery);
   const today = todayISO();
   const [period, setPeriod] = useState<PeriodKey>("30d");
   const [customFrom, setCustomFrom] = useState(addDaysISO(today, -29));
@@ -105,8 +111,18 @@ function Dashboard() {
         events: events.data ?? [],
         diagnoses: diagnoses.data ?? [],
         finance: finance.data ?? [],
+        general: general.data ?? [],
       }),
-    [from, to, breedings.data, litters.data, events.data, diagnoses.data, finance.data],
+    [
+      from,
+      to,
+      breedings.data,
+      litters.data,
+      events.data,
+      diagnoses.data,
+      finance.data,
+      general.data,
+    ],
   );
   const prevR = previousRange(from, to);
   const pp = useMemo(
@@ -117,8 +133,18 @@ function Dashboard() {
         events: events.data ?? [],
         diagnoses: diagnoses.data ?? [],
         finance: finance.data ?? [],
+        general: general.data ?? [],
       }),
-    [prevR.from, prevR.to, breedings.data, litters.data, events.data, diagnoses.data, finance.data],
+    [
+      prevR.from,
+      prevR.to,
+      breedings.data,
+      litters.data,
+      events.data,
+      diagnoses.data,
+      finance.data,
+      general.data,
+    ],
   );
   const nextWeek = addDaysISO(today, 7);
   const loading = sows.isLoading || breedings.isLoading || litters.isLoading || tasks.isLoading;
@@ -158,10 +184,20 @@ function Dashboard() {
     const maternity = litterRows.filter((litter) => litter.status === "maternidade");
     const openTasks = taskRows.filter((task) => task.status !== "concluida");
     const overdueTasks = openTasks.filter((task) => task.due_date && task.due_date < today);
-    const monthKey = today.slice(0, 7);
-    const deathsThisMonth = litterRows
-      .filter((litter) => litter.farrowing_date.startsWith(monthKey))
-      .reduce((total, litter) => total + litter.deaths, 0);
+    // Mortes lançadas neste mês (pela data da morte): na porca + no geral, cada uma uma vez.
+    const counted = new Set(litterRows.map((litter) => litter.id));
+    const deathsThisMonth = deathsBetween(
+      (events.data ?? []).filter((event) => counted.has(event.litter_id)),
+      general.data ?? [],
+      `${today.slice(0, 7)}-01`,
+      today,
+    ).total;
+    // Mortes no geral desde o parto mais antigo da maternidade: a conta das porcas pode estar acima.
+    const oldestNursing = maternity.reduce(
+      (oldest, litter) => (litter.farrowing_date < oldest ? litter.farrowing_date : oldest),
+      today,
+    );
+    const generalOpen = maternity.length ? generalSince(general.data ?? [], oldestNursing) : 0;
     const monthly = new Map<
       string,
       {
@@ -197,6 +233,7 @@ function Dashboard() {
       overdueFarrowings,
       maternityCount: maternity.length,
       liveInMaternity: maternity.reduce((total, litter) => total + livePiglets(litter), 0),
+      generalOpen,
       weaned: litterRows.reduce((total, litter) => total + (litter.weaned ?? 0), 0),
       deathsThisMonth,
       openTasks,
@@ -208,7 +245,16 @@ function Dashboard() {
       sowTag: (id: string) =>
         sowRows.find((sow) => sow.id === id)?.ear_tag ?? "Matriz sem identificação",
     };
-  }, [sows.data, breedings.data, litters.data, tasks.data, today, nextWeek]);
+  }, [
+    sows.data,
+    breedings.data,
+    litters.data,
+    tasks.data,
+    events.data,
+    general.data,
+    today,
+    nextWeek,
+  ]);
 
   if (loading)
     return (
@@ -320,7 +366,11 @@ function Dashboard() {
             <Metric
               label="Leitões na maternidade"
               value={data.liveInMaternity}
-              hint={data.maternityCount + " leitegadas"}
+              hint={
+                data.maternityCount +
+                " leitegadas" +
+                (data.generalOpen > 0 ? " · pela conta das porcas" : "")
+              }
               icon={<Baby />}
               tone="green"
               href="/maternidade"
@@ -334,9 +384,9 @@ function Dashboard() {
               href="/desmame"
             />
             <Metric
-              label="Mortalidade no mês"
+              label="Mortes de leitões no mês"
               value={data.deathsThisMonth}
-              hint="Óbitos registrados"
+              hint="Na porca e no geral"
               icon={<Skull />}
               tone="red"
               href="/maternidade"
@@ -430,8 +480,8 @@ function Dashboard() {
               <PStat label="Diagnósticos −" value={ps.diagNegativos} prev={pp.diagNegativos} />
               <PStat
                 label="Taxa de concepção"
-                value={ps.taxaConcepcao == null ? "—" : ps.taxaConcepcao.toFixed(1) + "%"}
-                prev={pp.taxaConcepcao == null ? "—" : pp.taxaConcepcao.toFixed(1) + "%"}
+                value={ps.taxaConcepcao == null ? "—" : fmtDec(ps.taxaConcepcao) + "%"}
+                prev={pp.taxaConcepcao == null ? "—" : fmtDec(pp.taxaConcepcao) + "%"}
               />
               <PStat label="Partos" value={ps.partos} prev={pp.partos} />
               <PStat label="Nascidos vivos" value={ps.nascidosVivos} prev={pp.nascidosVivos} />
@@ -439,13 +489,13 @@ function Dashboard() {
               <PStat label="Mumificados" value={ps.mumificados} prev={pp.mumificados} />
               <PStat
                 label="Média vivos/parto"
-                value={ps.mediaVivos == null ? "—" : ps.mediaVivos.toFixed(1)}
-                prev={pp.mediaVivos == null ? "—" : pp.mediaVivos.toFixed(1)}
+                value={ps.mediaVivos == null ? "—" : fmtDec(ps.mediaVivos)}
+                prev={pp.mediaVivos == null ? "—" : fmtDec(pp.mediaVivos)}
               />
               <PStat
                 label="Média totais/parto"
-                value={ps.mediaTotais == null ? "—" : ps.mediaTotais.toFixed(1)}
-                prev={pp.mediaTotais == null ? "—" : pp.mediaTotais.toFixed(1)}
+                value={ps.mediaTotais == null ? "—" : fmtDec(ps.mediaTotais)}
+                prev={pp.mediaTotais == null ? "—" : fmtDec(pp.mediaTotais)}
               />
               <PStat label="Mortes de leitões" value={ps.mortesLeitoes} prev={pp.mortesLeitoes} />
               <PStat label="Desmamados" value={ps.desmamados} prev={pp.desmamados} />
@@ -673,13 +723,18 @@ function MainButtons() {
           {b.label}
         </Link></Button>
       ))}
-      <Button asChild variant="outline" className="h-auto whitespace-normal rounded-lg py-3"><Link
-        to="/maternidade"
-        className="flex flex-col items-center gap-1 text-center text-xs font-semibold leading-tight"
-      >
-        <Skull className="h-6 w-6 text-primary" />
-        Morte leitão
-      </Link></Button>
+      {/* Abre direto o lançamento de morte no geral, sem escolher a porca. */}
+      <RegisterGeneralDeath
+        trigger={
+          <Button
+            variant="outline"
+            className="flex h-auto flex-col items-center gap-1 whitespace-normal rounded-lg py-3 text-center text-xs font-semibold leading-tight"
+          >
+            <Skull className="h-6 w-6 text-primary" />
+            Morte leitão
+          </Button>
+        }
+      />
     </div>
   );
 }

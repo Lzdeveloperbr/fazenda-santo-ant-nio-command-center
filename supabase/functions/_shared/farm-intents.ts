@@ -53,13 +53,19 @@ export function usesLancar(i: Intent): boolean {
   return i.tipo === "desmame" && (i.quantidade !== undefined || i.peso_medio !== undefined || i.peso_total !== undefined);
 }
 
+/** Morte de leitão sem porca: vai para o total geral da granja (função whatsapp_morte_geral, migration 0036). */
+export function isGeneralDeath(i: Intent): boolean {
+  return i.tipo === "morte" && !i.matriz;
+}
+
 /** Tipos que podem ter data no futuro. */
 const FUTURE_OK = new Set<string>(["tarefa", "financeiro"]);
 
 /** A ação tem a(s) porca(s) que precisa? */
 export function hasTag(i: Intent): boolean {
   if (i.tipo === "lote") return i.acoes.length > 0 && i.acoes.every(hasTag);
-  if (i.tipo === "tarefa" || i.tipo === "financeiro" || i.tipo === "racao" || i.tipo === "estoque") return true;
+  // Morte de leitão não precisa de porca: sem porca, é lançada no geral.
+  if (i.tipo === "tarefa" || i.tipo === "financeiro" || i.tipo === "racao" || i.tipo === "estoque" || i.tipo === "morte") return true;
   if (i.tipo === "vacina") return i.matrizes.length > 0;
   if (i.tipo === "transferencia") return !!(i.matriz || i.para);
   return !!i.matriz;
@@ -559,7 +565,7 @@ export function validateIntent(i: Intent, today: string): string | null {
       return null;
     }
     case "morte":
-      if (!i.matriz) return needTag;
+      // Sem porca é morte no geral (a granja registra assim); com porca, fica na leitegada dela.
       return Number.isInteger(i.quantidade) && i.quantidade >= 1 && i.quantidade <= 40 ? null : "Quantidade de mortes inválida.";
     case "nova_matriz":
       return i.matriz ? null : needTag;
@@ -624,7 +630,9 @@ export function summarize(i: Intent): string {
     case "parto":
       return `🐖 *Parto* da porca *${i.matriz}* em ${br(i.data)}\n• Nascidos vivos: ${i.vivos}\n• Natimortos: ${i.natimortos}\n• Mumificados: ${i.mumificados}\n• Morreram depois: ${i.mortos}`;
     case "morte":
-      return `✝️ *Morte de leitão*: ${i.quantidade} na leitegada da porca *${i.matriz}* em ${br(i.data)}${i.causa ? ` (causa: ${i.causa})` : ""}`;
+      return i.matriz
+        ? `✝️ *Morte de leitão*: ${i.quantidade} na leitegada da porca *${i.matriz}* em ${br(i.data)}${i.causa ? ` (causa: ${i.causa})` : ""}`
+        : `✝️ *Morte de leitão* no geral (sem porca): ${i.quantidade} em ${br(i.data)}${i.causa ? ` (causa: ${i.causa})` : ""}`;
     case "nova_matriz":
       return `➕ *Cadastrar matriz* número *${i.matriz}*`;
     case "peso":
@@ -685,7 +693,7 @@ const nf = (v: number) => {
 
 export const HELP_TEXT = `Oi! Me mande do seu jeito, por texto, áudio ou foto. Exemplos:
 • "porca 131 pariu hoje, 12 vivos, 1 natimorto, 2 morreram depois"
-• "morreu 1 leitão da 131, esmagado" · "a 18 doou 3 leitões para a 87"
+• "morreram 2 leitões hoje, esmagados" (vai no geral, sem porca) · "a 18 doou 3 leitões para a 87"
 • "pesei a 131, 215 kg" · "pesei os leitões da 131, média de 6,5 kg"
 • "vacinei as porcas 131 e 132 com parvovirose"
 • "cobri a 140 ontem com o cachaço 7" · "a 131 tá prenha, ultrassom" · "a 140 voltou no cio"

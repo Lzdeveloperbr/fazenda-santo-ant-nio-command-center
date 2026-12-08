@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { breedingsQuery, litterEventsQuery, littersQuery, sowsQuery, tasksQuery, addDaysISO, fmtDate, todayISO } from "@/lib/farm";
+import { breedingsQuery, litterEventsQuery, littersQuery, pigletDeathsQuery, sowsQuery, tasksQuery, addDaysISO, fmtDate, fmtDec, todayISO } from "@/lib/farm";
+import { litterLosses } from "@/lib/farm/mortality";
 import { isActiveSowStatus } from "@/lib/farm/reproduction";
 import { deathsByMonth, litterMortality, sowProductivity, weaningForecast } from "@/lib/farm/insights";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
@@ -21,6 +22,8 @@ type CalItem = { date: string; kind: string; label: string; tone: string; sowId?
 
 function Inteligencia() {
   const sows = useQuery(sowsQuery), breedings = useQuery(breedingsQuery), litters = useQuery(littersQuery), events = useQuery(litterEventsQuery), tasks = useQuery(tasksQuery);
+  // Mortes lançadas no geral (sem porca): entram no mapa por mês; sem a tabela no banco, ficam de fora.
+  const general = useQuery(pigletDeathsQuery);
   const [sort, setSort] = useState<"mortalidade" | "vivos">("mortalidade");
   const today = todayISO(); const horizon = addDaysISO(today, 30);
   const tag = useMemo(() => new Map((sows.data ?? []).map((s) => [s.id, s.ear_tag])), [sows.data]);
@@ -45,7 +48,7 @@ function Inteligencia() {
   const forecastPiglets = forecast.filter((f) => f.expected <= horizon).reduce((s, f) => s + f.piglets, 0);
 
   const months = useMemo(() => { const out: string[] = []; const d = new Date(today + "T12:00:00"); for (let i = 11; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); out.push(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`); } return out; }, [today]);
-  const deaths = deathsByMonth(events.data ?? []);
+  const deaths = deathsByMonth(events.data ?? [], general.data ?? []);
   const maxDeaths = Math.max(1, ...months.map((m) => deaths[m] ?? 0));
 
   const litterRows = (litters.data ?? []).map((l) => ({ l, mort: litterMortality(l) })).sort((a, b) => sort === "vivos" ? b.l.born_alive - a.l.born_alive : (b.mort ?? -1) - (a.mort ?? -1));
@@ -71,15 +74,16 @@ function Inteligencia() {
       </section>
       <section className="panel p-4 sm:p-5">
         <SectionTitle kicker="Mortalidade" title="Mapa de calor — mortes por mês" />
-        {Object.keys(deaths).length === 0 ? <Empty>Nenhuma morte registrada nas leitegadas.</Empty> : <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-12">{months.map((m) => { const v = deaths[m] ?? 0; return <div key={m} className="rounded-lg border p-2 text-center" style={{ background: v ? `color-mix(in oklab, var(--destructive) ${15 + (v / maxDeaths) * 60}%, transparent)` : undefined }}><p className="text-[10px] text-muted-foreground">{m.slice(5)}/{m.slice(2, 4)}</p><p className="font-mono font-bold">{v}</p></div>; })}</div>}
+        {Object.keys(deaths).length === 0 ? <Empty>Nenhuma morte de leitão registrada.</Empty> : <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-12">{months.map((m) => { const v = deaths[m] ?? 0; return <div key={m} className="rounded-lg border p-2 text-center" style={{ background: v ? `color-mix(in oklab, var(--destructive) ${15 + (v / maxDeaths) * 60}%, transparent)` : undefined }}><p className="text-[10px] text-muted-foreground">{m.slice(5)}/{m.slice(2, 4)}</p><p className="font-mono font-bold">{v}</p></div>; })}</div>}
       </section>
       <section className="panel p-4 sm:p-5">
         <SectionTitle kicker="Comparação" title="Leitegadas lado a lado" action={<select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="h-9 rounded-md border bg-card px-2 text-xs"><option value="mortalidade">Maior mortalidade</option><option value="vivos">Mais nascidos vivos</option></select>} />
-        {litterRows.length === 0 ? <Empty>Nenhum parto registrado.</Empty> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-2">Matriz</th><th>Parto</th><th className="text-right">Vivos</th><th className="text-right">Mortes</th><th className="text-right">Mortalidade</th><th className="text-right">Desmamados</th></tr></thead><tbody>{litterRows.map(({ l, mort }) => <tr key={l.id} className="border-b last:border-0"><td className="py-2 font-mono font-semibold"><Link to="/matrizes/$sowId" params={{ sowId: l.sow_id }} className="underline">{tag.get(l.sow_id) ?? "?"}</Link></td><td>{fmtDate(l.farrowing_date)}</td><td className="text-right font-mono">{l.born_alive}</td><td className="text-right font-mono">{l.deaths}</td><td className="text-right font-mono">{mort == null ? "—" : `${mort.toFixed(1)}%`}</td><td className="text-right font-mono">{l.status === "desmamada" ? l.weaned ?? 0 : "—"}</td></tr>)}</tbody></table></div>}
+        {litterRows.length === 0 ? <Empty>Nenhum parto registrado.</Empty> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-2">Matriz</th><th>Parto</th><th className="text-right">Vivos</th><th className="text-right">Perdas</th><th className="text-right">Mortalidade</th><th className="text-right">Desmamados</th></tr></thead><tbody>{litterRows.map(({ l, mort }) => <tr key={l.id} className="border-b last:border-0"><td className="py-2 font-mono font-semibold"><Link to="/matrizes/$sowId" params={{ sowId: l.sow_id }} className="underline">{tag.get(l.sow_id) ?? "?"}</Link></td><td>{fmtDate(l.farrowing_date)}</td><td className="text-right font-mono">{l.born_alive}</td><td className="text-right font-mono">{litterLosses(l)}</td><td className="text-right font-mono">{mort == null ? "—" : `${fmtDec(mort)}%`}</td><td className="text-right font-mono">{l.status === "desmamada" ? l.weaned ?? 0 : "—"}</td></tr>)}</tbody></table></div>}
+        <p className="mt-2 text-[11px] leading-5 text-muted-foreground">Perdas: na leitegada desmamada, tudo o que não saiu no desmame (inclui as mortes lançadas no geral); na que ainda está na maternidade, só as mortes lançadas na porca.</p>
       </section>
       <section className="panel p-4 sm:p-5">
         <SectionTitle kicker="Descarte" title="Avaliação de produtividade das matrizes" />
-        {culling.length === 0 ? <Empty>Nenhuma matriz ativa com parto registrado.</Empty> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-2">Matriz</th><th className="text-right">Partos</th><th className="text-right">Média vivos</th><th className="text-right">Média desmam.</th><th className="text-right">Mortalidade</th></tr></thead><tbody>{culling.map(({ s, p }) => <tr key={s.id} className="border-b last:border-0"><td className="py-2 font-mono font-semibold"><Link to="/matrizes/$sowId" params={{ sowId: s.id }} className="underline">{s.ear_tag}</Link></td><td className="text-right font-mono">{p!.partos}</td><td className="text-right font-mono">{p!.mediaVivos.toFixed(1)}</td><td className="text-right font-mono">{p!.mediaDesmamados == null ? "—" : p!.mediaDesmamados.toFixed(1)}</td><td className="text-right font-mono">{p!.mortalidade == null ? "—" : `${p!.mortalidade.toFixed(1)}%`}</td></tr>)}</tbody></table><p className="mt-3 text-xs text-muted-foreground">Ordenado da menor para a maior média de nascidos vivos. Use como apoio — a decisão de descarte considera também idade, saúde e custos.</p></div>}
+        {culling.length === 0 ? <Empty>Nenhuma matriz ativa com parto registrado.</Empty> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-2">Matriz</th><th className="text-right">Partos</th><th className="text-right">Média vivos</th><th className="text-right">Média desmam.</th><th className="text-right">Mortalidade</th></tr></thead><tbody>{culling.map(({ s, p }) => <tr key={s.id} className="border-b last:border-0"><td className="py-2 font-mono font-semibold"><Link to="/matrizes/$sowId" params={{ sowId: s.id }} className="underline">{s.ear_tag}</Link></td><td className="text-right font-mono">{p!.partos}</td><td className="text-right font-mono">{fmtDec(p!.mediaVivos)}</td><td className="text-right font-mono">{p!.mediaDesmamados == null ? "—" : fmtDec(p!.mediaDesmamados)}</td><td className="text-right font-mono">{p!.mortalidade == null ? "—" : `${fmtDec(p!.mortalidade)}%`}</td></tr>)}</tbody></table><p className="mt-3 text-xs text-muted-foreground">Ordenado da menor para a maior média de nascidos vivos. Use como apoio — a decisão de descarte considera também idade, saúde e custos.</p></div>}
       </section>
     </div>
   );

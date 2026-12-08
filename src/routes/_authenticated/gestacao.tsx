@@ -3,10 +3,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Download, Printer, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { Plus, Download, Printer, ChevronDown, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
-import { boarsQuery, pensQuery, breedingsQuery, diagnosesQuery, gestationEventsQuery, littersQuery, sowsQuery, fmtDate, todayISO, isCountedLitter, type Breeding, type Sow } from "@/lib/farm";
+import { boarsQuery, pensQuery, breedingsQuery, diagnosesQuery, gestationEventsQuery, littersQuery, sowsQuery, fmtDate, fmtDec, todayISO, isCountedLitter, type Breeding, type Sow } from "@/lib/farm";
 import { addDays, cycleAlert, cycleDates, cycleStage, daysBetween, DEFAULT_CONFIG, farrowingWarning, PRIORITY_LABEL, PRIORITY_RANK, reproductiveIndicators, type GestationConfig } from "@/lib/farm/gestation";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { FarmSettingsForm } from "@/components/farm/FarmSettingsForm";
@@ -50,8 +50,8 @@ function csv(name: string, header: string[], rows: (string | number | null | und
   const body = [`Fazenda Santo Antônio — ${name}`, `Gerado em ${new Date().toLocaleString("pt-BR")}`, "", header.map(esc).join(";"), ...rows.map((r) => r.map(esc).join(";"))].join("\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + body], { type: "text/csv;charset=utf-8" })); a.download = `${name.toLowerCase().replace(/\s+/g, "-")}-${todayISO()}.csv`; a.click();
 }
-const pct = (v: number | null) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
-const num = (v: number | null, d = 1) => (v == null ? "—" : v.toFixed(d));
+const pct = (v: number | null) => (v == null ? "—" : `${fmtDec((v * 100))}%`);
+const num = (v: number | null, d = 1) => (v == null ? "—" : fmtDec(v, d));
 
 function Gestacao() {
   const qc = useQueryClient();
@@ -80,6 +80,7 @@ function Gestacao() {
   const near = active.filter((b) => daysBetween(b.breeding_date, today) >= cfg.attentionStart).sort((a, b) => a.breeding_date.localeCompare(b.breeding_date));
   const month = today.slice(0, 7);
   const farrowedMonth = L.filter((l) => l.farrowing_date.startsWith(month)).length;
+  const urgentAlerts = alerts.filter((a) => a.priority === "urgente").length;
 
   return <div className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -98,8 +99,15 @@ function Gestacao() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
           {[["Matrizes no plantel", S.filter((s) => ACTIVE_SOW.includes(s.status) || s.status === "lactante").length], ["Gestantes confirmadas", pregnant.length], ["Aguardando diagnóstico", awaitingDx.length], ["Retorno ao cio pendente", heatPending.length], ["Partos próximos (≥ dia " + cfg.attentionStart + ")", near.length], ["Partos no mês", farrowedMonth]].map(([l, v]) => <div key={String(l)} className="panel p-3"><p className="text-xs font-semibold text-muted-foreground">{l}</p><p className="mt-1 text-2xl font-bold tabular-nums">{v}</p></div>)}
         </div>
+        {/* Detalhe por ciclo: muitas pendências já aparecem nos manejos do dia acima, então fica recolhido. */}
+        {alerts.length > 0 && <details className="panel group p-4">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+            <span className="min-w-0"><span className="block font-bold">Pendências por ciclo ({alerts.length})</span><span className="block text-xs text-muted-foreground">O que falta anotar em cada cobertura: cio, diagnóstico, preparo e parto. Muitas já estão nos manejos acima.</span></span>
+            <span className="flex shrink-0 items-center gap-2">{urgentAlerts > 0 && <span className="rounded bg-destructive/15 px-2 py-0.5 text-[.7rem] font-bold text-destructive">{urgentAlerts} {urgentAlerts > 1 ? "urgentes" : "urgente"}</span>}<ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" /></span>
+          </summary>
+          <ul className="mt-3 space-y-2">{alerts.map((a) => <AlertRow key={a.key} a={a} tag={tag(a.sowId)} />)}</ul>
+        </details>}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [&>section]:min-w-0">
-          <section className="panel p-5"><SectionTitle kicker="Central de alertas" title={`${alerts.length} pendências ativas`} />{alerts.length ? <ul className="space-y-2">{alerts.slice(0, 12).map((a) => <AlertRow key={a.key} a={a} tag={tag(a.sowId)} />)}</ul> : <Empty>Nenhum alerta para hoje.</Empty>}</section>
           <section className="panel p-5"><SectionTitle kicker="Maternidade" title="Próximas do parto" />{near.length ? <CycleTable rows={near} tag={tag} boarName={boarName} today={today} cfg={cfg} /> : <Empty>Nenhuma matriz na janela de atenção.</Empty>}</section>
           <section className="panel p-5"><SectionTitle kicker="Registros" title="Últimas coberturas" />{B.length ? <ul className="divide-y divide-border text-sm">{B.slice(0, 6).map((b) => <li key={b.id} className="flex justify-between gap-3 py-2"><Link to="/matrizes/$sowId" params={{ sowId: b.sow_id }} className="font-semibold hover:underline">{tag(b.sow_id)}</Link><span className="text-right text-muted-foreground">{fmtDate(b.breeding_date)} · {TYPE_LABEL[b.breeding_type]} · {boarName(b)}</span></li>)}</ul> : <Empty>Nenhuma cobertura registrada.</Empty>}</section>
           <section className="panel p-5"><SectionTitle kicker="Registros" title="Últimos partos" />{L.length ? <ul className="divide-y divide-border text-sm">{L.slice(0, 6).map((l) => <li key={l.id} className="flex justify-between gap-3 py-2"><span className="font-semibold">{tag(l.sow_id)}</span><span className="text-right text-muted-foreground">{fmtDate(l.farrowing_date)} · {l.born_alive} vivos / {l.born_total} total</span></li>)}</ul> : <Empty>Nenhum parto registrado.</Empty>}</section>
@@ -383,6 +391,6 @@ function Indicators({ S, B, L, D, O, tag, boarName, cfg }: { S: Sow[]; B: Breedi
     <div className="grid grid-cols-2 gap-3 md:grid-cols-5">{counts.map(([l, v]) => <div key={l} className="panel p-3"><p className="text-xs text-muted-foreground">{l}</p><p className="mt-1 text-2xl font-bold tabular-nums">{v}</p></div>)}</div>
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{rates.map(([l, v, base]) => <div key={l} className="panel p-3"><p className="text-xs text-muted-foreground">{l}</p><p className="mt-1 text-2xl font-bold tabular-nums">{v}</p><p className="text-[.65rem] text-muted-foreground">{base}</p></div>)}</div>
     {chart.length ? <div className="grid gap-5 lg:grid-cols-2">{([["Coberturas e retornos por mês", ["coberturas", "retornos"]], ["Partos e nascidos vivos por mês", ["partos", "vivos"]], ["Diagnósticos positivos e negativos", ["positivos", "negativos"]]] as const).map(([t, keys]) => <section key={t} className="panel p-5"><p className="mb-3 font-semibold">{t}</p><div className="h-56"><ResponsiveContainer><BarChart data={chart}><CartesianGrid strokeDasharray="3 3" className="stroke-border" /><XAxis dataKey="m" fontSize={11} /><YAxis allowDecimals={false} fontSize={11} /><Tooltip />{keys.map((k, i) => <Bar key={k} dataKey={k} fill={i ? "var(--color-chart-2, hsl(var(--chart-2)))" : "var(--color-primary)"} radius={[4, 4, 0, 0]} />)}</BarChart></ResponsiveContainer></div></section>)}
-      <section className="panel p-5"><p className="mb-3 font-semibold">Desempenho por ordem de parto</p>{parity.size ? <table className="w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr><th className="p-2">Ordem</th><th className="p-2">Partos</th><th className="p-2">Média total</th><th className="p-2">Média vivos</th></tr></thead><tbody>{[...parity.entries()].sort((a, b) => a[0] - b[0]).map(([p, e]) => <tr key={p} className="border-t border-border"><td className="p-2">{p}º</td><td className="p-2">{e.n}</td><td className="p-2">{(e.total / e.n).toFixed(1)}</td><td className="p-2">{(e.alive / e.n).toFixed(1)}</td></tr>)}</tbody></table> : <Empty>Sem partos no período.</Empty>}</section></div> : <Empty>Ainda não há registros no período para gerar gráficos.</Empty>}
+      <section className="panel p-5"><p className="mb-3 font-semibold">Desempenho por ordem de parto</p>{parity.size ? <table className="w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr><th className="p-2">Ordem</th><th className="p-2">Partos</th><th className="p-2">Média total</th><th className="p-2">Média vivos</th></tr></thead><tbody>{[...parity.entries()].sort((a, b) => a[0] - b[0]).map(([p, e]) => <tr key={p} className="border-t border-border"><td className="p-2">{p}º</td><td className="p-2">{e.n}</td><td className="p-2">{fmtDec((e.total / e.n))}</td><td className="p-2">{fmtDec((e.alive / e.n))}</td></tr>)}</tbody></table> : <Empty>Sem partos no período.</Empty>}</section></div> : <Empty>Ainda não há registros no período para gerar gráficos.</Empty>}
   </div>;
 }

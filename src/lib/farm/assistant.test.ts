@@ -111,6 +111,27 @@ describe("conferência de dados e resumo", () => {
     expect(texts.some((t) => t.includes('Brinco "m-1"'))).toBe(true);
     expect(texts.some((t) => t.includes("há 86 dias"))).toBe(true);
   });
+  it("mortes lançadas no geral entram nas respostas e no resumo, uma vez cada", () => {
+    const d = {
+      ...base,
+      general: [
+        { death_date: "2026-11-25", quantity: 2 },
+        { death_date: "2026-10-30", quantity: 7 },
+      ],
+    };
+    expect(answerLocal("Quantos leitões morreram?", d)?.text).toContain(
+      "3 mortes de leitões na maternidade (2 no geral, sem porca)",
+    );
+    const s = dailySummary(d);
+    expect(s).toContain("Mortes de leitões registradas ontem: 3.");
+    expect(s.some((x) => x.includes("leitões pela conta das porcas"))).toBe(true);
+    expect(trends(d)[1]).toMatchObject({ label: "Mortes de leitões", current: 3 });
+    expect(snapshotForAI(d)).toMatchObject({
+      mortes_leitoes_mes: 3,
+      mortes_leitoes_mes_no_geral: 2,
+    });
+    expect(dailySummary(base).some((x) => x.includes("leitões vivos"))).toBe(true);
+  });
   it("resumo diário e tendência com base explícita", () => {
     const s = dailySummary(base);
     expect(s[0]).toContain("3 matrizes");

@@ -8,8 +8,10 @@ import {
   confirmation,
   correctIntent,
   findTags,
+  hasTag,
   intentFromJson,
   isCorrection,
+  isGeneralDeath,
   parseDay,
   parseLookup,
   parseMessage,
@@ -18,6 +20,7 @@ import {
   summarize,
   usesLancar,
   validateIntent,
+  type Intent,
 } from "../../supabase/functions/_shared/farm-intents";
 
 const T = "2026-11-29";
@@ -119,6 +122,37 @@ describe("bot do WhatsApp: entende o jeito de falar da granja", () => {
     ).toMatch(/futuro/);
     expect(findTags("porcas 131, 132 e 140")).toEqual(["131", "132", "140"]);
   });
+  it("morte de leitão sem porca vai para o geral (a granja não lança por porca)", () => {
+    const geral = parseMessage("morreram 2 leitões hoje, esmagados", T) as Extract<
+      Intent,
+      { tipo: "morte" }
+    >;
+    expect(geral).toEqual({
+      tipo: "morte",
+      matriz: "",
+      data: T,
+      quantidade: 2,
+      causa: "esmagamento",
+    });
+    expect(hasTag(geral)).toBe(true);
+    expect(isGeneralDeath(geral)).toBe(true);
+    expect(validateIntent(geral, T)).toBeNull();
+    expect(summarize(geral)).toBe(
+      "✝️ *Morte de leitão* no geral (sem porca): 2 em 29/11/2026 (causa: esmagamento)",
+    );
+    expect(usesLancar(geral)).toBe(false);
+    // Com a porca dita, continua na leitegada dela.
+    const comPorca = parseMessage("morreu um leitão da porca 131", T)!;
+    expect(isGeneralDeath(comPorca)).toBe(false);
+    expect(summarize(comPorca)).toContain("na leitegada da porca *131*");
+    // Quantidade fora do permitido e data no futuro continuam barradas.
+    expect(validateIntent({ ...geral, quantidade: 0 }, T)).toMatch(/inválida/);
+    expect(validateIntent({ ...geral, data: "2026-11-30" }, T)).toMatch(/futuro/);
+    // A IA também pode mandar sem porca.
+    expect(
+      intentFromJson({ tipo: "morte", matriz: "", data: T, quantidade: 3, causa: "" }, T),
+    ).toMatchObject({ tipo: "morte", matriz: "", quantidade: 3 });
+  });
   it("confirmação e resumo", () => {
     expect(confirmation("Sim!")).toBe("sim");
     expect(confirmation("pode salvar")).toBe("sim");
@@ -179,7 +213,7 @@ describe("porcas com nome e mensagem copiada", () => {
   const known = ["CAIPIRA", "MOSA 300", '"61"', "A0131", "9", "11", "131"];
   it("nome novo derivado de um cadastrado (CAIPIRA 2) e cabeçalho copiado", () => {
     const msg =
-      "[04/12, 08:43] Alan Godoy: No momento Hoje a matriz CAIPIRA 2 pariu 11 leitões e nasceu 1 morto se ela n tiver registrada em matriz já registra";
+      "[04/12, 08:43] Fulano de Tal: No momento Hoje a matriz CAIPIRA 2 pariu 11 leitões e nasceu 1 morto se ela n tiver registrada em matriz já registra";
     expect(parseMessage(msg, T, known)).toMatchObject({
       tipo: "parto",
       matriz: "CAIPIRA 2",

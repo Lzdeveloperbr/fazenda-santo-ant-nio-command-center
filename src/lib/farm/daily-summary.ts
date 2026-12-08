@@ -1,4 +1,6 @@
 /** Resumo de um dia a partir dos registros gravados (nada estimado). */
+import { deathsBetween } from "./mortality";
+
 type B = { sow_id: string; breeding_date: string };
 type L = {
   sow_id: string;
@@ -31,6 +33,8 @@ export function summarizeDay(
     breedings: B[];
     litters: L[];
     litterEvents: LE[];
+    /** Mortes de leitões lançadas no geral (sem porca). */
+    general?: { death_date: string; quantity: number }[];
     sowEvents: SE[];
     diagnoses: D[];
     tasks: T[];
@@ -46,9 +50,7 @@ export function summarizeDay(
     weanings: d.litters
       .filter((l) => l.weaning_date === day)
       .map((l) => ({ sow: tag(l.sow_id), weaned: l.weaned ?? 0 })),
-    pigletDeaths: d.litterEvents
-      .filter((e) => e.event_type === "morte" && e.event_date === day)
-      .reduce((a, e) => a + e.quantity, 0),
+    pigletDeaths: deathsBetween(d.litterEvents, d.general ?? [], day, day).total,
     sowEvents: d.sowEvents
       .filter((e) => e.event_date === day)
       .map((e) => ({ sow: tag(e.sow_id), type: e.event_type })),

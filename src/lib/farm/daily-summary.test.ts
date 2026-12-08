@@ -55,6 +55,13 @@ describe("resumo do dia", () => {
     expect(s.tasksOpen).toEqual(["Limpar"]);
     expect(isEmptyDay(s)).toBe(false);
   });
+  it("soma as mortes lançadas no geral naquele dia", () => {
+    const general = [
+      { death_date: D, quantity: 3 },
+      { death_date: "2020-01-01", quantity: 5 },
+    ];
+    expect(summarizeDay(D, { ...data, general }, (x) => x).pigletDeaths).toBe(5);
+  });
   it("dia sem registros", () => {
     expect(isEmptyDay(summarizeDay("2020-01-01", data, (x) => x))).toBe(true);
   });

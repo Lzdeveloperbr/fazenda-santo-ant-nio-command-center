@@ -6,6 +6,7 @@
 import type { Cell } from "@/lib/export";
 import { addDays, daysBetween, type GestationConfig } from "./gestation";
 import { maternityIndicators, mortalityRows } from "./maternity";
+import { litterLosses } from "./mortality";
 import {
   batchPerformance,
   comparisonPeriods,
@@ -41,6 +42,8 @@ export type ReportData = {
   diagnoses: R[];
   litters: R[];
   litterEvents: R[];
+  /** Mortes de leitões lançadas no geral (sem porca). Vazio se o banco ainda não tem a tabela. */
+  pigletDeaths?: R[];
   sowEvents: R[];
   piglets: R[];
   pens: R[];
@@ -256,7 +259,7 @@ export const REPORTS: ReportDef[] = [
           "Natimortos",
           "Mumificados",
           "Refugos",
-          "Mortes",
+          "Mortes na porca",
           "Adotados (+)",
           "Cedidos (−)",
           "Desmamados",
@@ -331,10 +334,11 @@ export const REPORTS: ReportDef[] = [
         () => "",
         f.from,
         f.to,
+        (d.pigletDeaths ?? []) as never,
       );
       const sowTag = f.sowId ? tag.get(f.sowId) : null;
       return {
-        note: "Motivos são observações da equipe, não diagnósticos.",
+        note: "Motivos são observações da equipe, não diagnósticos. “No geral” = morte lançada sem escolher a porca.",
         header: [
           "Data",
           "Dia da semana",
@@ -385,7 +389,7 @@ export const REPORTS: ReportDef[] = [
           "Fêmeas",
           "Peso médio (kg)",
           "Destino",
-          "Mortes na maternidade",
+          "Perdas até o desmame",
           "Responsável",
         ],
         rows: d.litters
@@ -407,7 +411,8 @@ export const REPORTS: ReportDef[] = [
               n(e?.females),
               n(e?.weight_kg),
               s(e?.destination),
-              n(l.deaths),
+              // Tudo o que não saiu no desmame (mortes na porca + as que faltaram na contagem).
+              litterLosses(l),
               s(e?.responsible),
             ];
           }),
@@ -820,7 +825,7 @@ export const REPORTS: ReportDef[] = [
           line(
             "Mortalidade na maternidade (%)",
             (x) => x.m.preWeaningMortality,
-            "mortes ÷ (vivos + adotados), leitegadas desmamadas",
+            "(nascidos vivos ± adoções − desmamados) ÷ (nascidos vivos ± adoções), leitegadas desmamadas",
           ),
           line("Desmamados por leitegada", (x) => x.m.weanedPerLitter, "média dos desmames"),
           line("Peso médio ao nascimento (kg)", (x) => x.m.birthWeight, "leitões pesados", 2),

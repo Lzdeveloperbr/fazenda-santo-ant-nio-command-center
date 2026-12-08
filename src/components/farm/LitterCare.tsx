@@ -124,7 +124,7 @@ export function LitterCareMap() {
                   · parto {fmtDate(l.farrowing_date)} · {daysSince(l.farrowing_date, today)} dias
                 </span>
               </p>
-              <span className="text-sm font-semibold">{livePiglets(l)} leitões vivos</span>
+              <span className="text-sm font-semibold">{livePiglets(l)} leitões</span>
             </div>
             <ul className="space-y-1.5">
               {cols.map((c, i) => {

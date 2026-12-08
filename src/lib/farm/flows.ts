@@ -28,6 +28,8 @@ export type WeaningForm = {
   farrowingDate: string | null;
   live: number;
   date: string;
+  /** Leitões que saíram de verdade (vazio = todos os da conta da porca). */
+  weaned?: number | null;
   males: number | null;
   females: number | null;
   avgWeight: number | null;
@@ -90,10 +92,13 @@ export function weaningErrors(f: WeaningForm, today: string): string | null {
   if (f.live <= 0) return "A leitegada não tem leitões vivos registrados.";
   if (!f.date || (f.farrowingDate && f.date < f.farrowingDate) || f.date > today)
     return "Data de desmame inválida.";
+  const weaned = f.weaned ?? f.live;
+  if (!Number.isInteger(weaned) || weaned < 1 || weaned > f.live)
+    return `Leitões que saíram: de 1 a ${f.live} (a conta da porca).`;
   if (!int(f.males) || !int(f.females) || (f.males ?? 0) < 0 || (f.females ?? 0) < 0)
     return "Machos e fêmeas: números inteiros, sem negativos.";
-  if ((f.males ?? 0) + (f.females ?? 0) > f.live)
-    return `Machos + fêmeas passam dos ${f.live} leitões vivos.`;
+  if ((f.males ?? 0) + (f.females ?? 0) > weaned)
+    return `Machos + fêmeas passam dos ${weaned} leitões desmamados.`;
   if (f.avgWeight !== null && !(f.avgWeight > 0 && f.avgWeight < 60)) return "Peso médio inválido.";
   if (f.weights.some((w) => !(w > 0 && w < 60))) return "Algum peso individual é inválido.";
   return null;

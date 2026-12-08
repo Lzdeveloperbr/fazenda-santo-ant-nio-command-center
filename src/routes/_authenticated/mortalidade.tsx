@@ -12,6 +12,7 @@ import {
   litterEventsQuery,
   littersQuery,
   pensQuery,
+  pigletDeathsQuery,
   pigletsQuery,
   sowEventsQuery,
   SOW_EVENT_LABEL,
@@ -74,6 +75,8 @@ function Mortalidade() {
     sowEvents = useQuery(sowEventsQuery),
     batchEvents = useQuery(batchEventsQuery),
     batches = useQuery(batchesQuery);
+  // Mortes lançadas no geral (sem porca). Sem a tabela no banco, a ficha segue só com as da porca.
+  const general = useQuery(pigletDeathsQuery);
   const loading = [sows, litters, events, pens].some((q) => q.isLoading);
 
   const tag = useMemo(() => {
@@ -95,8 +98,18 @@ function Mortalidade() {
   }, [piglets.data]);
 
   const rows = useMemo(
-    () => mortalityRows(events.data ?? [], litters.data ?? [], tag, pen, piglet, from, to),
-    [events.data, litters.data, tag, pen, piglet, from, to],
+    () =>
+      mortalityRows(
+        events.data ?? [],
+        litters.data ?? [],
+        tag,
+        pen,
+        piglet,
+        from,
+        to,
+        general.data ?? [],
+      ),
+    [events.data, litters.data, tag, pen, piglet, from, to, general.data],
   );
   const total = rows.reduce((a, r) => a + r.quantity, 0);
   const ind = useMemo(
@@ -140,7 +153,7 @@ function Mortalidade() {
       rows.map((r) => [
         fmtDate(r.date),
         r.weekday,
-        r.ageDays,
+        r.ageDays ?? "",
         r.sow,
         r.pen,
         r.piglet,
@@ -162,7 +175,7 @@ function Mortalidade() {
     [
       "Mortalidade pré-desmame",
       fmt(ind.preWeaningMortality, 1, "%"),
-      `mortes ÷ (vivos + adotados) · ${ind.weanedLitters} leitegadas desmamadas`,
+      `não saíram no desmame ÷ (nascidos vivos ± adoções) · ${ind.preWeaningMortality.n} leitegadas desmamadas`,
     ],
     ["Desmamados / leitegada", fmt(ind.weanedPerLitter), `${ind.weanedPerLitter.n} desmames`],
     ["Idade ao desmame", fmt(ind.weaningAgeDays, 0, " dias"), `${ind.weaningAgeDays.n} desmames`],
@@ -192,7 +205,8 @@ function Mortalidade() {
       <PeriodFilter {...p} />
       <p className="text-xs text-muted-foreground">
         Período: {fmtDate(from)} a {fmtDate(to)}. Valores calculados só com registros lançados; “—”
-        significa sem dados suficientes. Motivos são observações da equipe, não diagnósticos.
+        significa sem dados suficientes. Motivos são observações da equipe, não diagnósticos. “No
+        geral” = morte lançada sem escolher a porca.
       </p>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -281,7 +295,9 @@ function Mortalidade() {
                 <tr key={r.id} className="border-t border-border/60">
                   <td className="px-3 py-2 font-mono text-xs">{fmtDate(r.date)}</td>
                   <td className="px-3 py-2">{r.weekday}</td>
-                  <td className="px-3 py-2 tabular-nums">{r.ageDays} d</td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {r.ageDays === null ? "—" : `${r.ageDays} d`}
+                  </td>
                   <td className="px-3 py-2 font-mono">{r.sow}</td>
                   <td className="px-3 py-2">{r.pen}</td>
                   <td className="px-3 py-2 text-xs">{r.piglet || "—"}</td>

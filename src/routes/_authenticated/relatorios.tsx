@@ -41,6 +41,7 @@ const TABLES: Record<
   diagnoses: ["pregnancy_diagnoses", "*"],
   litters: ["litters", "*"],
   litterEvents: ["litter_events", "*"],
+  pigletDeaths: ["piglet_deaths", "*"],
   sowEvents: ["sow_events", "*"],
   piglets: ["piglet_identifications", "*"],
   pens: ["farm_pens", "*"],

@@ -1,20 +1,17 @@
 /** Pure farm analytics computed only from recorded data. */
+import { litterBase, litterLosses, litterMortalityPct } from "./mortality";
+export { deathsByMonth } from "./mortality";
 export type LitterLike = { id: string; sow_id: string; farrowing_date: string; born_total: number; born_alive: number; stillborn: number; deaths: number; transfers_in: number; transfers_out: number; weaned: number | null; status: string; weaning_date: string | null };
 export type FinanceLike = { entry_type: string; amount: number; entry_date: string; status: string };
 
 export const WEANING_DAYS = 21;
 
-/** Pre-weaning mortality %, only when piglets entered the litter. */
+/**
+ * Mortalidade da leitegada (%), só quando entraram leitões. Desmamada: pelo número que saiu no
+ * desmame (inclui as mortes lançadas no geral). Na maternidade: pelas mortes lançadas na porca.
+ */
 export function litterMortality(l: LitterLike): number | null {
-  const base = l.born_alive + l.transfers_in;
-  return base > 0 ? (l.deaths / base) * 100 : null;
-}
-
-/** Deaths grouped by month (YYYY-MM) from death events. */
-export function deathsByMonth(events: { event_type: string; event_date: string; quantity: number }[]) {
-  const out: Record<string, number> = {};
-  for (const e of events) if (e.event_type === "morte") out[e.event_date.slice(0, 7)] = (out[e.event_date.slice(0, 7)] ?? 0) + e.quantity;
-  return out;
+  return litterMortalityPct(l);
 }
 
 /** Weaning forecast: litters still in farrowing, expected at farrowing + WEANING_DAYS, with live piglets now. */
@@ -51,6 +48,6 @@ export function sowProductivity(sowId: string, litters: LitterLike[]) {
     partos: ls.length,
     mediaVivos: alive / ls.length,
     mediaDesmamados: done.length ? done.reduce((s, l) => s + (l.weaned ?? 0), 0) / done.length : null,
-    mortalidade: (() => { const b = ls.reduce((s, l) => s + l.born_alive + l.transfers_in, 0); return b ? (ls.reduce((s, l) => s + l.deaths, 0) / b) * 100 : null; })(),
+    mortalidade: (() => { const b = ls.reduce((s, l) => s + litterBase(l), 0); return b ? (ls.reduce((s, l) => s + litterLosses(l), 0) / b) * 100 : null; })(),
   };
 }

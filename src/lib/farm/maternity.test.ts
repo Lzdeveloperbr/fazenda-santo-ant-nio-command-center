@@ -65,6 +65,30 @@ describe("ficha de mortalidade", () => {
       quantity: 2,
     });
   });
+  it("inclui as mortes lançadas no geral, sem porca nem idade", () => {
+    const rows = mortalityRows(
+      [{ id: "e1", litter_id: "l1", event_type: "morte", event_date: "2026-11-04", quantity: 2 }],
+      [litter()],
+      () => "M-1",
+      () => "B-1",
+      () => "",
+      "2026-11-01",
+      "2026-11-30",
+      [
+        { id: "g1", death_date: "2026-11-05", quantity: 3, cause: " ", notes: "baia 4" },
+        { id: "g2", death_date: "2026-12-01", quantity: 9 },
+      ],
+    );
+    expect(rows.map((r) => r.id)).toEqual(["g1", "e1"]);
+    expect(rows[0]).toMatchObject({
+      sow: "No geral",
+      ageDays: null,
+      quantity: 3,
+      cause: "Não informado",
+      note: "baia 4",
+      weekday: "Quinta",
+    });
+  });
   it("motivo vazio aparece como não informado e agrupa por quantidade", () => {
     const rows = [
       { cause: "A", q: 2 },

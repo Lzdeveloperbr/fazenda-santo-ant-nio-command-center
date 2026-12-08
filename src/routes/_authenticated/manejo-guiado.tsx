@@ -45,7 +45,7 @@ import {
 } from "@/lib/farm/flows";
 import { semenState } from "@/lib/farm/repro-extras";
 import { usePermissions } from "@/lib/access";
-import { friendlyError } from "@/lib/errors";
+import { friendlyError, isMissingSchema } from "@/lib/errors";
 
 export const Route = createFileRoute("/_authenticated/manejo-guiado")({
   head: () => ({
@@ -821,6 +821,7 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
   const [f, setF] = useState({
     litterId: param("leitegada"),
     date: today,
+    weaned: "",
     males: "",
     females: "",
     avg: "",
@@ -840,11 +841,14 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
   const wList = Object.entries(weights)
     .filter(([, v]) => v.trim() !== "")
     .map(([id, v]) => ({ piglet_id: id, weight: Number(v.replace(",", ".")) }));
+  // Vazio = saíram todos os da conta da porca.
+  const weaned = num(f.weaned) ?? live;
   const form = {
     litterId: f.litterId,
     farrowingDate: l?.farrowing_date ?? null,
     live,
     date: f.date,
+    weaned,
     males: num(f.males),
     females: num(f.females),
     avgWeight: num(f.avg),
@@ -871,10 +875,16 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
       p_dest_pen: f.penId || null,
       p_responsible: f.responsible || null,
       p_notes: f.notes || null,
+      // Só manda o número quando saíram menos: assim o banco antigo (sem a 0036) segue funcionando.
+      ...(weaned < live ? { p_weaned: weaned } : {}),
     });
     setBusy(false);
     if (e) {
-      setError(errMsg(e));
+      setError(
+        weaned < live && isMissingSchema(e)
+          ? `Para desmamar menos leitões do que a conta da porca (${live}), falta aplicar no Lovable a atualização do banco 0036 (mortes no geral).`
+          : errMsg(e),
+      );
       return;
     }
     await qc.invalidateQueries();
@@ -916,7 +926,7 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
                   {nursing.map((x) => (
                     <option key={x.id} value={x.id}>
                       {tag.get(x.sow_id) ?? "?"} · parto {fmtDate(x.farrowing_date)} ·{" "}
-                      {livePiglets(x)} vivos · {daysBetween(x.farrowing_date, today)} dias
+                      {livePiglets(x)} leitões · {daysBetween(x.farrowing_date, today)} dias
                     </option>
                   ))}
                 </select>
@@ -929,11 +939,23 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
           content: (
             <div className="grid gap-3 sm:grid-cols-2">
               <p className="sm:col-span-2 rounded-lg bg-muted/60 p-3 text-sm">
-                Serão desmamados os <b>{live}</b> leitões vivos registrados
+                A conta da porca tem <b>{live}</b> leitões
                 {l ? `, com ${daysBetween(l.farrowing_date, f.date || today)} dias de idade` : ""}.
-                Se o número real for diferente, registre antes a morte ou a transferência na
-                Maternidade.
+                Conte os que estão saindo. Se forem menos (mortes lançadas no geral), a diferença
+                fica como perda desta leitegada.
               </p>
+              <Field label="Leitões que saíram *">
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={live || undefined}
+                  placeholder={live ? String(live) : ""}
+                  value={f.weaned}
+                  onChange={set("weaned")}
+                  className="h-12 text-lg"
+                />
+              </Field>
               <Field label="Data *">
                 <Input
                   type="date"
@@ -1036,7 +1058,8 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
                 <dd className="font-semibold">{l ? tag.get(l.sow_id) : "—"}</dd>
                 <dt className="text-muted-foreground">Leitões</dt>
                 <dd>
-                  {live} ({f.males || 0} M · {f.females || 0} F)
+                  {weaned} ({f.males || 0} M · {f.females || 0} F)
+                  {weaned < live ? ` · conta da porca: ${live}` : ""}
                 </dd>
                 <dt className="text-muted-foreground">Destino</dt>
                 <dd>{f.destination}</dd>

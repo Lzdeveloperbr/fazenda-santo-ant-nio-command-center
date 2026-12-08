@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Baby, CheckCircle2, Skull } from "lucide-react";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
-import { Field, FormDialog, SubmitRow } from "@/components/farm/FormDialog";
+import { Field } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,15 +14,18 @@ import {
   littersQuery,
   livePiglets,
   todayISO,
-  type Litter,
 } from "@/lib/farm";
 import {
   deadAfter,
   litterPayload,
   simpleFarrowingErrors,
+  sowFarrowingCheck,
   type SimpleFarrowing,
+  type SowFarrowingCheck,
 } from "@/lib/farm/simple-farrowing";
 import { useOfflineBatch, usePendingQueue, type BatchOp } from "@/components/farm/OfflineSync";
+import { RegisterGeneralDeath } from "@/components/farm/GeneralDeaths";
+import { litterLosses } from "@/lib/farm/mortality";
 import { usePermissions } from "@/lib/access";
 
 export const Route = createFileRoute("/_authenticated/parto")({
@@ -35,7 +38,10 @@ export const Route = createFileRoute("/_authenticated/parto")({
       },
 
       { property: "og:title", content: "Registrar parto | Fazenda Santo Antônio" },
-      { property: "og:description", content: "Dia do parto, nascidos vivos, natimortos, mumificados e mortes, em uma tela." },
+      {
+        property: "og:description",
+        content: "Dia do parto, nascidos vivos, natimortos, mumificados e mortes, em uma tela.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -75,6 +81,14 @@ function Parto() {
   const tag = new Map((sows.data ?? []).map((s) => [s.id, s.ear_tag]));
   const recent = (litters.data ?? []).slice(0, 15);
   const n = (v: string) => (v.trim() === "" ? 0 : Number(v) || 0);
+  // Confere a matriz enquanto digita: parto em dobro, número trocado ou porca nova.
+  const check = sowFarrowingCheck(
+    f.tag,
+    f.date || today,
+    sows.data ?? [],
+    breedings.data ?? [],
+    litters.data ?? [],
+  );
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -85,6 +99,21 @@ function Parto() {
     }
     setBusy(true);
     try {
+      if (
+        check.kind === "pariu" &&
+        !window.confirm(
+          `A ${check.tag} já tem parto em ${fmtDate(check.last)}. Salvar outro parto para ela mesmo assim?`,
+        )
+      )
+        return;
+      if (
+        check.kind === "gestante" &&
+        check.unusual &&
+        !window.confirm(
+          `A ${check.tag} está no dia ${check.day} da gestação (coberta em ${fmtDate(check.breedingDate)}). O número está certo? Salvar mesmo assim?`,
+        )
+      )
+        return;
       const wanted = f.tag.trim().toLowerCase();
       const existing = (sows.data ?? []).find(
         (s) => !s.archived_at && s.ear_tag.trim().toLowerCase() === wanted,
@@ -193,7 +222,7 @@ function Parto() {
               onChange={set("tag")}
               required
               className="h-14 text-xl"
-              placeholder="A0131"
+              placeholder="Ex.: 112"
               autoComplete="off"
             />
           </Field>
@@ -208,6 +237,7 @@ function Parto() {
             />
           </Field>
         </div>
+        <SowHint check={check} />
         <div className="grid grid-cols-2 gap-3">
           <Field label="Nascidos vivos *">
             <Input
@@ -268,7 +298,18 @@ function Parto() {
       </form>
 
       <section className="space-y-3">
-        <h2 className="font-bold">Últimos partos</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-bold">Últimos partos</h2>
+          {/* Morte de leitão depois do parto: lançada no geral, sem escolher a porca. */}
+          <RegisterGeneralDeath
+            trigger={
+              <Button size="sm" variant="outline">
+                <Skull className="mr-1 h-4 w-4" />
+                Morte de leitão
+              </Button>
+            }
+          />
+        </div>
         {pendingLitters.length > 0 && (
           <ul className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
             {pendingLitters.map((o) => (
@@ -299,13 +340,13 @@ function Parto() {
                   <p className="text-xs text-muted-foreground">
                     {l.born_alive} {l.born_alive === 1 ? "vivo" : "vivos"} · {l.stillborn}{" "}
                     {l.stillborn === 1 ? "natimorto" : "natimortos"}
-                    {l.mummified ? ` · ${l.mummified} mumificados` : ""} · {l.deaths}{" "}
-                    {l.deaths === 1 ? "morte" : "mortes"}
+                    {l.mummified ? ` · ${l.mummified} mumificados` : ""} · {litterLosses(l)}{" "}
+                    {litterLosses(l) === 1 ? "morte" : "mortes"}
                     {/* Depois do desmame os leitões saíram da porca: mostra o desmame, não "0 vivos". */}
                     {l.status === "maternidade" ? (
                       <>
                         {" · "}
-                        <b className="text-foreground">{livePiglets(l)} vivos agora</b>
+                        <b className="text-foreground">{livePiglets(l)} leitões na conta</b>
                       </>
                     ) : l.weaning_date ? (
                       <>
@@ -318,9 +359,6 @@ function Parto() {
                     ) : null}
                   </p>
                 </div>
-                {l.status === "maternidade" && livePiglets(l) > 0 && (
-                  <AddDeath litter={l} sowTag={tag.get(l.sow_id) ?? ""} />
-                )}
               </li>
             ))}
           </ul>
@@ -333,94 +371,36 @@ function Parto() {
   );
 }
 
-function AddDeath({ litter, sowTag }: { litter: Litter; sowTag: string }) {
-  const saveBatch = useOfflineBatch();
-  const [busy, setBusy] = useState(false);
-  const live = livePiglets(litter);
-  async function save(e: FormEvent<HTMLFormElement>, close: () => void) {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const q = Number(fd.get("q"));
-    const date = String(fd.get("date"));
-    if (!Number.isInteger(q) || q < 1 || q > live) {
-      toast.error(`Informe de 1 a ${live}.`);
-      return;
-    }
-    if (!date || date > todayISO() || date < litter.farrowing_date) {
-      toast.error("Data entre o parto e hoje.");
-      return;
-    }
-    setBusy(true);
-    const out = await saveBatch([
-      {
-        kind: "insert",
-        table: "litter_events",
-        payload: {
-          litter_id: litter.id,
-          event_type: "morte",
-          quantity: q,
-          event_date: date,
-          note: String(fd.get("cause") ?? "").trim() || null,
-        },
-        label: `${q} morte(s) na leitegada da ${sowTag}`,
-      },
-    ]);
-    setBusy(false);
-    if (out.state === "erro") {
-      toast.error(out.message);
-      return;
-    }
-    toast.success(
-      out.state === "salvo"
-        ? `${q} morte(s) registrada(s) na leitegada da ${sowTag}.`
-        : "Sem internet: guardado no aparelho. Vai ser enviado sozinho quando a internet voltar.",
+/** Linha de conferência da matriz digitada (fica vazia enquanto não há número). */
+function SowHint({ check }: { check: SowFarrowingCheck }) {
+  if (check.kind === "vazio") return null;
+  const warn = "rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm";
+  const info = "rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground";
+  if (check.kind === "pariu")
+    return (
+      <p role="alert" className={warn}>
+        <b>Atenção:</b> a {check.tag} já tem parto em {fmtDate(check.last)}
+        {check.days > 0 ? ` (há ${check.days} ${check.days === 1 ? "dia" : "dias"})` : ""}. Confira
+        o número antes de salvar.
+      </p>
     );
-    close();
-  }
+  if (check.kind === "nova")
+    return (
+      <p className={warn}>
+        A {check.tag} não está cadastrada. Ao salvar, ela é cadastrada com esse número.
+      </p>
+    );
+  if (check.kind === "sem_cobertura")
+    return (
+      <p className={info}>
+        A {check.tag} não tem cobertura em aberto anotada. O parto é salvo assim mesmo.
+      </p>
+    );
   return (
-    <FormDialog
-      title={`Morte de leitão · ${sowTag}`}
-      trigger={
-        <Button size="sm" variant="outline">
-          <Skull className="mr-1 h-4 w-4" />
-          Morte
-        </Button>
-      }
-    >
-      {(close) => (
-        <form className="space-y-3" onSubmit={(e) => void save(e, close)}>
-          <p className="text-sm text-muted-foreground">{live} leitões vivos nesta leitegada.</p>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Quantos morreram">
-              <Input
-                name="q"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={live}
-                defaultValue={1}
-                required
-                autoFocus
-                className="h-14 text-2xl"
-              />
-            </Field>
-            <Field label="Dia">
-              <Input
-                name="date"
-                type="date"
-                defaultValue={todayISO()}
-                min={litter.farrowing_date}
-                max={todayISO()}
-                className="h-14"
-              />
-            </Field>
-          </div>
-          <Field label="Causa (opcional)">
-            <Input name="cause" placeholder="Esmagamento, fraco, diarreia…" />
-          </Field>
-          <SubmitRow busy={busy} label="Registrar morte" />
-        </form>
-      )}
-    </FormDialog>
+    <p className={check.unusual ? warn : info}>
+      Matriz <b className="text-foreground">{check.tag}</b> · dia {check.day} da gestação (coberta
+      em {fmtDate(check.breedingDate)}).
+      {check.unusual ? " Dia fora do normal para parto: confira o número." : ""}
+    </p>
   );
 }

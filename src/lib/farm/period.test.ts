@@ -14,5 +14,12 @@ describe("period", () => {
     expect(s.coberturas).toBe(1); expect(s.inseminacoes).toBe(1); expect(s.taxaConcepcao).toBe(75);
     expect(s.mortesLeitoes).toBe(2); expect(s.despesas).toBe(100);
   });
+  it("mortes de leitões somam as lançadas no geral, só dentro do período", () => {
+    const base = { breedings: [], litters: [], diagnoses: [], finance: [] };
+    const events = [{ event_type: "morte", event_date: "2026-11-06", quantity: 2 }];
+    const general = [{ death_date: "2026-11-07", quantity: 3 }, { death_date: "2026-12-01", quantity: 5 }];
+    expect(periodStats("2026-11-01", "2026-11-30", { ...base, events, general }).mortesLeitoes).toBe(5);
+    expect(periodStats("2026-11-01", "2026-11-30", { ...base, events }).mortesLeitoes).toBe(2);
+  });
   it("sem diagnósticos não mostra taxa", () => expect(periodStats("a", "b", { breedings: [], litters: [], events: [], diagnoses: [], finance: [] }).taxaConcepcao).toBeNull());
 });

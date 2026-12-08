@@ -19,10 +19,11 @@ describe("limites dos eventos da leitegada", () => {
     expect(litterEventError({ eventType: "transferencia_saida", quantity: 2, live: 3 })).toBeNull();
   });
 
-  it("exige que o desmame registre os 5 leitões vivos, sem excedente nem restante", () => {
-    expect(litterEventError({ eventType: "desmame", quantity: 4, live: 5 })).toContain("todos os 5");
-    expect(litterEventError({ eventType: "desmame", quantity: 6, live: 5 })).toContain("todos os 5");
+  it("aceita desmame com o número real (até os 5 da conta da porca) e bloqueia acima", () => {
+    expect(litterEventError({ eventType: "desmame", quantity: 4, live: 5 })).toBeNull();
     expect(litterEventError({ eventType: "desmame", quantity: 5, live: 5 })).toBeNull();
+    expect(litterEventError({ eventType: "desmame", quantity: 6, live: 5 })).toContain("5 leitões");
+    expect(litterEventError({ eventType: "desmame", quantity: 0, live: 5 })).toContain("maior que zero");
   });
 
   it("exige quantidade inteira e positiva nas contagens", () => {

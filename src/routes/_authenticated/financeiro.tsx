@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Copy, Plus, Printer, RotateCcw } from "lucide-react";
-import { financeQuery, litterEventsQuery, littersQuery, fmtDate, todayISO, type FinanceEntry } from "@/lib/farm";
+import { financeQuery, litterEventsQuery, littersQuery, pigletDeathsQuery, fmtDate, todayISO, type FinanceEntry } from "@/lib/farm";
 import { costPerWeaned, deathsByMonth, financeSummary } from "@/lib/farm/insights";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
@@ -30,14 +30,15 @@ export const Route = createFileRoute("/_authenticated/financeiro")({
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 function MonthReport() {
-  const entries = useQuery(financeQuery), litters = useQuery(littersQuery), events = useQuery(litterEventsQuery);
+  const entries = useQuery(financeQuery), litters = useQuery(littersQuery), events = useQuery(litterEventsQuery), general = useQuery(pigletDeathsQuery);
   const [month, setMonth] = useState(() => todayISO().slice(0, 7));
   const inMonth = useMemo(() => (entries.data ?? []).filter((e) => e.entry_date.startsWith(month)), [entries.data, month]);
   const s = financeSummary(inMonth);
   const monthLitters = (litters.data ?? []).filter((l) => l.farrowing_date.startsWith(month));
   const weaned = (litters.data ?? []).filter((l) => l.status === "desmamada" && l.weaning_date?.startsWith(month)).reduce((a, l) => a + (l.weaned ?? 0), 0);
   const cpw = costPerWeaned(s.despesaPaga + s.despesaPendente, weaned);
-  const deaths = deathsByMonth(events.data ?? [])[month] ?? 0;
+  // Mortes do mês: lançadas na porca + no geral.
+  const deaths = deathsByMonth(events.data ?? [], general.data ?? [])[month] ?? 0;
   const byCat = useMemo(() => { const m: Record<string, number> = {}; for (const e of inMonth) if (e.entry_type === "despesa") m[e.category] = (m[e.category] ?? 0) + Number(e.amount); return Object.entries(m).sort((a, b) => b[1] - a[1]); }, [inMonth]);
   const maxCat = Math.max(1, ...byCat.map((c) => c[1]));
   const [y, mm] = month.split("-");

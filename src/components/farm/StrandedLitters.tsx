@@ -49,7 +49,7 @@ export function StrandedLitters() {
         tag={tag}
         title="Tirar os leitões dessas porcas"
         button="Tirar os leitões (desmamar)"
-        intro="Registra o desmame com todos os leitões vivos de cada leitegada. A cobertura ou a gestação da porca não muda. Ajuste a data se o desmame foi antes de hoje."
+        intro="Registra o desmame de cada leitegada com quantos leitões saíram (já vem a conta da porca; diminua se morreu leitão lançado no geral). A cobertura ou a gestação da porca não muda. Ajuste a data se o desmame foi antes de hoje."
       />
     </section>
   );

@@ -30,8 +30,10 @@ import {
   sowsQuery,
   stockItemsQuery,
   stockMovementsQuery,
+  pigletDeathsQuery,
 } from "@/lib/farm";
 import { farmSettingsQuery, DEFAULT_FARM_SETTINGS } from "@/lib/farm/farm-settings";
+import { deathsByMonth } from "@/lib/farm/mortality";
 import { sowSituation, SOW_SITUATIONS, type SowSituation } from "@/lib/farm/sow-profile";
 import { maternityIndicators } from "@/lib/farm/maternity";
 import { reproductiveIndicators, type Ind } from "@/lib/farm/zootech";
@@ -87,6 +89,8 @@ export function DashboardCommand({ from, to, today }: { from: string; to: string
     moves = useQuery(stockMovementsQuery);
   const finance = useQuery(financeQuery),
     pens = useQuery(pensQuery);
+  // Mortes lançadas no geral (sem porca); sem a tabela no banco, o gráfico segue só com as da porca.
+  const general = useQuery(pigletDeathsQuery);
   const feedUse = useQuery(
     generic<{ movement_type: string; quantity_kg: number; movement_date: string }>(
       "feed",
@@ -170,6 +174,7 @@ export function DashboardCommand({ from, to, today }: { from: string; to: string
 
   // Gráficos dos últimos 12 meses.
   const months = lastMonths(today, 12);
+  const deathsMonth = deathsByMonth(events.data ?? [], general.data ?? []);
   const charts = months.map((m) => {
     const L = (litters.data ?? []).filter((l) => l.status !== "cancelada");
     const label = `${m.slice(5)}/${m.slice(2, 4)}`;
@@ -192,9 +197,7 @@ export function DashboardCommand({ from, to, today }: { from: string; to: string
         (a, l) => a + (l.weaned ?? 0),
         0,
       ),
-      "Mortes de leitões": (events.data ?? [])
-        .filter((e) => e.event_type === "morte" && e.event_date.startsWith(m))
-        .reduce((a, e) => a + e.quantity, 0),
+      "Mortes de leitões": deathsMonth[m] ?? 0,
       "Ração consumida (kg)": (feedUse.data ?? [])
         .filter((x) => x.movement_type === "consumo" && x.movement_date.startsWith(m))
         .reduce((a, x) => a + Number(x.quantity_kg), 0),
@@ -403,7 +406,7 @@ export function DashboardCommand({ from, to, today }: { from: string; to: string
           <Tile
             label="Mortalidade pré-desmame"
             value={fmt(mat.preWeaningMortality, 1, "%")}
-            hint={`${mat.weanedLitters} leitegadas desmamadas`}
+            hint={`${mat.preWeaningMortality.n} leitegadas desmamadas · pelo desmame`}
           />
           <Tile label="Mortes de matrizes" value={repro.sowDeaths} />
           <Tile label="Descartes de matrizes" value={repro.discards} />

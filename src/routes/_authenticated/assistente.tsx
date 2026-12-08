@@ -20,6 +20,7 @@ import {
   breedingsQuery,
   feedProductsQuery,
   litterEventsQuery,
+  pigletDeathsQuery,
   littersQuery,
   medicationLotsQuery,
   medicationsQuery,
@@ -106,6 +107,8 @@ function Assistente() {
     feeds = useQuery(feedProductsQuery),
     lots = useQuery(medicationLotsQuery),
     meds = useQuery(medicationsQuery);
+  // Mortes lançadas no geral (sem porca); sem a tabela no banco, as respostas seguem só com as da porca.
+  const general = useQuery(pigletDeathsQuery);
   const loading = [sows, breedings, litters, events, tasks].some((q) => q.isLoading);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
@@ -143,6 +146,7 @@ function Assistente() {
       gestation: cfg.gestation,
       maternityTransferDay: cfg.maternityTransferDay,
       weaningAgeDays: cfg.weaningAgeDays,
+      general: general.data ?? [],
       today,
     };
   }, [
@@ -160,6 +164,7 @@ function Assistente() {
     feeds.data,
     lots.data,
     meds.data,
+    general.data,
     today,
   ]);
 
