@@ -12,10 +12,12 @@ import {
   HeartHandshake,
   Baby,
   PackageCheck,
+  Download,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
+import { downloadCsv } from "@/lib/export";
 import {
   breedingsQuery,
   fmtDate,
@@ -239,7 +241,7 @@ export function AutoSchedule({
           <Link
             to="/manejo-guiado"
             search={i.shortcut as never}
-            className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
+            className="flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
             aria-label={`${SHORT[i.shortcut.fluxo]}: ${i.who}`}
           >
             {i.shortcut.fluxo === "cobertura" ? (
@@ -258,7 +260,7 @@ export function AutoSchedule({
             type="button"
             onClick={() => void done(i)}
             disabled={busy === i.id}
-            className="flex h-auto shrink-0 items-center gap-1 rounded-lg border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
+            className="flex h-auto min-h-11 shrink-0 items-center gap-1 rounded-lg border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
             aria-label={`Marcar feito: ${i.title}, ${i.who}`}
           >
             <Check className="h-3.5 w-3.5" />
@@ -331,9 +333,9 @@ export function AutoSchedule({
                     (i) => (
                       <li
                         key={i.id}
-                        className="flex items-center gap-2 rounded-lg bg-muted/40 px-2.5 py-1.5"
+                        className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 px-2.5 py-1.5"
                       >
-                        <Link to={i.href} className="min-w-0 flex-1 py-0.5">
+                        <Link to={i.href} className="min-h-11 min-w-0 flex-1 basis-36 py-0.5">
                           <span className="text-sm font-semibold">{i.who}</span>
                           <span
                             className={`text-xs ${i.status === "atrasado" ? "text-destructive" : "text-muted-foreground"}`}
@@ -370,7 +372,7 @@ export function AutoSchedule({
                         return n;
                       })
                     }
-                    className="mt-1.5 w-full rounded-lg py-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted/50"
+                    className="mt-1.5 min-h-11 w-full rounded-lg py-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted/50"
                   >
                     {open.has(b.title) ? "Mostrar menos" : `Ver mais ${b.items.length - 3}`}
                   </button>
@@ -380,7 +382,7 @@ export function AutoSchedule({
                     type="button"
                     onClick={() => void doneAll(b.title, bulk)}
                     disabled={busy === `all-${b.title}`}
-                    className="mt-2 flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/5 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
+                    className="mt-2 flex min-h-11 items-center gap-1 rounded-lg border border-primary/40 bg-primary/5 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
                   >
                     <CheckCheck className="h-4 w-4" />
                     Feito em todas ({bulk.length})
@@ -439,6 +441,15 @@ export function AutoSchedule({
             </ul>
           )}
         </>
+      )}
+      {items.length > 0 && (
+        <Button
+          variant="ghost"
+          className="mt-3 min-h-11 w-full"
+          onClick={() => downloadCsv("Manejos previstos", ["Data estimada", "Situação", "Animal", "Manejo", "Orientação"], items.map((i) => [fmtDate(i.date), LABEL[i.status], i.who, i.title, i.detail]))}
+        >
+          <Download className="mr-2 h-4 w-4" /> Baixar lista de manejos
+        </Button>
       )}
     </section>
   );

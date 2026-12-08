@@ -36,6 +36,9 @@ describe("xlsx", () => {
     expect(sheet).toContain('t="inlineStr"');
     expect(sheet).toContain("<v>3.5</v>");
     expect(sheet).not.toContain("<f>");
+    expect(sheet).toContain('state="frozen"');
+    expect(sheet).toContain('<autoFilter ref="A4:B6"/>');
+    expect(sheet).toContain('customWidth="1"');
     expect(strFromU8(files["xl/workbook.xml"]!)).toContain('name="Teste &lt;&amp;&gt;"');
   });
 });

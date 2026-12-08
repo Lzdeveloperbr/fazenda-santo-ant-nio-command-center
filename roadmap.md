@@ -1,6 +1,10 @@
 # Roadmap — AgroTech Command Center
 
 ## Pedido atual
+- [ ] Melhorar controles de celular e resumo dos lembretes
+- [ ] Facilitar escolha e exportação de relatórios no celular
+- [ ] Separar câmera e galeria e ampliar foto da matriz
+- [ ] Conferir as quatro áreas sem alterar registros reais
 - [x] Aproximar painel e maternidade do Agro Companheiro com organização compacta
 - [x] Integrar previsão real de clima e orientações condicionais para cortinas
 - [x] Usar Poloni, SP, como referência regional do clima

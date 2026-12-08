@@ -37,8 +37,10 @@ export function download(filename: string, content: BlobPart, type: string) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([content], { type }));
   a.download = filename;
+  document.body.appendChild(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
 }
 
 export function downloadCsv(title: string, header: string[], rows: Cell[][]) {
@@ -79,7 +81,12 @@ export async function buildXlsx(title: string, header: string[], rows: Cell[][],
     }).join("");
     return `<row r="${ri + 1}">${cells}</row>`;
   }).join("");
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetRows}</sheetData></worksheet>`;
+  const columns = header.map((h, i) => {
+    const width = Math.min(48, Math.max(14, h.length + 2, ...rows.slice(0, 200).map((r) => String(r[i] ?? "").length + 2)));
+    return `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`;
+  }).join("");
+  const filter = header.length ? `<autoFilter ref="A4:${colName(header.length - 1)}${Math.max(4, rows.length + 4)}"/>` : "";
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${columns}</cols><sheetData>${sheetRows}</sheetData>${filter}</worksheet>`;
   const sheetName = xmlEsc(title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Relatório");
   const files = {
     "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,

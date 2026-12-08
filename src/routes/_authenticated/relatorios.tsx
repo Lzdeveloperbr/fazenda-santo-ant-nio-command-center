@@ -147,7 +147,13 @@ function Relatorios() {
         <SectionTitle kicker="Gestão" title="Central de relatórios" />
       </div>
       <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
-        <nav aria-label="Relatórios" className="no-print space-y-4">
+        <div className="no-print lg:hidden">
+          <label htmlFor="mobile-report" className="mb-1.5 block text-sm font-semibold">Escolha o relatório</label>
+          <select id="mobile-report" value={report.id} onChange={(e) => setId(e.target.value)} className={`${selectCls} min-h-11 w-full`}>
+            {groups.map((g) => <optgroup key={g} label={g}>{available.filter((r) => r.group === g).map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}</optgroup>)}
+          </select>
+        </div>
+        <nav aria-label="Relatórios" className="no-print hidden space-y-4 lg:block">
           {groups.map((g) => (
             <div key={g}>
               <p className="mb-1 text-[.65rem] font-bold uppercase tracking-wider text-muted-foreground">
@@ -162,7 +168,7 @@ function Relatorios() {
                         type="button"
                         onClick={() => setId(r.id)}
                         aria-current={r.id === report.id}
-                        className={`w-full rounded-lg px-3 py-2 text-left text-sm ${r.id === report.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                        className={`min-h-11 w-full rounded-lg px-3 py-2 text-left text-sm ${r.id === report.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
                       >
                         {r.title}
                       </button>
@@ -223,15 +229,16 @@ function Relatorios() {
                 </select>
               )}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => window.print()} disabled={!table}>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              <Button className="min-h-11" onClick={() => window.print()} disabled={!table || !!failed}>
                 <FileText className="mr-2 h-4 w-4" />
                 PDF
               </Button>
               <Button
                 variant="outline"
                 onClick={() => table && void downloadXlsx(fileTitle, table.header, table.rows)}
-                disabled={!table}
+                disabled={!table || !!failed}
+                className="min-h-11"
               >
                 <FileSpreadsheet className="mr-2 h-4 w-4" />
                 Excel
@@ -239,12 +246,13 @@ function Relatorios() {
               <Button
                 variant="outline"
                 onClick={() => table && downloadCsv(fileTitle, table.header, table.rows)}
-                disabled={!table}
+                disabled={!table || !!failed}
+                className="min-h-11"
               >
                 <Download className="mr-2 h-4 w-4" />
                 CSV
               </Button>
-              <Button variant="outline" onClick={() => window.print()} disabled={!table}>
+              <Button className="min-h-11" variant="outline" onClick={() => window.print()} disabled={!table || !!failed}>
                 <Printer className="mr-2 h-4 w-4" />
                 Imprimir
               </Button>
