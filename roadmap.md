@@ -1,11 +1,11 @@
 # Roadmap — AgroTech Command Center
 
 ## Pedido atual
-- [ ] Aplicar 0036_mortes_no_geral: aguardando definição sobre SQL seguro e dependências 0032–0035; nada aplicado
-- [ ] Melhorar controles de celular e resumo dos lembretes
-- [ ] Facilitar escolha e exportação de relatórios no celular
-- [ ] Separar câmera e galeria e ampliar foto da matriz
-- [ ] Conferir as quatro áreas sem alterar registros reais
+- [ ] Aplicar 0036_mortes_no_geral: SQL seguro preparado em docs/sql; aguarda atualização suportada da pendente 0035 antes de executar o conjunto
+- [x] Melhorar controles de celular e resumo dos lembretes
+- [x] Facilitar escolha e exportação de relatórios no celular
+- [x] Separar câmera e galeria e ampliar foto da matriz (controles conferidos; sem enviar foto real)
+- [x] Conferir celular, lembretes, relatórios e controles de foto sem alterar registros reais
 - [x] Aproximar painel e maternidade do Agro Companheiro com organização compacta
 - [x] Integrar previsão real de clima e orientações condicionais para cortinas
 - [x] Usar Poloni, SP, como referência regional do clima
