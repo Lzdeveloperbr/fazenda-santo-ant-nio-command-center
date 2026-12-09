@@ -12,7 +12,8 @@ import { allSowsQuery, fmtDate, todayISO } from "@/lib/farm";
 import { farmSettingsQuery, DEFAULT_FARM_SETTINGS } from "@/lib/farm/farm-settings";
 import { REPORTS, type ReportData } from "@/lib/farm/reports";
 import { usePermissions } from "@/lib/access";
-import { downloadCsv, downloadXlsx } from "@/lib/export";
+import { toast } from "sonner";
+import { downloadCsv, downloadXlsx, isExportReady } from "@/lib/export";
 
 export const Route = createFileRoute("/_authenticated/relatorios")({
   head: () => ({
@@ -91,6 +92,7 @@ function Relatorios() {
   const [sowId, setSowId] = useState("");
   const [batchId, setBatchId] = useState("");
   const [userId, setUserId] = useState("");
+  const [exporting, setExporting] = useState(false);
   const sows = useQuery(allSowsQuery);
   const settings = useQuery(farmSettingsQuery);
   const keys = Object.keys(TABLES) as (keyof typeof TABLES)[];
@@ -100,7 +102,7 @@ function Relatorios() {
   });
   const results = keys.map((k, i) => [k, queries[i]!] as const);
   const loading = sows.isLoading || results.some(([, r]) => r.isLoading);
-  const failed = results.find(([, r]) => r.isError)?.[1].error as Error | undefined;
+  const failed = (sows.error || results.find(([, r]) => r.isError)?.[1].error) as Error | undefined;
 
   const table = useMemo(() => {
     if (loading) return null;
@@ -139,6 +141,14 @@ function Relatorios() {
     : "Posição atual";
   const fileTitle = `${report.title}${report.uses.includes("period") ? ` ${p.period.from} a ${p.period.to}` : ""}`;
   const groups = Array.from(new Set(available.map((r) => r.group)));
+  const ready = isExportReady(loading, !!table, failed) && !exporting;
+  const exportExcel = async () => {
+    if (!ready || !table) return;
+    setExporting(true);
+    try { await downloadXlsx(fileTitle, table.header, table.rows); }
+    catch { toast.error("Não foi possível gerar a planilha. Tente novamente."); }
+    finally { setExporting(false); }
+  };
 
   return (
     <div className="report-center space-y-5">
@@ -230,29 +240,29 @@ function Relatorios() {
               )}
             </div>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-              <Button className="min-h-11" onClick={() => window.print()} disabled={!table || !!failed}>
+              <Button className="min-h-11" onClick={() => window.print()} disabled={!ready}>
                 <FileText className="mr-2 h-4 w-4" />
                 PDF
               </Button>
               <Button
                 variant="outline"
-                onClick={() => table && void downloadXlsx(fileTitle, table.header, table.rows)}
-                disabled={!table || !!failed}
+                onClick={() => void exportExcel()}
+                disabled={!ready}
                 className="min-h-11"
               >
                 <FileSpreadsheet className="mr-2 h-4 w-4" />
-                Excel
+                {exporting ? "Gerando…" : "Excel"}
               </Button>
               <Button
                 variant="outline"
                 onClick={() => table && downloadCsv(fileTitle, table.header, table.rows)}
-                disabled={!table || !!failed}
+                disabled={!ready}
                 className="min-h-11"
               >
                 <Download className="mr-2 h-4 w-4" />
                 CSV
               </Button>
-              <Button className="min-h-11" variant="outline" onClick={() => window.print()} disabled={!table || !!failed}>
+              <Button className="min-h-11" variant="outline" onClick={() => window.print()} disabled={!ready}>
                 <Printer className="mr-2 h-4 w-4" />
                 Imprimir
               </Button>

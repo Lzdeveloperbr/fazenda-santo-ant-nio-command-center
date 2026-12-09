@@ -1,6 +1,11 @@
 /** Exportação de tabelas. Funções de montagem são puras e testadas. */
 export type Cell = string | number | null | undefined;
 
+/** Fontes incompletas ou falhas impedem exportação. */
+export function isExportReady(loading: boolean, hasData: boolean, error: unknown): boolean {
+  return !loading && hasData && !error;
+}
+
 /** Evita que planilhas executem conteúdo começando com =, +, -, @ (injeção de fórmula). */
 export function safeCell(v: Cell): string {
   if (v === null || v === undefined) return "";

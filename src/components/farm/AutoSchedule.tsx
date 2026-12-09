@@ -285,6 +285,23 @@ export function AutoSchedule({
           </p>
         </div>
       </div>
+      {!sows.isLoading && !cycles.isLoading && !litters.isLoading && !sows.error && !cycles.error && !litters.error && (
+        <div className="mt-3 grid grid-cols-3 gap-2" aria-label="Resumo dos manejos nesta janela">
+          {[
+            { label: "Atrasados", count: due.filter((i) => i.status === "atrasado").length, tone: "text-destructive" },
+            { label: "Hoje", count: due.filter((i) => i.status === "hoje").length, tone: "text-primary" },
+            { label: "Próximos 14 dias", count: upcoming.length, tone: "text-foreground" },
+          ].map((x) => (
+            <div key={x.label} className="rounded-lg border border-border bg-card p-2.5">
+              <p className={`font-mono text-xl font-bold ${x.tone}`}>{x.count}</p>
+              <p className="text-[11px] text-muted-foreground">{x.label}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="mt-2 text-[11px] text-muted-foreground">
+        Janela: últimos 7 dias e próximos 14. Previsão não confirma aplicação.
+      </p>
       {only !== "/gestacao" && (
         <div className="mt-3 empty:hidden">
           <BulkIron compact />

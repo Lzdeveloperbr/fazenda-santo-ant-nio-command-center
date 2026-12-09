@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildCsv, safeCell, slug } from "./export";
+import { buildCsv, safeCell, slug, isExportReady } from "./export";
 
 describe("exportação", () => {
+  it("bloqueia fontes incompletas e libera relatório carregado", () => {
+    expect(isExportReady(true, true, null)).toBe(false);
+    expect(isExportReady(false, true, new Error("Fonte indisponível"))).toBe(false);
+    expect(isExportReady(false, false, null)).toBe(false);
+    expect(isExportReady(false, true, null)).toBe(true);
+  });
   it("neutraliza fórmulas e formata números em pt-BR", () => {
     expect(safeCell("=HYPERLINK(1)")).toBe("'=HYPERLINK(1)");
     expect(safeCell("-3")).toBe("'-3");

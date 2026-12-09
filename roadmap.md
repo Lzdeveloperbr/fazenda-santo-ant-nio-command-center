@@ -1,6 +1,7 @@
 # Roadmap — AgroTech Command Center
 
 ## Pedido atual
+- [ ] Aplicar 0036_mortes_no_geral: aguardando definição sobre SQL seguro e dependências 0032–0035; nada aplicado
 - [ ] Melhorar controles de celular e resumo dos lembretes
 - [ ] Facilitar escolha e exportação de relatórios no celular
 - [ ] Separar câmera e galeria e ampliar foto da matriz

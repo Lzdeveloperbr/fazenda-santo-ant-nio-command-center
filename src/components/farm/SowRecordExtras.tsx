@@ -8,6 +8,7 @@ import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { FormDialog, Field } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   heatDetectionsQuery,
   sowConditionQuery,
@@ -65,7 +66,11 @@ export function SowPhoto({ sow }: { sow: Sow }) {
   const qc = useQueryClient();
   const perms = usePermissions();
   const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [imageError, setImageError] = useState(false);
   const [busy, setBusy] = useState(false);
+  useEffect(() => { setImageError(false); }, [sow.photo_path]);
   const photo = useQuery({
     queryKey: ["sow-photo", sow.photo_path],
     enabled: !!sow.photo_path,
@@ -125,24 +130,33 @@ export function SowPhoto({ sow }: { sow: Sow }) {
 
   return (
     <div className="w-28 shrink-0">
-      <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-xl border bg-muted/50">
-        {photo.data ? (
-          <img
-            src={photo.data}
-            alt={`Foto da matriz ${sow.ear_tag}`}
-            className="h-full w-full object-cover"
-          />
+      <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted/50">
+        {photo.data && !imageError ? (
+          <button type="button" className="h-full w-full" onClick={() => setExpanded(true)} aria-label={`Ampliar foto da matriz ${sow.ear_tag}`}>
+            <img src={photo.data} alt={`Foto da matriz ${sow.ear_tag}`} width={112} height={112} onError={() => setImageError(true)} className="h-full w-full object-cover" />
+          </button>
+        ) : photo.isFetching && sow.photo_path ? (
+          <p className="text-xs text-muted-foreground" role="status">Carregando foto…</p>
+        ) : photo.isError || imageError ? (
+          <button type="button" className="min-h-11 p-2 text-xs text-destructive" onClick={() => { setImageError(false); void photo.refetch(); }}>Tentar carregar foto</button>
         ) : (
           <Camera className="h-8 w-8 text-muted-foreground" aria-hidden />
         )}
       </div>
+      <Dialog open={expanded} onOpenChange={setExpanded}>
+        <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
+          <DialogTitle>Foto da matriz {sow.ear_tag}</DialogTitle>
+          <DialogDescription>Foto cadastrada na ficha. O acesso é privado.</DialogDescription>
+          {photo.data && <img src={photo.data} alt={`Foto ampliada da matriz ${sow.ear_tag}`} width={640} height={640} className="max-h-[65dvh] w-full rounded-lg object-contain" />}
+        </DialogContent>
+      </Dialog>
       {perms?.canWrite && (
-        <div className="no-print mt-1 flex gap-1">
+        <div className="no-print mt-1 space-y-1">
           <input
             ref={input}
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            capture="environment"
+            aria-label="Selecionar foto da galeria"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -150,25 +164,29 @@ export function SowPhoto({ sow }: { sow: Sow }) {
               if (f) void upload(f);
             }}
           />
+          <input ref={camera} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" aria-label="Capturar foto da matriz" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
           <Button
             size="sm"
             variant="outline"
-            className="h-8 flex-1 px-2 text-xs"
+            className="min-h-11 w-full px-2 text-xs"
             disabled={busy}
             onClick={() => input.current?.click()}
           >
-            {busy ? "Enviando…" : sow.photo_path ? "Trocar" : "Foto"}
+            {busy ? "Enviando…" : "Escolher foto"}
           </Button>
+          <Button size="sm" variant="outline" className="min-h-11 w-full px-2 text-xs" disabled={busy} onClick={() => camera.current?.click()}><Camera className="mr-1 h-3.5 w-3.5" /> Tirar foto</Button>
+          <p className="text-[10px] text-muted-foreground">JPG, PNG ou WebP · até 5 MB</p>
           {sow.photo_path && (
             <Button
               size="sm"
               variant="ghost"
-              className="h-8 px-2"
+              className="min-h-11 w-full px-2 text-xs"
               disabled={busy}
               onClick={removeLink}
               aria-label="Desvincular foto"
             >
               <Trash2 className="h-3.5 w-3.5" />
+              Desvincular
             </Button>
           )}
         </div>

@@ -90,20 +90,24 @@ export function RemindersBell({ className }: { className: string }) {
           ) : (
             <ul className="space-y-1">
               {late.map((i) => (
-                <li key={i.id} className="rounded-lg bg-destructive/5 p-2 text-xs">
+                <li key={i.id} className="rounded-lg bg-destructive/5 text-xs">
+                  <Link to={i.href} className="block min-h-11 rounded-lg p-2 hover:bg-destructive/10">
                   <span className="font-semibold text-destructive">
                     Atrasado · {fmtDate(i.date)}
                   </span>{" "}
                   · {AGENDA_KIND_LABEL[i.kind]}
                   <p className="font-medium text-foreground">{i.title}</p>
+                  </Link>
                 </li>
               ))}
               {now.map((i) => (
-                <li key={i.id} className="rounded-lg p-2 text-xs hover:bg-muted">
+                <li key={i.id} className="rounded-lg text-xs hover:bg-muted">
+                  <Link to={i.href} className="block min-h-11 rounded-lg p-2">
                   <span className="font-semibold text-primary">Hoje</span> ·{" "}
                   {AGENDA_KIND_LABEL[i.kind]}
                   {i.estimated ? " (previsão)" : ""}
                   <p className="font-medium text-foreground">{i.title}</p>
+                  </Link>
                 </li>
               ))}
             </ul>
