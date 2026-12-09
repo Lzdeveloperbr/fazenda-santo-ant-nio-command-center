@@ -8,6 +8,7 @@ import {
   confirmation,
   correctIntent,
   findTags,
+  generalDeathRecord,
   hasTag,
   intentFromJson,
   isCorrection,
@@ -22,6 +23,7 @@ import {
   validateIntent,
   type Intent,
 } from "../../supabase/functions/_shared/farm-intents";
+import { toMonitoring } from "./farm/mortality";
 
 const T = "2026-11-29";
 
@@ -141,6 +143,12 @@ describe("bot do WhatsApp: entende o jeito de falar da granja", () => {
       "✝️ *Morte de leitão* no geral (sem porca): 2 em 29/11/2026 (causa: esmagamento)",
     );
     expect(usesLancar(geral)).toBe(false);
+    // Grava como o app: monitoramento sanitário, Mortalidade · Maternidade, com granja e autor.
+    expect(generalDeathRecord(geral as Extract<Intent, { tipo: "morte" }>, "F1", "U1")).toEqual({
+      ...toMonitoring({ quantity: 2, death_date: T, cause: "esmagamento" }),
+      farm_id: "F1",
+      created_by: "U1",
+    });
     // Com a porca dita, continua na leitegada dela.
     const comPorca = parseMessage("morreu um leitão da porca 131", T)!;
     expect(isGeneralDeath(comPorca)).toBe(false);

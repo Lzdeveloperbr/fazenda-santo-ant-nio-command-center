@@ -4,7 +4,7 @@
  * sobre quantos registros foi calculado; sem dados, o valor é null.
  */
 import { daysBetween } from "./gestation";
-import { preWeaningMortality } from "./mortality";
+import { isWeaningGap, preWeaningMortality } from "./mortality";
 
 /** Motivos observados pela equipe. Não são diagnósticos veterinários. */
 export const MORTALITY_CAUSES = [
@@ -118,8 +118,12 @@ export function mortalityRows(
       note: g.notes?.trim() || "",
       piglet: "",
     }));
+  // A diferença lançada pelo desmame ("Faltaram no desmame") não entra: já está no geral.
   return events
-    .filter((e) => e.event_type === "morte" && e.event_date >= from && e.event_date <= to)
+    .filter(
+      (e) =>
+        e.event_type === "morte" && !isWeaningGap(e) && e.event_date >= from && e.event_date <= to,
+    )
     .flatMap((e): MortalityRow[] => {
       const l = byId.get(e.litter_id);
       if (!l || l.status === "cancelada") return [];

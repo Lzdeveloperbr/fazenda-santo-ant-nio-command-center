@@ -18,7 +18,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { askedThursday, weaningAnswer } from "../_shared/weaning-answer.ts";
 import { loadFarmSchedule } from "../_shared/farm-schedule.ts";
 import {
-  confirmation, correctIntent, EXTRA_TYPES, filterByAge, hasTag, HELP_TEXT, INTENT_TYPES, intentFromJson, isCorrection, isGeneralDeath, normalize, parseLookup,
+  confirmation, correctIntent, EXTRA_TYPES, filterByAge, generalDeathRecord, hasTag, HELP_TEXT, INTENT_TYPES, intentFromJson, isCorrection, isGeneralDeath, normalize, parseLookup,
   parseMessage, parseQuestion, phoneVariants, resolveTag, resolveTags, similarTags, summarize, usesLancar, validateIntent, type Intent,
 } from "../_shared/farm-intents.ts";
 
@@ -268,8 +268,8 @@ async function runAction(contactId: string, action: Intent, apply: boolean): Pro
     }
     return { data: out.join("\n"), error: null };
   }
+  if (action.tipo === "morte" && isGeneralDeath(action)) return generalDeath(contactId, action, apply);
   const [fn, migration] = action.tipo === "transferencia" ? ["whatsapp_transfer", "0031"]
-    : isGeneralDeath(action) ? ["whatsapp_morte_geral", "0036"]
     : usesLancar(action) ? ["whatsapp_lancar", "0033"]
     : EXTRA_TYPES.has(action.tipo) ? ["whatsapp_extra", "0032"] : ["", ""];
   const r = fn
@@ -278,6 +278,34 @@ async function runAction(contactId: string, action: Intent, apply: boolean): Pro
   if (r.error && missingFn(r.error))
     return { data: null, error: { message: `Para registrar isso falta atualizar o banco (migration ${migration || "0030"}). Peça ao Lovable para aplicar.` } };
   return r as RunResult;
+}
+
+/**
+ * Morte de leitão sem porca: grava no monitoramento sanitário (Mortalidade · Maternidade), como
+ * o app. Confere antes se o número pode gravar (whatsapp_act_as) e avisa se já tem morte no dia.
+ */
+async function generalDeath(
+  contactId: string,
+  a: Extract<Intent, { tipo: "morte" }>,
+  apply: boolean,
+): Promise<RunResult> {
+  const who = await db.rpc("whatsapp_act_as", { p_contact: contactId });
+  if (who.error) return { data: null, error: who.error };
+  const c = who.data as { user_id?: string; farm_id?: string } | null;
+  if (!c?.user_id || !c.farm_id) return { data: null, error: { message: "Este número não está autorizado." } };
+  const row = generalDeathRecord(a, c.farm_id, c.user_id);
+  const day = a.data.split("-").reverse().slice(0, 2).join("/");
+  if (!apply) {
+    const { data, error } = await db.from("monitoring_records").select("deaths").eq("farm_id", c.farm_id)
+      .eq("monitoring_type", row.monitoring_type).eq("indicator", row.indicator)
+      .eq("production_phase", row.production_phase).eq("monitoring_date", a.data);
+    if (error) return { data: null, error };
+    const k = (data ?? []).reduce((s, r) => s + Number(r.deaths ?? 0), 0);
+    return { data: k > 0 ? `Já tem ${k} morte(s) lançada(s) no geral nesse dia.` : "", error: null };
+  }
+  const { error } = await db.from("monitoring_records").insert(row);
+  if (error) return { data: null, error };
+  return { data: `✅ ${a.quantidade} morte(s) de leitão lançada(s) no geral em ${day}${a.causa ? ` (${a.causa})` : ""}.`, error: null };
 }
 
 /**

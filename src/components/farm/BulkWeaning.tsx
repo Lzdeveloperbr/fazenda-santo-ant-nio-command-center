@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
-import { fmtDate, livePiglets, pensQuery, todayISO } from "@/lib/farm";
+import { fmtDate, livePiglets, pensQuery, recordWeaningGap, todayISO } from "@/lib/farm";
 
 type Lit = { id: string; sow_id: string; farrowing_date: string; status: string } & Parameters<
   typeof livePiglets
@@ -17,8 +17,9 @@ type Lit = { id: string; sow_id: string; farrowing_date: string; status: string 
 /**
  * "Desmamar todas": registra o desmame das porcas da quinta de uma vez. Cada desmame é um
  * evento da leitegada (o banco fecha a leitegada), com o número de leitões que saiu de cada
- * porca (vem a conta da porca; corrige quando morreu leitão lançado no geral). Peso e sexo por
- * leitegada ficam para quem quiser lançar um a um.
+ * porca (vem a conta da porca; corrige quando morreu leitão lançado no geral: a diferença entra
+ * antes como "Faltaram no desmame"). Peso e sexo por leitegada ficam para quem quiser lançar um
+ * a um.
  */
 export function BulkWeaning({
   litters,
@@ -80,6 +81,18 @@ export function BulkWeaning({
     for (const { litter } of chosen) {
       const n = outOf(litter);
       const live = livePiglets(litter);
+      // Saíram menos que a conta: a diferença entra antes na leitegada ("Faltaram no desmame").
+      const gapError = await recordWeaningGap({
+        litterId: litter.id,
+        registered: live,
+        weaned: n,
+        date,
+        responsible: opt("responsible"),
+      });
+      if (gapError) {
+        fail = `${tag(litter.sow_id)}: ${friendlyError(gapError)}`;
+        break;
+      }
       const { error } = await supabase.from("litter_events").insert({
         litter_id: litter.id,
         event_type: "desmame",
@@ -94,7 +107,7 @@ export function BulkWeaning({
             : "Desmame de quinta (lançamento em lote).",
       } as never);
       if (error) {
-        fail = `${tag(litter.sow_id)}: ${friendlyError(error)}`;
+        fail = `${tag(litter.sow_id)}: ${friendlyError(error)}${n < live ? ` A diferença (${live - n}) já ficou lançada; desmame essa porca de novo.` : ""}`;
         break;
       }
       await supabase

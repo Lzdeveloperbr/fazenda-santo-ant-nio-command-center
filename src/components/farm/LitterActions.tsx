@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { pensQuery, pigletsQuery, todayISO, type Litter } from "@/lib/farm";
+import { pensQuery, pigletsQuery, recordWeaningGap, todayISO, type Litter } from "@/lib/farm";
 import { litterEventError } from "@/lib/farm/reproduction";
 import { FormDialog, SubmitRow, Field, selectCls } from "@/components/farm/FormDialog";
 import { MORTALITY_CAUSES, weaningSexError } from "@/lib/farm/maternity";
@@ -137,6 +137,20 @@ export function EventAction({
                 toast.error("O desmame precisa de conexão com a internet para ser confirmado.");
                 return;
               }
+              // Saíram menos que a conta: lança antes a diferença na leitegada ("Faltaram no
+              // desmame"), para o desmame fechar a conta.
+              const gapError = await recordWeaningGap({
+                litterId: l.id,
+                registered: live,
+                weaned: qty,
+                date: String(f.get("date")),
+                responsible: opt("responsible"),
+              });
+              if (gapError) {
+                setBusy(false);
+                toast.error(friendlyError(gapError));
+                return;
+              }
               const { error } = await supabase.from("litter_events").insert(row as never);
               if (!error)
                 await supabase
@@ -146,7 +160,12 @@ export function EventAction({
                   .eq("status", "lactante");
               setBusy(false);
               if (error) {
-                toast.error(friendlyError(error));
+                toast.error(
+                  qty < live
+                    ? `${friendlyError(error)} A diferença (${live - qty}) já ficou lançada; abra o desmame de novo.`
+                    : friendlyError(error),
+                );
+                if (qty < live) onDone();
                 return;
               }
               toast.success("Desmame salvo no servidor.");
@@ -197,8 +216,8 @@ export function EventAction({
           {a.type === "desmame" && (
             <p className="rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground">
               O desmame encerra a leitegada. Conte os leitões que estão saindo: a conta da porca tem{" "}
-              {live}. Se saírem menos (mortes lançadas no geral), a diferença fica como perda desta
-              leitegada.
+              {live}. Se saírem menos (mortes lançadas no geral), a diferença fica lançada nesta
+              leitegada como "Faltaram no desmame" e não é contada de novo no total de mortes.
             </p>
           )}
           {a.type === "morte" && <MortalityFields litterId={l.id} />}

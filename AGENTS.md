@@ -26,3 +26,4 @@
 
 - Keep reviewed but unapplied SQL in docs/sql, outside migration history; apply only through the official migrator to avoid silently changing pending migrations.
 - Keep report download readiness in src/lib/export.ts and test it; failed sources must not generate an apparently complete export.
+- General piglet deaths (no sow) are `monitoring_records` rows (type sanitario, indicator mortalidade, phase Maternidade, cause as "Motivo: …" first note line), so they need no migration; weaning fewer piglets than the sow's count first inserts the gap as a litter `morte` event noted "Faltaram no desmame", which stays in litter losses but is excluded from period death totals. Migration 0036 and its docs/sql version are superseded: do not apply.

@@ -53,9 +53,31 @@ export function usesLancar(i: Intent): boolean {
   return i.tipo === "desmame" && (i.quantidade !== undefined || i.peso_medio !== undefined || i.peso_total !== undefined);
 }
 
-/** Morte de leitão sem porca: vai para o total geral da granja (função whatsapp_morte_geral, migration 0036). */
+/**
+ * Morte de leitão sem porca: vai para o total geral da granja, gravada no monitoramento sanitário
+ * (Mortalidade · Maternidade), como o app faz. A tabela já existe no banco: não depende de migração.
+ */
 export function isGeneralDeath(i: Intent): boolean {
   return i.tipo === "morte" && !i.matriz;
+}
+
+/** Linha de monitoring_records para a morte no geral (igual a toMonitoring em src/lib/farm/mortality.ts). */
+export function generalDeathRecord(
+  i: { quantidade: number; data: string; causa: string | null },
+  farmId: string,
+  userId: string,
+) {
+  const cause = (i.causa ?? "").trim();
+  return {
+    monitoring_type: "sanitario",
+    indicator: "mortalidade",
+    production_phase: "Maternidade",
+    monitoring_date: i.data,
+    deaths: i.quantidade,
+    notes: cause ? `Motivo: ${cause}` : null,
+    farm_id: farmId,
+    created_by: userId,
+  };
 }
 
 /** Tipos que podem ter data no futuro. */

@@ -21,7 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { friendlyError } from "@/lib/errors";
 import { ACTIONS, AdoptionAction, EventAction } from "@/components/farm/LitterActions";
 import { GeneralDeathsPanel } from "@/components/farm/GeneralDeaths";
-import { generalSince, litterMortalityPct, missingAtWeaning } from "@/lib/farm/mortality";
+import { generalSince, litterMortalityPct, missingAtWeaning, weaningGapByLitter } from "@/lib/farm/mortality";
 
 export const Route = createFileRoute("/_authenticated/maternidade")({
   head: () => ({
@@ -51,6 +51,8 @@ function Maternidade() {
   // Mortes lançadas no geral desde o parto mais antigo: a conta das porcas pode estar acima do real.
   const oldest = active.reduce((m, l) => (l.farrowing_date < m ? l.farrowing_date : m), todayISO());
   const generalOpen = active.length ? generalSince(general.data ?? [], oldest) : 0;
+  // Leitões que faltaram no desmame (lançados pelo próprio desmame), por leitegada.
+  const gaps = weaningGapByLitter(events.data ?? []);
   const refresh = () => qc.invalidateQueries();
   const ageGroups = useMemo(() => {
     const groups = [{ faixa: "0–7 dias", total: 0 }, { faixa: "8–14 dias", total: 0 }, { faixa: "15–21 dias", total: 0 }, { faixa: "22+ dias", total: 0 }];
@@ -115,7 +117,7 @@ function Maternidade() {
         </details>
       )}
 
-      {recentWeaned.length > 0 && <section><p className="label-tech mb-3">Desmamadas recentemente</p><div className="panel divide-y">{recentWeaned.map((l) => <div key={l.id} className="flex justify-between gap-3 px-4 py-3 text-sm"><span className="font-mono">{tag(l.sow_id)}</span><span className="text-right text-muted-foreground">{l.weaned ?? 0} desmamados · {fmtDate(l.weaning_date)}{missingAtWeaning(l) > 0 ? ` · ${missingAtWeaning(l)} a menos que a conta da porca` : ""}</span></div>)}</div></section>}
+      {recentWeaned.length > 0 && <section><p className="label-tech mb-3">Desmamadas recentemente</p><div className="panel divide-y">{recentWeaned.map((l) => <div key={l.id} className="flex justify-between gap-3 px-4 py-3 text-sm"><span className="font-mono">{tag(l.sow_id)}</span><span className="text-right text-muted-foreground">{l.weaned ?? 0} desmamados · {fmtDate(l.weaning_date)}{missingAtWeaning(l, gaps.get(l.id)) > 0 ? ` · ${missingAtWeaning(l, gaps.get(l.id))} a menos que a conta da porca` : ""}</span></div>)}</div></section>}
     </div>
   );
 }

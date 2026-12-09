@@ -2,13 +2,18 @@ import { describe, expect, it } from "vitest";
 import {
   deathsBetween,
   deathsByMonth,
+  fromMonitoring,
   generalDeathError,
   generalSince,
+  isWeaningGap,
   litterBase,
   litterLosses,
   litterMortalityPct,
   missingAtWeaning,
   preWeaningMortality,
+  toMonitoring,
+  weaningGapByLitter,
+  weaningGapNote,
 } from "./mortality";
 
 const litter = (o: Partial<Parameters<typeof litterBase>[0]> = {}) => ({
@@ -103,5 +108,98 @@ describe("lançamento no geral", () => {
     expect(generalDeathError({ quantity: 1, date: today, notes: "x".repeat(501) }, today)).toMatch(
       /500/,
     );
+  });
+});
+
+describe("morte no geral no monitoramento sanitário", () => {
+  const meta = { id: "m1", created_by: "u1", created_at: "2026-12-09T10:00:00Z" };
+  it("grava como Mortalidade · Maternidade, com o motivo na 1ª linha da observação", () => {
+    expect(
+      toMonitoring({
+        quantity: 2,
+        death_date: "2026-12-09",
+        cause: "Esmagamento",
+        notes: "baia 3",
+      }),
+    ).toEqual({
+      monitoring_type: "sanitario",
+      indicator: "mortalidade",
+      production_phase: "Maternidade",
+      monitoring_date: "2026-12-09",
+      deaths: 2,
+      notes: "Motivo: Esmagamento\nbaia 3",
+    });
+    expect(toMonitoring({ quantity: 1, death_date: "2026-12-09" }).notes).toBeNull();
+  });
+  it("lê de volta o mesmo lançamento", () => {
+    const row = toMonitoring({
+      quantity: 2,
+      death_date: "2026-12-09",
+      cause: "Frio",
+      notes: "a\nb",
+    });
+    expect(fromMonitoring({ ...meta, ...row })).toEqual({
+      ...meta,
+      death_date: "2026-12-09",
+      quantity: 2,
+      cause: "Frio",
+      notes: "a\nb",
+    });
+  });
+  it("registro feito na Sanidade sem motivo vira observação", () => {
+    const g = fromMonitoring({
+      ...meta,
+      monitoring_date: "2026-12-08",
+      deaths: 3,
+      notes: "achados",
+    });
+    expect(g.cause).toBeNull();
+    expect(g.notes).toBe("achados");
+    expect(
+      fromMonitoring({ ...meta, monitoring_date: "2026-12-08", deaths: 1, notes: null }).notes,
+    ).toBeNull();
+  });
+});
+
+describe("diferença lançada pelo desmame", () => {
+  const gap = {
+    litter_id: "L1",
+    event_type: "morte",
+    event_date: "2026-12-10",
+    quantity: 2,
+    note: weaningGapNote(12, 10),
+  };
+  const daily = {
+    litter_id: "L1",
+    event_type: "morte",
+    event_date: "2026-12-05",
+    quantity: 1,
+    note: null,
+  };
+  const general = [{ death_date: "2026-12-06", quantity: 2 }];
+  it("é reconhecida pela nota", () => {
+    expect(gap.note).toMatch(/^Faltaram no desmame: a conta da porca tinha 12 e saíram 10/);
+    expect(isWeaningGap(gap)).toBe(true);
+    expect(isWeaningGap(daily)).toBe(false);
+    expect(isWeaningGap({ ...gap, event_type: "desmame" })).toBe(false);
+  });
+  it("não entra de novo no total do período nem no mês (já está no geral)", () => {
+    expect(deathsBetween([gap, daily], general, "2026-12-01", "2026-12-31")).toEqual({
+      perSow: 1,
+      general: 2,
+      total: 3,
+    });
+    expect(deathsByMonth([gap, daily], general)).toEqual({ "2026-12": 3 });
+  });
+  it("fica na leitegada: perdas, faltas e mortalidade até o desmame", () => {
+    // 12 nascidos, 1 morte na porca, 2 faltaram (lançadas pelo desmame), 9 saíram.
+    const l = litter({ deaths: 3, weaned: 9, status: "desmamada" });
+    const gaps = weaningGapByLitter([gap, daily, { ...gap, litter_id: "L2", quantity: 1 }]);
+    expect(gaps.get("L1")).toBe(2);
+    expect(gaps.get("L2")).toBe(1);
+    expect(litterLosses(l)).toBe(3);
+    expect(missingAtWeaning(l, gaps.get("L1"))).toBe(2);
+    expect(missingAtWeaning(l)).toBe(0);
+    expect(preWeaningMortality([l])).toEqual({ value: 25, n: 1 });
   });
 });

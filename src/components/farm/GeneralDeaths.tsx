@@ -1,16 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ChevronDown, Copy, Skull, Trash2 } from "lucide-react";
+import { ChevronDown, Skull, Trash2 } from "lucide-react";
 import { Field, FormDialog, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { OUTCOME_MESSAGE, useOfflineSave, usePendingQueue } from "@/components/farm/OfflineSync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
-import { friendlyError, isMissingSchema } from "@/lib/errors";
+import { friendlyError } from "@/lib/errors";
 import {
   addDaysISO,
-  deathsClient,
   fmtDate,
   litterEventsQuery,
   littersQuery,
@@ -19,52 +19,19 @@ import {
   todayISO,
 } from "@/lib/farm";
 import { MORTALITY_CAUSES } from "@/lib/farm/maternity";
-import { deathsBetween, generalDeathError } from "@/lib/farm/mortality";
-
-/** Mensagem para colar no chat do Lovable quando a tabela nova ainda não existe no banco. */
-export const DEATHS_MIGRATION_PROMPT =
-  "Aplique a migration drizzle/migrations/0036_mortes_no_geral.sql (ela cria a tabela nova piglet_deaths e atualiza as funções do desmame e do bot do WhatsApp; não altere nem apague nada que já existe).";
-
-function copy(text: string) {
-  void navigator.clipboard.writeText(text).then(
-    () => toast.success("Mensagem copiada."),
-    () => toast.error("Não deu para copiar. Segure o dedo na mensagem e copie."),
-  );
-}
-
-/** Aviso com a mensagem pronta para atualizar o banco. */
-export function DeathsMigrationNotice() {
-  return (
-    <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-      <p className="font-semibold">Falta atualizar o banco de dados para lançar morte no geral.</p>
-      <p>No Lovable, cole esta mensagem no chat:</p>
-      <p className="whitespace-pre-wrap rounded bg-background p-2 text-xs">
-        {DEATHS_MIGRATION_PROMPT}
-      </p>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        onClick={() => copy(DEATHS_MIGRATION_PROMPT)}
-      >
-        <Copy className="mr-1 h-4 w-4" />
-        Copiar mensagem
-      </Button>
-    </div>
-  );
-}
+import { deathsBetween, generalDeathError, toMonitoring } from "@/lib/farm/mortality";
 
 const ddmm = (iso: string) => iso.split("-").reverse().slice(0, 2).join("/");
 
 /**
  * "Registrar morte": quantos leitões morreram, o dia e o motivo, sem escolher porca.
+ * Grava no monitoramento sanitário (Mortalidade · Maternidade), que já existe no banco.
  * Funciona sem internet (fica no aparelho e é enviado depois).
  */
 export function RegisterGeneralDeath({ trigger }: { trigger?: ReactNode }) {
   const save = useOfflineSave();
   const perms = usePermissions();
   const [busy, setBusy] = useState(false);
-  const [missing, setMissing] = useState(false);
   if (perms && !perms.canWrite) return null;
   return (
     <FormDialog
@@ -78,94 +45,89 @@ export function RegisterGeneralDeath({ trigger }: { trigger?: ReactNode }) {
         )
       }
     >
-      {(close) =>
-        missing ? (
-          <DeathsMigrationNotice />
-        ) : (
-          <form
-            className="space-y-4"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              const today = todayISO();
-              const row = {
-                quantity: Number(f.get("quantity")),
-                death_date: String(f.get("date") ?? ""),
-                cause: String(f.get("cause") ?? "").trim() || null,
-                notes: String(f.get("notes") ?? "").trim() || null,
-              };
-              const err = generalDeathError({ ...row, date: row.death_date }, today);
-              if (err) {
-                toast.error(err);
-                return;
-              }
-              setBusy(true);
-              const out = await save(
-                "piglet_deaths",
-                row,
-                `${row.quantity} morte(s) de leitão no geral · ${ddmm(row.death_date)}`,
+      {(close) => (
+        <form
+          className="space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            const today = todayISO();
+            const row = {
+              quantity: Number(f.get("quantity")),
+              death_date: String(f.get("date") ?? ""),
+              cause: String(f.get("cause") ?? "").trim() || null,
+              notes: String(f.get("notes") ?? "").trim() || null,
+            };
+            const err = generalDeathError({ ...row, date: row.death_date }, today);
+            if (err) {
+              toast.error(err);
+              return;
+            }
+            setBusy(true);
+            const out = await save(
+              "monitoring_records",
+              toMonitoring(row),
+              `${row.quantity} morte(s) de leitão no geral · ${ddmm(row.death_date)}`,
+            );
+            setBusy(false);
+            if (out.state === "erro") {
+              toast.error(friendlyError(out));
+              return;
+            }
+            if (out.state === "na_fila") toast.warning(OUTCOME_MESSAGE.na_fila);
+            else
+              toast.success(
+                `${row.quantity} ${row.quantity === 1 ? "morte lançada" : "mortes lançadas"} no geral.`,
               );
-              setBusy(false);
-              if (out.state === "erro") {
-                if (isMissingSchema({ message: out.message })) setMissing(true);
-                else toast.error(friendlyError(out));
-                return;
-              }
-              if (out.state === "na_fila") toast.warning(OUTCOME_MESSAGE.na_fila);
-              else
-                toast.success(
-                  `${row.quantity} ${row.quantity === 1 ? "morte lançada" : "mortes lançadas"} no geral.`,
-                );
-              close();
-            }}
-          >
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Quantos morreram">
-                <Input
-                  name="quantity"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={200}
-                  step={1}
-                  defaultValue={1}
-                  required
-                  autoFocus
-                  className="h-14 text-2xl"
-                />
-              </Field>
-              <Field label="Dia">
-                <Input
-                  name="date"
-                  type="date"
-                  defaultValue={todayISO()}
-                  max={todayISO()}
-                  required
-                  className="h-14"
-                />
-              </Field>
-            </div>
-            <Field label="Motivo (opcional)">
-              <select name="cause" className={selectCls} defaultValue="">
-                <option value="">Não informado</option>
-                {MORTALITY_CAUSES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+            close();
+          }}
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Quantos morreram">
+              <Input
+                name="quantity"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={200}
+                step={1}
+                defaultValue={1}
+                required
+                autoFocus
+                className="h-14 text-2xl"
+              />
             </Field>
-            <Field label="Observação (opcional)">
-              <Input name="notes" maxLength={500} className="h-11" />
+            <Field label="Dia">
+              <Input
+                name="date"
+                type="date"
+                defaultValue={todayISO()}
+                max={todayISO()}
+                required
+                className="h-14"
+              />
             </Field>
-            <p className="rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground">
-              Não precisa escolher a porca. A morte entra no total da granja. No desmame, conte os
-              leitões de cada porca e lance quantos saíram de verdade.
-            </p>
-            <SubmitRow busy={busy} label="Registrar morte" />
-          </form>
-        )
-      }
+          </div>
+          <Field label="Motivo (opcional)">
+            <select name="cause" className={selectCls} defaultValue="">
+              <option value="">Não informado</option>
+              {MORTALITY_CAUSES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Observação (opcional)">
+            <Input name="notes" maxLength={500} className="h-11" />
+          </Field>
+          <p className="rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground">
+            Não precisa escolher a porca. A morte entra no total da granja. No desmame, conte os
+            leitões de cada porca e lance quantos saíram de verdade.
+          </p>
+          <SubmitRow busy={busy} label="Registrar morte" />
+        </form>
+      )}
     </FormDialog>
   );
 }
@@ -178,9 +140,8 @@ export function GeneralDeathsPanel() {
   const events = useQuery(litterEventsQuery);
   const litters = useQuery(littersQuery);
   const profiles = useQuery(profilesQuery);
-  const pending = usePendingQueue("piglet_deaths");
+  const pending = usePendingQueue("monitoring_records");
   const [open, setOpen] = useState(false);
-  const missing = general.isError && isMissingSchema(general.error as { message?: unknown });
   const today = todayISO();
   const rows = general.data ?? [];
   // Cadastros arquivados (leitegada errada/duplicada) ficam fora da conta, como na ficha de mortalidade.
@@ -195,8 +156,8 @@ export function GeneralDeathsPanel() {
   async function remove(id: string, label: string) {
     if (!confirm(`Apagar o lançamento "${label}"? Use só para corrigir um lançamento errado.`))
       return;
-    const { data, error } = await deathsClient
-      .from("piglet_deaths")
+    const { data, error } = await supabase
+      .from("monitoring_records")
       .delete()
       .eq("id", id)
       .select("id");
@@ -205,7 +166,7 @@ export function GeneralDeathsPanel() {
       return;
     }
     toast.success("Lançamento apagado.");
-    await qc.invalidateQueries({ queryKey: ["piglet_deaths"] });
+    await qc.invalidateQueries({ queryKey: ["monitoring_records"] });
   }
 
   return (
@@ -235,7 +196,7 @@ export function GeneralDeathsPanel() {
           </div>
         ))}
       </dl>
-      {missing ? <DeathsMigrationNotice /> : <RegisterGeneralDeath />}
+      <RegisterGeneralDeath />
       {pending.length > 0 && (
         <ul className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
           {pending.map((o) => (
@@ -246,7 +207,7 @@ export function GeneralDeathsPanel() {
           ))}
         </ul>
       )}
-      {general.isError && !missing && (
+      {general.isError && (
         <p className="rounded-lg bg-amber-500/10 p-2 text-sm">
           {friendlyError(general.error, "Não deu para carregar as mortes lançadas no geral.")}
         </p>
@@ -303,7 +264,8 @@ export function GeneralDeathsPanel() {
       )}
       <p className="text-[0.7rem] leading-5 text-muted-foreground">
         As mortes lançadas no geral não saem da conta de cada porca. No desmame, lance quantos
-        leitões saíram: a diferença fica como perda daquela leitegada.
+        leitões saíram: a diferença fica como perda daquela leitegada. Elas aparecem também em
+        Sanidade › Monitoramento, como "Mortalidade · Maternidade".
       </p>
     </section>
   );

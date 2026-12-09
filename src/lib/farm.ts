@@ -1,9 +1,14 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { isCountedLitter, livePiglets } from "@/lib/farm/litter-status";
-import type { GeneralDeath } from "@/lib/farm/mortality";
+import {
+  fromMonitoring,
+  GENERAL_DEATH_RECORD,
+  WEANING_GAP_NOTE,
+  weaningGapNote,
+  type GeneralDeath,
+} from "@/lib/farm/mortality";
 export { isCountedLitter, livePiglets } from "@/lib/farm/litter-status";
 
 export type Sow = Database["public"]["Tables"]["sows"]["Row"];
@@ -158,44 +163,59 @@ export const profilesQuery = queryOptions({
 });
 
 // ---- Mortes de leitões lançadas no geral (sem porca) ----
-// Migration 0036 may not be applied yet in the connected database. Keep the authenticated
-// client (RLS) and describe only its documented table until generated types include it.
-type DeathsDatabase = Omit<Database, "public"> & {
-  public: Omit<Database["public"], "Tables"> & {
-    Tables: Database["public"]["Tables"] & {
-      piglet_deaths: {
-        Row: GeneralDeath & { farm_id: string };
-        Insert: {
-          id?: string;
-          death_date?: string;
-          quantity: number;
-          cause?: string | null;
-          notes?: string | null;
-        };
-        Update: never;
-        Relationships: [];
-      };
-    };
-  };
-};
-export const deathsClient = supabase as unknown as SupabaseClient<DeathsDatabase>;
+// Ficam no monitoramento sanitário (tabela que já existe no banco): tipo sanitário, indicador
+// mortalidade, fase Maternidade. Assim o lançamento funciona sem migração nova.
+/** Mortes no geral a partir de uma data (sem data: todas), mais novas primeiro. */
+export async function fetchGeneralDeaths(since?: string): Promise<GeneralDeath[]> {
+  let q = supabase
+    .from("monitoring_records")
+    .select("id, monitoring_date, deaths, notes, created_by, created_at")
+    .eq("monitoring_type", GENERAL_DEATH_RECORD.monitoring_type)
+    .eq("indicator", GENERAL_DEATH_RECORD.indicator)
+    .eq("production_phase", GENERAL_DEATH_RECORD.production_phase)
+    .gt("deaths", 0);
+  if (since) q = q.gte("monitoring_date", since);
+  const { data, error } = await q
+    .order("monitoring_date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(5000);
+  if (error) throw error;
+  return (data ?? []).map(fromMonitoring);
+}
 
-/** Últimos 2 anos de mortes no geral. Sem a tabela no banco, o erro chega com o código (42P01). */
+/**
+ * Desmame com menos leitões do que a conta da porca (mortes lançadas no geral): antes do
+ * desmame, lança a diferença como morte desta leitegada, com a nota "Faltaram no desmame".
+ * Assim o desmame fecha a conta no banco atual, sem migração. Essas mortes ficam na leitegada,
+ * mas não entram no total de mortes do período (já foram lançadas no geral).
+ * Devolve o erro do banco, ou null (também quando não há diferença).
+ */
+export async function recordWeaningGap(p: {
+  litterId: string;
+  registered: number;
+  weaned: number;
+  date: string;
+  responsible?: string | null;
+}) {
+  const gap = p.registered - p.weaned;
+  if (!Number.isInteger(gap) || gap <= 0) return null;
+  const { error } = await supabase.from("litter_events").insert({
+    litter_id: p.litterId,
+    event_type: "morte",
+    quantity: gap,
+    event_date: p.date,
+    cause: WEANING_GAP_NOTE,
+    note: weaningGapNote(p.registered, p.weaned),
+    responsible: p.responsible ?? null,
+  });
+  return error;
+}
+
+/** Últimos 2 anos de mortes no geral (a chave começa por monitoring_records: atualiza junto). */
 export const pigletDeathsQuery = queryOptions({
-  queryKey: ["piglet_deaths"],
-  retry: false,
-  queryFn: async (): Promise<GeneralDeath[]> => {
-    const since = new Date(Date.now() - 730 * 86_400_000).toISOString().slice(0, 10);
-    const { data, error } = await deathsClient
-      .from("piglet_deaths")
-      .select("id, death_date, quantity, cause, notes, created_by, created_at")
-      .gte("death_date", since)
-      .order("death_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(5000);
-    if (error) throw error;
-    return data ?? [];
-  },
+  queryKey: ["monitoring_records", "mortes_no_geral"],
+  queryFn: () =>
+    fetchGeneralDeaths(new Date(Date.now() - 730 * 86_400_000).toISOString().slice(0, 10)),
 });
 
 export type FinanceEntry = Database["public"]["Tables"]["finance_entries"]["Row"];

@@ -1,7 +1,8 @@
 # Roadmap — AgroTech Command Center
 
 ## Pedido atual
-- [ ] Aplicar 0036_mortes_no_geral: SQL seguro preparado em docs/sql; aguarda atualização suportada da pendente 0035 antes de executar o conjunto
+- [x] Mortes de leitões no geral sem migração: gravadas no monitoramento sanitário (Mortalidade · Maternidade); desmame com menos leitões lança antes a diferença ("Faltaram no desmame"); 0036 superada, não aplicar (docs/REVISAO_MIGRACAO_0036.md)
+- [ ] Migrações pendentes 0032–0035: aguardam versão segura da 0035 (sem vínculo com auth.users) e créditos no Lovable
 - [x] Melhorar controles de celular e resumo dos lembretes
 - [x] Facilitar escolha e exportação de relatórios no celular
 - [x] Separar câmera e galeria e ampliar foto da matriz (controles conferidos; sem enviar foto real)

@@ -80,6 +80,27 @@ describe("ficha de mortalidade", () => {
       ],
     );
     expect(rows.map((r) => r.id)).toEqual(["g1", "e1"]);
+    // A diferença lançada pelo desmame não aparece de novo (já está no geral).
+    const withGap = mortalityRows(
+      [
+        { id: "e1", litter_id: "l1", event_type: "morte", event_date: "2026-11-04", quantity: 2 },
+        {
+          id: "e2",
+          litter_id: "l1",
+          event_type: "morte",
+          event_date: "2026-11-20",
+          quantity: 3,
+          note: "Faltaram no desmame: a conta da porca tinha 12 e saíram 9. Essas mortes já contam no geral.",
+        },
+      ],
+      [litter()],
+      () => "M-1",
+      () => "B-1",
+      () => "",
+      "2026-11-01",
+      "2026-11-30",
+    );
+    expect(withGap.map((r) => r.id)).toEqual(["e1"]);
     expect(rows[0]).toMatchObject({
       sow: "No geral",
       ageDays: null,

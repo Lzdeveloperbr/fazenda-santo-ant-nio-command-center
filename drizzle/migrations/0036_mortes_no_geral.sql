@@ -1,3 +1,5 @@
+-- SUPERADA EM 09/12/2026, NÃO APLICAR (fora do _journal.json). As mortes no geral ficam em
+-- monitoring_records e o desmame lança a diferença como morte; ver docs/REVISAO_MIGRACAO_0036.md.
 -- Mortes de leitões lançadas no geral, sem escolher a porca.
 --
 -- 1. Tabela nova piglet_deaths: dia, quantidade, motivo e observação, por granja. Ela não mexe nos

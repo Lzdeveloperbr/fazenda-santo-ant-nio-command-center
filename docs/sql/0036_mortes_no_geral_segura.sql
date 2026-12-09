@@ -1,3 +1,4 @@
+-- SUPERADA EM 09/12/2026, NÃO APLICAR: ver docs/REVISAO_MIGRACAO_0036.md.
 -- REVISADO, NÃO APLICADO. Depende de 0032–0035 revisadas e aplicadas.
 -- Mortes de leitões lançadas no geral, sem escolher a porca.
 --

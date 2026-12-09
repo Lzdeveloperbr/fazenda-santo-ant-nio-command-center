@@ -16,6 +16,7 @@ import {
   type QueuedOp,
   type Remote,
   type Storage,
+  upgradeOp,
 } from "./queue";
 
 const mem = (): Storage => {
@@ -172,5 +173,43 @@ describe("fila offline: lançamentos em sequência (matriz → parto → mortes)
     expect(readQ(st, "u").every((o) => o.status === "pendente")).toBe(true);
     const r2 = await syncQ(st, "u", async () => ({ error: null }));
     expect(r2).toMatchObject({ sent: 2, remaining: 0 });
+  });
+});
+
+describe("fila offline: mortes no geral guardadas para a tabela antiga", () => {
+  it("passam para o monitoramento sanitário com o mesmo id e voltam a ser enviadas", () => {
+    const st = mem();
+    const legacy = {
+      id: "d1",
+      kind: "insert",
+      table: "piglet_deaths",
+      payload: { id: "d1", quantity: 2, death_date: "2026-12-08", cause: "Frio", notes: null },
+      label: "2 morte(s) de leitão no geral · 08/12",
+      userId: "u1",
+      createdAt: "2026-12-08T10:00:00Z",
+      attempts: 1,
+      status: "erro",
+      error: "Could not find the table 'public.piglet_deaths' in the schema cache",
+    };
+    st.setItem("fsa-offline-queue:u1", JSON.stringify([legacy]));
+    const [o] = readQueue(st, "u1");
+    expect(o).toMatchObject({
+      id: "d1",
+      table: "monitoring_records",
+      status: "pendente",
+      payload: {
+        id: "d1",
+        monitoring_type: "sanitario",
+        indicator: "mortalidade",
+        production_phase: "Maternidade",
+        monitoring_date: "2026-12-08",
+        deaths: 2,
+        notes: "Motivo: Frio",
+      },
+    });
+    expect(o).not.toHaveProperty("error");
+    // Os outros registros não mudam.
+    const other = op("x1") as unknown as QueuedOp;
+    expect(upgradeOp(other)).toBe(other);
   });
 });

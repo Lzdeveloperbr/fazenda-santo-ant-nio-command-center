@@ -9,6 +9,8 @@
  * - Se o servidor RECUSAR (regra de negócio), o item fica marcado com o erro
  *   para a pessoa revisar; nunca é descartado sozinho.
  */
+import { toMonitoring } from "@/lib/farm/mortality";
+
 export const OFFLINE_TABLES = [
   "litter_events",
   "pen_records",
@@ -18,7 +20,7 @@ export const OFFLINE_TABLES = [
   "litters",
   "sow_weighings",
   "vaccination_records",
-  "piglet_deaths",
+  "monitoring_records",
 ] as const;
 export type OfflineTable = (typeof OFFLINE_TABLES)[number];
 
@@ -51,15 +53,40 @@ function notify() {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(QUEUE_EVENT));
 }
 
+/**
+ * Mortes no geral guardadas no aparelho quando iam para a tabela piglet_deaths (que não chegou
+ * ao banco): passam para o monitoramento sanitário, com o mesmo id, e voltam a ser enviadas.
+ */
+export function upgradeOp(o: QueuedOp): QueuedOp {
+  if (!o || (o.table as string) !== "piglet_deaths") return o;
+  const p = o.payload as {
+    id?: string;
+    quantity: number;
+    death_date: string;
+    cause?: string | null;
+    notes?: string | null;
+  };
+  const next: QueuedOp = {
+    ...o,
+    table: "monitoring_records",
+    payload: { ...(p.id ? { id: p.id } : {}), ...toMonitoring(p) },
+    status: "pendente",
+  };
+  delete next.error;
+  return next;
+}
+
 export function readQueue(storage: Storage, userId: string): QueuedOp[] {
   try {
     const raw = storage.getItem(key(userId));
     const list = raw ? (JSON.parse(raw) as QueuedOp[]) : [];
     return Array.isArray(list)
-      ? list.filter(
-          (o) =>
-            o && o.userId === userId && (OFFLINE_TABLES as readonly string[]).includes(o.table),
-        )
+      ? list
+          .map(upgradeOp)
+          .filter(
+            (o) =>
+              o && o.userId === userId && (OFFLINE_TABLES as readonly string[]).includes(o.table),
+          )
       : [];
   } catch {
     return [];

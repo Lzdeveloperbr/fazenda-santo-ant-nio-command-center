@@ -8,7 +8,7 @@ import { LogoMark } from "@/components/farm/Logo";
 import { selectCls } from "@/components/farm/FormDialog";
 import { PeriodFilter, usePeriod } from "@/components/farm/PeriodFilter";
 import { Button } from "@/components/ui/button";
-import { allSowsQuery, fmtDate, todayISO } from "@/lib/farm";
+import { allSowsQuery, fetchGeneralDeaths, fmtDate, todayISO } from "@/lib/farm";
 import { farmSettingsQuery, DEFAULT_FARM_SETTINGS } from "@/lib/farm/farm-settings";
 import { REPORTS, type ReportData } from "@/lib/farm/reports";
 import { usePermissions } from "@/lib/access";
@@ -42,7 +42,8 @@ const TABLES: Record<
   diagnoses: ["pregnancy_diagnoses", "*"],
   litters: ["litters", "*"],
   litterEvents: ["litter_events", "*"],
-  pigletDeaths: ["piglet_deaths", "*"],
+  // Mortes no geral: monitoramento sanitário (Mortalidade · Maternidade), lido por fetchGeneralDeaths.
+  pigletDeaths: ["monitoring_records", "*"],
   sowEvents: ["sow_events", "*"],
   piglets: ["piglet_identifications", "*"],
   pens: ["farm_pens", "*"],
@@ -70,6 +71,7 @@ function tableQuery(key: keyof typeof TABLES, enabled: boolean) {
     enabled,
     staleTime: 60_000,
     queryFn: async () => {
+      if (key === "pigletDeaths") return (await fetchGeneralDeaths()) as unknown[];
       const q = supabase.from(table as never).select(cols);
       const { data, error } =
         key === "audit" ? await q.order("occurred_at", { ascending: false }).limit(5000) : await q;

@@ -24,13 +24,13 @@ describe("mensagens de erro", () => {
       "E-mail ou senha incorretos.",
     );
   });
-  it("explica o desmame recusado pelo banco ainda sem a atualização 0036", () => {
+  it("explica o desmame recusado quando a conta da porca mudou", () => {
     expect(
       friendlyError({
         code: "P0001",
         message: "O desmame precisa registrar todos os 12 leitões vivos da leitegada.",
       }),
-    ).toMatch(/todos os 12 leitões.*0036/);
+    ).toMatch(/agora é de 12 leitões.*desmame de novo/);
   });
   it("detecta tabela ou coluna ausente", () => {
     expect(

@@ -29,6 +29,7 @@ import {
   livePiglets,
   pensQuery,
   pigletsQuery,
+  recordWeaningGap,
   semenBatchesQuery,
   sowsQuery,
   todayISO,
@@ -45,7 +46,7 @@ import {
 } from "@/lib/farm/flows";
 import { semenState } from "@/lib/farm/repro-extras";
 import { usePermissions } from "@/lib/access";
-import { friendlyError, isMissingSchema } from "@/lib/errors";
+import { friendlyError } from "@/lib/errors";
 
 export const Route = createFileRoute("/_authenticated/manejo-guiado")({
   head: () => ({
@@ -864,6 +865,20 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
     }
     setBusy(true);
     setError(null);
+    // Saíram menos que a conta da porca: lança antes a diferença na leitegada ("Faltaram no
+    // desmame"); o desmame então fecha com os leitões que saíram.
+    const gapError = await recordWeaningGap({
+      litterId: f.litterId,
+      registered: live,
+      weaned,
+      date: f.date,
+      responsible: f.responsible || null,
+    });
+    if (gapError) {
+      setBusy(false);
+      setError(errMsg(gapError));
+      return;
+    }
     const { data, error: e } = await flow("flow_register_weaning", {
       p_litter_id: f.litterId,
       p_date: f.date,
@@ -875,14 +890,13 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
       p_dest_pen: f.penId || null,
       p_responsible: f.responsible || null,
       p_notes: f.notes || null,
-      // Só manda o número quando saíram menos: assim o banco antigo (sem a 0036) segue funcionando.
-      ...(weaned < live ? { p_weaned: weaned } : {}),
     });
     setBusy(false);
     if (e) {
+      if (weaned < live) await qc.invalidateQueries();
       setError(
-        weaned < live && isMissingSchema(e)
-          ? `Para desmamar menos leitões do que a conta da porca (${live}), falta aplicar no Lovable a atualização do banco 0036 (mortes no geral).`
+        weaned < live
+          ? `${errMsg(e)} A diferença (${live - weaned}) já ficou lançada; confira e confirme o desmame de novo.`
           : errMsg(e),
       );
       return;
@@ -942,7 +956,7 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
                 A conta da porca tem <b>{live}</b> leitões
                 {l ? `, com ${daysBetween(l.farrowing_date, f.date || today)} dias de idade` : ""}.
                 Conte os que estão saindo. Se forem menos (mortes lançadas no geral), a diferença
-                fica como perda desta leitegada.
+                fica lançada nesta leitegada como "Faltaram no desmame".
               </p>
               <Field label="Leitões que saíram *">
                 <Input

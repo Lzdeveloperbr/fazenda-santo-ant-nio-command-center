@@ -56,10 +56,11 @@ export function friendlyError(
   if (/rate limit|too many requests|security purposes/i.test(msg))
     return "Muitas tentativas seguidas. Aguarde um minuto e tente de novo.";
   if (/jwt|refresh token|not authenticated/i.test(msg)) return "Sua sessão expirou. Entre de novo.";
-  // Banco ainda sem a migration 0036: o desmame só aceitava todos os leitões da conta da porca.
+  // O desmame fecha com a conta da porca (a diferença entra antes como "Faltaram no desmame").
+  // Se a conta mudou enquanto a tela estava aberta, o banco recusa: pede para conferir de novo.
   const all = /precisa registrar todos os (\d+) leitões/i.exec(msg);
   if (all)
-    return `O banco ainda pede o desmame com todos os ${all[1]} leitões da conta da porca. Para lançar o número real que saiu, falta aplicar no Lovable a atualização do banco 0036 (mortes no geral).`;
+    return `A conta da porca agora é de ${all[1]} leitões (mudou enquanto a tela estava aberta). Abra o desmame de novo e confira quantos saíram.`;
   return msg || fallback;
 }
 
