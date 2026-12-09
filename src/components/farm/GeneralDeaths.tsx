@@ -264,8 +264,8 @@ export function GeneralDeathsPanel() {
       )}
       <p className="text-[0.7rem] leading-5 text-muted-foreground">
         As mortes lançadas no geral não saem da conta de cada porca. No desmame, lance quantos
-        leitões saíram: a diferença fica como perda daquela leitegada. Elas aparecem também em
-        Sanidade › Monitoramento, como "Mortalidade · Maternidade".
+        leitões saíram: a diferença fica como perda daquela leitegada. Elas aparecem também em Saúde
+        e prevenção › Monitoramento, como "Mortalidade · Maternidade".
       </p>
     </section>
   );

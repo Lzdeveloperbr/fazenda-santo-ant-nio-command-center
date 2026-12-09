@@ -40,7 +40,7 @@ export type LitterCounts = {
 
 const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((a, x) => a + f(x), 0);
 
-// ---- Registro no geral (Sanidade › Monitoramento) ----
+// ---- Registro no geral (Saúde e prevenção › Monitoramento) ----
 /** Como a morte no geral é gravada no monitoramento sanitário. */
 export const GENERAL_DEATH_RECORD = {
   monitoring_type: "sanitario",

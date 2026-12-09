@@ -18,7 +18,7 @@ A aplicação aguarda atualização suportada das pendentes para suas versões s
 
 ## Decisão de 09/12/2026: mortes no geral sem migração
 A granja precisava lançar as mortes já, sem créditos para aplicar migrações. O app deixou de depender da 0036:
-- **Mortes no geral** são gravadas em `monitoring_records`, que já existe no banco: tipo `sanitario`, indicador `mortalidade`, fase `Maternidade`, quantidade em `deaths` e o motivo na primeira linha de `notes` ("Motivo: …"). Valem RLS por granja, perfil que pode gravar e auditoria já existentes. O lançamento aparece também em Sanidade › Monitoramento.
+- **Mortes no geral** são gravadas em `monitoring_records`, que já existe no banco: tipo `sanitario`, indicador `mortalidade`, fase `Maternidade`, quantidade em `deaths` e o motivo na primeira linha de `notes` ("Motivo: …"). Valem RLS por granja, perfil que pode gravar e auditoria já existentes. O lançamento aparece também em Saúde e prevenção › Monitoramento.
 - **Desmame com menos leitões do que a conta da porca**: antes do desmame, o app lança a diferença como `litter_events` de morte da leitegada, com causa e nota "Faltaram no desmame". O desmame então fecha com a conta, como o gatilho atual exige. Essas mortes ficam na leitegada (mortalidade até o desmame), mas não entram no total de mortes do período, porque já foram lançadas no geral.
 - **Bot do WhatsApp**: morte sem porca também grava em `monitoring_records`, depois de conferir o número com `whatsapp_act_as`.
 - Lançamentos guardados no aparelho para `piglet_deaths` passam para `monitoring_records` com o mesmo id.
