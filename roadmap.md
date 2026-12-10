@@ -1,5 +1,10 @@
 # Roadmap — AgroTech Command Center
 
+## Melhoria de visual e funções — dezembro
+- [x] Reorganizar o painel com atalhos claros e pendências em destaque (prioridade confirmada: registrar manejos)
+- [x] Facilitar acesso à agenda, matrizes, vacinas e relatórios
+- [x] Conferir visual e navegação no celular e computador, sem alterar registros (356 testes passaram; fluxos abertos sem gravação)
+
 ## Pedido atual
 - [x] Mortes de leitões no geral sem migração: gravadas no monitoramento sanitário (Mortalidade · Maternidade); desmame com menos leitões lança antes a diferença ("Faltaram no desmame"); 0036 superada, não aplicar (docs/REVISAO_MIGRACAO_0036.md)
 - [ ] Migrações pendentes 0032–0035: aguardam versão segura da 0035 (sem vínculo com auth.users) e créditos no Lovable

@@ -18,6 +18,7 @@
 - Reproductive cycles live on `breedings` (cycle_status/heat_check); diagnoses, gestation losses and farrowings (litters.breeding_id, unique) close cycles via DB triggers; alerts are derived from dates in `src/lib/farm/gestation.ts` (one per cycle stage, never stored) so they can't duplicate.
 
 - Keep the farm shell category navigation and shared light/dark surface tokens in the existing shell and global stylesheet; this keeps all modules consistent without changing data access.
+- Dashboard recording shortcuts open the existing guided flows or general-death dialog; reuse their validations and permissions instead of creating separate write paths.
 - Regional forecasts use a fixed-location cached server function and pure ambience rules; never label model output as indoor sensor readings or actuate curtains from it.
 - Automatic care dates are reminders; vaccine/medication shortcuts require a matching validated active protocol and confirmation of actual application, so reference dates cannot fabricate health records.
 - Edge-function AI goes through `supabase/functions/_shared/ai.ts` (Gemini, then OpenAI); keys live only in Cloud secrets, and each feature must still work with a clear message when no key is set.

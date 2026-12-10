@@ -33,7 +33,7 @@ export function TodayCard() {
   );
   const [all, setAll] = useState(false);
 
-  if (!list.length) return null;
+  if (!list.length) return <section className="rounded-xl border border-border bg-card p-4"><h2 className="text-base font-bold">Outras tarefas</h2><p className="mt-2 text-sm text-muted-foreground">Nenhuma outra pendência encontrada nesta lista. Os manejos reprodutivos e protocolos aparecem na operação de hoje.</p><Link to="/agenda" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary">Conferir agenda completa <ArrowRight className="h-4 w-4" /></Link></section>;
   const lateCount = list.filter((i) => i.daysLate > 0).length;
   const shown = all ? list : list.slice(0, 8);
   return (
@@ -49,7 +49,7 @@ export function TodayCard() {
           </p>
         </div>
         <span
-          className={`rounded-full px-2.5 py-1 text-sm font-bold ${lateCount ? "bg-red-500/15 text-red-700 dark:text-red-300" : "bg-primary/15 text-primary"}`}
+          className={`rounded-full px-2.5 py-1 text-sm font-bold ${lateCount ? "bg-destructive/10 text-destructive" : "bg-primary/15 text-primary"}`}
         >
           {list.length}
         </span>
@@ -57,9 +57,9 @@ export function TodayCard() {
       <ul className="mt-3 divide-y">
         {shown.map((i) => (
           <li key={i.id}>
-            <Link to={i.href as never} className="flex items-center gap-3 py-2.5">
+            <Link to={i.href as never} className="flex min-h-16 items-center gap-3 rounded-lg py-3 hover:bg-muted/50">
               <span
-                className={`h-2.5 w-2.5 shrink-0 rounded-full ${i.daysLate > 0 ? "bg-red-500" : "bg-amber-500"}`}
+                className={`h-2.5 w-2.5 shrink-0 rounded-full ${i.daysLate > 0 ? "bg-destructive" : "bg-warn"}`}
               />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold">{i.title}</span>
@@ -69,8 +69,8 @@ export function TodayCard() {
                   <b
                     className={
                       i.daysLate > 0
-                        ? "text-red-600 dark:text-red-400"
-                        : "text-amber-700 dark:text-amber-300"
+                        ? "text-destructive"
+                        : "text-warn"
                     }
                   >
                     {i.daysLate > 0 ? `atrasado ${i.daysLate} dia(s)` : "hoje"}
@@ -85,7 +85,7 @@ export function TodayCard() {
       {list.length > 8 && (
         <button
           onClick={() => setAll(!all)}
-          className="mt-2 w-full rounded-xl border py-2 text-sm font-semibold hover:bg-muted"
+          className="mt-2 min-h-11 w-full rounded-xl border py-2 text-sm font-semibold hover:bg-muted"
         >
           {all ? "Mostrar menos" : `Ver todos (${list.length})`}
         </button>
