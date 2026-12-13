@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { FileSpreadsheet, FileText, Printer, Download } from "lucide-react";
@@ -13,7 +13,8 @@ import { farmSettingsQuery, DEFAULT_FARM_SETTINGS } from "@/lib/farm/farm-settin
 import { REPORTS, type ReportData } from "@/lib/farm/reports";
 import { usePermissions } from "@/lib/access";
 import { toast } from "sonner";
-import { downloadCsv, downloadXlsx, isExportReady } from "@/lib/export";
+import { download, downloadCsv, downloadXlsx, isExportReady, slug } from "@/lib/export";
+import { tablePdf } from "@/lib/pdf";
 
 export const Route = createFileRoute("/_authenticated/relatorios")({
   head: () => ({
@@ -137,13 +138,41 @@ function Relatorios() {
     id: string;
     display_name: string;
   }[];
-  const me = profiles.find((x) => x.id === user.id)?.display_name ?? user.email ?? "";
+  const myName = profiles.find((x) => x.id === user.id)?.display_name ?? "";
+  const me = myName || user.email || "";
+  const farmName = (settings.data ?? DEFAULT_FARM_SETTINGS).farmName;
   const periodText = report.uses.includes("period")
     ? `Período: ${fmtDate(p.period.from)} a ${fmtDate(p.period.to)}`
     : "Posição atual";
   const fileTitle = `${report.title}${report.uses.includes("period") ? ` ${p.period.from} a ${p.period.to}` : ""}`;
   const groups = Array.from(new Set(available.map((r) => r.group)));
   const ready = isExportReady(loading, !!table, failed) && !exporting;
+  // PDF de verdade (arquivo), com letra grande: não depende da impressão do celular.
+  const exportPdf = async () => {
+    if (!ready || !table) return;
+    setExporting(true);
+    try {
+      const filters = [
+        sowId ? `Matriz ${sows.data?.find((x) => x.id === sowId)?.ear_tag ?? ""}` : "",
+        batchId ? `Lote ${batches.find((b) => b.id === batchId)?.name ?? ""}` : "",
+        userId ? `Usuário ${profiles.find((u) => u.id === userId)?.display_name ?? ""}` : "",
+      ].filter(Boolean);
+      const blob = await tablePdf({
+        farmName,
+        title: report.title,
+        lines: [[periodText, ...filters].join(" · ")],
+        header: table.header,
+        rows: table.rows,
+        note: table.note,
+        footer: `Gerado em ${new Date().toLocaleString("pt-BR")}${myName ? ` por ${myName}` : ""} · Somente dados registrados no sistema`,
+      });
+      download(`${slug(fileTitle)}.pdf`, blob, "application/pdf");
+    } catch {
+      toast.error("Não foi possível gerar o PDF. Tente novamente.");
+    } finally {
+      setExporting(false);
+    }
+  };
   const exportExcel = async () => {
     if (!ready || !table) return;
     setExporting(true);
@@ -154,9 +183,24 @@ function Relatorios() {
 
   return (
     <div className="report-center space-y-5">
-      <style>{`@media print { @page { size: A4 landscape; margin: 10mm; } body * { visibility: hidden !important; } .report-print, .report-print * { visibility: visible !important; } .report-print { position: absolute !important; inset: 0 !important; width: 100% !important; } .report-print table { font-size: 9px; } .report-print .print-only { display: flex !important; } .no-print { display: none !important; } }`}</style>
-      <div className="no-print">
+      <style>{`@media print { @page { size: A4 landscape; margin: 10mm; } body * { visibility: hidden !important; } .report-print, .report-print * { visibility: visible !important; } .report-print { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; } .report-print .overflow-x-auto { overflow: visible !important; } .report-print table { font-size: 12.5px !important; color: #111 !important; } .report-print th { color: #111 !important; font-weight: 700 !important; } .report-print td { white-space: normal !important; padding-top: 5px !important; padding-bottom: 5px !important; } .report-print tr { break-inside: avoid; } .report-print h2 { font-size: 20px !important; } .report-print .print-only { display: flex !important; } .no-print { display: none !important; } }`}</style>
+      <div className="no-print space-y-3">
         <SectionTitle kicker="Gestão" title="Central de relatórios" />
+        <Link
+          to="/relatorio-geral"
+          className="panel flex min-h-16 items-center gap-3 border-primary/40 p-4 transition hover:bg-muted/60"
+        >
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+            <FileText className="h-5 w-5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-bold">Relatório geral da semana (PDF)</span>
+            <span className="block text-sm text-muted-foreground">
+              Tudo da granja num documento só, com texto e tabelas. Escolha de qual dia até qual
+              dia e envie no WhatsApp.
+            </span>
+          </span>
+        </Link>
       </div>
       <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
         <div className="no-print lg:hidden">
@@ -242,9 +286,9 @@ function Relatorios() {
               )}
             </div>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-              <Button className="min-h-11" onClick={() => window.print()} disabled={!ready}>
+              <Button className="min-h-11" onClick={() => void exportPdf()} disabled={!ready}>
                 <FileText className="mr-2 h-4 w-4" />
-                PDF
+                {exporting ? "Gerando…" : "PDF"}
               </Button>
               <Button
                 variant="outline"
@@ -270,7 +314,8 @@ function Relatorios() {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              PDF: na janela de impressão, escolha “Salvar como PDF”.
+              PDF: baixa o arquivo pronto, com letra grande (colunas sem nenhum registro ficam de
+              fora e o PDF avisa quais). Imprimir: abre a impressão do aparelho.
             </p>
           </div>
 
@@ -279,7 +324,7 @@ function Relatorios() {
               <LogoMark className="h-10 w-10" />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold uppercase tracking-wider text-primary">
-                  Fazenda Santo Antônio
+                  {farmName}
                 </p>
                 <h2 className="text-lg font-bold">{report.title}</h2>
                 <p className="text-xs text-muted-foreground">

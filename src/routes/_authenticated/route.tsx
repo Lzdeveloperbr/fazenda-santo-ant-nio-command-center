@@ -124,6 +124,8 @@ const MENU_KEYWORDS: Record<string, string> = {
   "/agenda": "calendario lembrete tarefa protocolo",
   "/ambiencia": "clima temperatura cortina maternidade ventilacao chuva poloni",
   "/relatorios": "relatorio indicadores exportar excel planilha",
+  "/relatorio-geral":
+    "relatorio geral semana semanal mensal periodo pdf whatsapp enviar imprimir resumo completo",
   "/baias": "baia setor caderno racao",
   "/cartoes-matriz": "cartao ficha gaiola imprimir porca matriz",
   "/calculadoras": "calculo conta formula",
@@ -279,6 +281,13 @@ const NAV = [
     short: "Financeiro",
     icon: Wallet,
     group: "Estoque e finanças",
+  },
+  {
+    to: "/relatorio-geral",
+    label: "Relatório geral (PDF)",
+    short: "Rel. geral",
+    icon: FileText,
+    group: "Relatórios e análises",
   },
   {
     to: "/relatorios",

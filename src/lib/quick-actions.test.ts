@@ -12,5 +12,9 @@ describe("ações rápidas por perfil", () => {
     expect(quickActionsFor("funcionario").map((a) => a.to)).not.toContain("/financeiro");
     expect(quickActionsFor("admin").map((a) => a.to)).toContain("/financeiro");
   });
+  it("relatório geral para quem gerencia ou consulta", () => {
+    for (const role of ["admin", "gerente", "veterinario", "consulta"] as const)
+      expect(quickActionsFor(role).map((a) => a.to)).toContain("/relatorio-geral");
+  });
   it("sem perfil, nada", () => expect(quickActionsFor(null)).toEqual([]));
 });

@@ -108,3 +108,80 @@ export async function downloadXlsx(title: string, header: string[], rows: Cell[]
   const data = await buildXlsx(title, header, rows);
   download(`${slug(title)}-${new Date().toISOString().slice(0, 10)}.xlsx`, data as BlobPart, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }
+
+// ---- Planilha com várias abas (relatório geral) ----
+
+/** Como mostrar um número na planilha (o valor continua número, para somar). */
+export type XlsxFormat = "text" | "int" | "dec1" | "dec2" | "pct" | "money";
+export type XlsxRow = {
+  cells: Cell[];
+  /** title = título grande; bold = cabeçalho/total; note = observação em itálico. */
+  kind?: "title" | "bold" | "note";
+  formats?: XlsxFormat[];
+};
+export type XlsxSheet = { name: string; rows: XlsxRow[]; widths?: number[] };
+
+/** Nome de aba válido e único (até 31 caracteres, sem []:*?/\). */
+export function sheetNames(names: string[]): string[] {
+  const used = new Set<string>();
+  return names.map((raw) => {
+    const base = raw.replace(/[\\/?*[\]:]/g, " ").replace(/\s+/g, " ").trim().slice(0, 31) || "Aba";
+    let name = base;
+    for (let i = 2; used.has(name.toLowerCase()); i++) name = `${base.slice(0, 31 - String(i).length - 1)} ${i}`;
+    used.add(name.toLowerCase());
+    return name;
+  });
+}
+
+// Estilos: 0 normal · 1 negrito · 2 título · 3 nota; depois número normal/negrito por formato.
+const NUM_STYLE: Record<Exclude<XlsxFormat, "text">, [number, number]> = {
+  int: [4, 5],
+  dec1: [6, 7],
+  pct: [6, 7],
+  dec2: [8, 9],
+  money: [10, 11],
+};
+const BOOK_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.0"/><numFmt numFmtId="165" formatCode="&quot;R$&quot; #,##0.00;-&quot;R$&quot; #,##0.00"/></numFmts><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF666666"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="12"><xf fontId="0" xfId="0"/><xf fontId="1" xfId="0" applyFont="1"/><xf fontId="2" xfId="0" applyFont="1"/><xf fontId="3" xfId="0" applyFont="1"/><xf numFmtId="3" fontId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="3" fontId="1" xfId="0" applyNumberFormat="1" applyFont="1"/><xf numFmtId="164" fontId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" xfId="0" applyNumberFormat="1" applyFont="1"/><xf numFmtId="4" fontId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="1" xfId="0" applyNumberFormat="1" applyFont="1"/><xf numFmtId="165" fontId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="1" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+
+function bookSheetXml(sheet: XlsxSheet) {
+  const sheetRows = sheet.rows
+    .map((r, ri) => {
+      const textStyle = r.kind === "title" ? 2 : r.kind === "bold" ? 1 : r.kind === "note" ? 3 : 0;
+      const cells = r.cells
+        .map((v, ci) => {
+          if (v === null || v === undefined || v === "") return "";
+          const ref = `${colName(ci)}${ri + 1}`;
+          if (typeof v === "number" && Number.isFinite(v)) {
+            const f = r.formats?.[ci];
+            const st = f && f !== "text" ? NUM_STYLE[f][r.kind === "bold" ? 1 : 0] : textStyle;
+            return `<c r="${ref}"${st ? ` s="${st}"` : ""}><v>${v}</v></c>`;
+          }
+          // Texto sempre como texto (nunca fórmula).
+          return `<c r="${ref}" t="inlineStr"${textStyle ? ` s="${textStyle}"` : ""}><is><t xml:space="preserve">${xmlEsc(String(v))}</t></is></c>`;
+        })
+        .join("");
+      return `<row r="${ri + 1}">${cells}</row>`;
+    })
+    .join("");
+  const widths = sheet.widths ?? [];
+  const cols = widths.length
+    ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.max(8, Math.min(80, w))}" customWidth="1"/>`).join("")}</cols>`
+    : "";
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews>${cols}<sheetData>${sheetRows}</sheetData></worksheet>`;
+}
+
+/** Planilha .xlsx com várias abas, números como números (somáveis) e textos seguros. */
+export async function buildXlsxBook(sheets: XlsxSheet[]): Promise<Uint8Array> {
+  const { zipSync, strToU8 } = await import("fflate");
+  const list = sheets.length ? sheets : [{ name: "Relatório", rows: [] }];
+  const names = sheetNames(list.map((s) => s.name));
+  const files: Record<string, string> = {
+    "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${list.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+    "_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n, i) => `<sheet name="${xmlEsc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`,
+    "xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${list.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    "xl/styles.xml": BOOK_STYLES,
+  };
+  list.forEach((s, i) => (files[`xl/worksheets/sheet${i + 1}.xml`] = bookSheetXml(s)));
+  return zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
+}

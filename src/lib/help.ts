@@ -195,6 +195,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "relatorio-geral",
+    area: "Gestão",
+    title: "Relatório geral da semana (PDF)",
+    link: "/relatorio-geral",
+    steps: [
+      "Menu › Relatório geral (PDF). Toque em “Últimos 7 dias”, “Semana passada” ou escolha as datas em De e Até.",
+      "O relatório traz resumo em texto, destaques, comparação com o período anterior e tabelas de reprodução, partos, maternidade, desmame, sanidade, ração, plantel e financeiro.",
+      "Toque em “Baixar PDF” ou em “Enviar (WhatsApp)”. Em “O que entra no relatório” dá para tirar áreas, como o financeiro.",
+      "Só aparecem números lançados no sistema; o que não foi lançado aparece como “—”.",
+    ],
+  },
+  {
     id: "relatorios",
     area: "Gestão",
     title: "Relatórios e exportação",
