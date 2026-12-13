@@ -1,5 +1,12 @@
 # Roadmap — AgroTech Command Center
 
+## Cronograma SUISENG
+- [x] Identificar a vacina da foto e pesquisar referência de 42/21 dias pré-parto
+- [x] Criar lista automática por matriz no painel e mapa, distinguindo histórico não comprovado e aplicações reais
+- [x] Conferir regras (368 testes passando), painel e mapa no computador e celular sem gravar aplicações reais
+- [x] Histórico informado pelo proprietário: as porcas nunca receberam SUISENG; apresentar esquema inicial de duas doses
+- [ ] Validação clínica do plano e de eventuais atrasos: aguarda veterinário e bula brasileira vigente
+
 ## Melhoria de visual e funções — dezembro
 - [x] Reorganizar o painel com atalhos claros e pendências em destaque (prioridade confirmada: registrar manejos)
 - [x] Facilitar acesso à agenda, matrizes, vacinas e relatórios

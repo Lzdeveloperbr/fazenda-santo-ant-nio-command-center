@@ -11,6 +11,7 @@ import {
 import { DashboardCommand } from "@/components/farm/DashboardCommand";
 import { QuickPanel } from "@/components/farm/Favorites";
 import { AutoSchedule } from "@/components/farm/AutoSchedule";
+import { SuisengSchedule } from "@/components/farm/SuisengSchedule";
 import { WeatherPanel, ThermalReference } from "@/components/farm/Ambience";
 import { Button } from "@/components/ui/button";
 import { StrandedLitters } from "@/components/farm/StrandedLitters";
@@ -330,6 +331,8 @@ function Dashboard() {
       </section>
 
       <MainButtons />
+
+      <SuisengSchedule />
 
       <section className="grid gap-4 lg:grid-cols-[1.2fr_1fr]" aria-label="Acesso e pendências">
         <div className="farm-surface p-4 sm:p-5">

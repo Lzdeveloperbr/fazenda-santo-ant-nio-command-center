@@ -56,6 +56,7 @@ import { useOfflineBatch } from "@/components/farm/OfflineSync";
 import { WeighSow } from "@/components/farm/WeighSow";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { friendlyError } from "@/lib/errors";
+import { SuisengSchedule } from "@/components/farm/SuisengSchedule";
 
 export const Route = createFileRoute("/_authenticated/vacinas")({
   head: () => ({
@@ -246,6 +247,7 @@ function MapaVacinas() {
           <LitterCareMap />
         </TabsContent>
         <TabsContent value="vacinas" className="mt-4 space-y-5">
+          <SuisengSchedule />
           {loading ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
           ) : !rows.length ? (
