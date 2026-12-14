@@ -49,10 +49,22 @@ export function useAgenda(from: string, to: string, today: string, enabled = tru
     ...o,
   });
   const vacc = useQuery({
-    ...q<{ id: string; vaccine_name: string; next_due_date: string | null; sow_id: string | null }>(
+    ...q<{
+      id: string;
+      vaccine_name: string;
+      next_due_date: string | null;
+      sow_id: string | null;
+      litter_id: string | null;
+      animal_scope: string;
+      piglet_identifier: string | null;
+      target_group: string | null;
+      pen_id: string | null;
+      vaccination_date: string;
+      notes: string | null;
+    }>(
       "vacc",
       "vaccination_records",
-      "id,vaccine_name,next_due_date,sow_id",
+      "id,vaccine_name,next_due_date,sow_id,litter_id,animal_scope,piglet_identifier,target_group,pen_id,vaccination_date,notes",
     ),
     ...o,
   });

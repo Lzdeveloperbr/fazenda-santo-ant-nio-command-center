@@ -21,6 +21,18 @@ export function SuisengSchedule() {
   const visible = all ? rows : pending.filter((r) => r.status !== "programada");
   const retry = () => { void sows.refetch(); void cycles.refetch(); void records.refetch(); void litters.refetch(); };
 
+  // Sem data de cobertura não há cronograma pelo parto: a conta vem da própria dose aplicada.
+  if (!loading && !error && !rows.length)
+    return <section aria-label="Cronograma SUISENG" className="panel flex items-start gap-3 p-4 sm:p-5">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Syringe className="h-5 w-5" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="eyebrow">Vacinação pré-parto</p>
+        <h2 className="mt-0.5 text-base font-semibold">SUISENG</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Sem data de cobertura, o app conta pela própria vacina: registre a 1ª dose e a 2ª já fica marcada para 21 dias depois (bula; confirme com o veterinário). A data aparece em “O que fazer hoje”.</p>
+        <Link to="/vacinas" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Registrar vacina<ArrowRight className="h-4 w-4" /></Link>
+      </div>
+    </section>;
+
   return <section aria-label="Cronograma SUISENG" className="overflow-hidden rounded-2xl border border-primary/25 bg-card shadow-sm">
     <div className="flex items-start gap-3 border-b border-border bg-primary/5 p-4 sm:p-5">
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><Syringe className="h-5 w-5" /></span>

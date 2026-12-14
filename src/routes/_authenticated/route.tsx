@@ -148,6 +148,15 @@ const GROUPS = [
   "Relatórios e análises",
   "Configurações",
 ] as const;
+// Ícone de cada grupo do menu (como no menu lateral: "OPERAÇÃO", "SAÚDE"...).
+const GROUP_ICON: Record<(typeof GROUPS)[number], typeof Wind> = {
+  "Dia a dia": LayoutDashboard,
+  Rebanho: PiggyBank,
+  Saúde: HeartPulse,
+  "Estoque e finanças": Package,
+  "Relatórios e análises": TrendingUp,
+  Configurações: Settings,
+};
 const NAV = [
   { to: "/ambiencia", label: "Clima e ambiência", short: "Clima", icon: Wind, group: "Dia a dia" },
   {
@@ -410,7 +419,10 @@ function Shell() {
   const [searchQ, setSearchQ] = useState("");
   const [menuQ, setMenuQ] = useState("");
   const [collapsed, setCollapsed] = useState(false);
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ "Dia a dia": true, Rebanho: true });
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    "Dia a dia": true,
+    Rebanho: true,
+  });
   useEffect(() => {
     const group = NAV.find((item) => path.startsWith(item.to))?.group;
     if (group) setOpenGroups((current) => ({ ...current, [group]: true }));
@@ -493,6 +505,8 @@ function Shell() {
     .map((w) => w[0]?.toUpperCase())
     .join("");
   const isDetail = active && path !== active.to;
+  const onHome = path === "/painel" || path === "/";
+  const firstName = name.includes("@") ? "" : (name.split(" ")[0] ?? "");
 
   const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const navFor = (group: string, mini: boolean) =>
@@ -507,13 +521,13 @@ function Shell() {
     );
   const menuSearch = (
     <div className="relative mb-4 px-1">
-      <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-sidebar-foreground/45" />
+      <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" />
       <input
         value={menuQ}
         onChange={(e) => setMenuQ(e.target.value)}
-        placeholder="Procurar no menu"
-        aria-label="Procurar no menu"
-        className="h-10 w-full rounded-lg border border-sidebar-border bg-sidebar-accent/40 pl-9 pr-3 text-sm text-sidebar-foreground placeholder:text-sidebar-foreground/45 focus:outline-none focus:ring-2 focus:ring-sidebar-primary/50"
+        placeholder="Buscar módulo…"
+        aria-label="Buscar módulo no menu"
+        className="h-11 w-full rounded-xl border border-border bg-card pl-10 pr-3 text-[.95rem] text-sidebar-foreground shadow-[0_1px_2px_oklch(0.2_0.02_150/5%)] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
       />
     </div>
   );
@@ -524,12 +538,14 @@ function Shell() {
         key={n.to}
         to={n.to}
         aria-current={on ? "page" : undefined}
-        className={`group relative flex items-center gap-3 rounded-md py-2 text-[.84rem] transition-colors ${mini ? "justify-center px-0" : "px-3"} ${on ? "nav-on font-semibold text-sidebar-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground hover:translate-x-0.5"}`}
+        className={`group relative flex min-h-11 items-center gap-3 rounded-lg py-2 text-[.92rem] transition-colors ${mini ? "justify-center px-0" : "px-3"} ${on ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-sidebar-foreground/85 hover:bg-muted hover:text-sidebar-foreground"}`}
       >
         {on && (
-          <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r bg-sidebar-primary" />
+          <span className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-primary" />
         )}
-        <n.icon className={`h-[18px] w-[18px] shrink-0 ${on ? "text-sidebar-primary" : ""}`} />
+        <n.icon
+          className={`h-[18px] w-[18px] shrink-0 ${on ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
+        />
         {!mini && <span className="min-w-0 flex-1 truncate">{n.label}</span>}
       </Link>
     );
@@ -550,6 +566,7 @@ function Shell() {
       )}
       {GROUPS.filter((g) => navFor(g, mini).length).map((group) => {
         const expanded = mini || searching || openGroups[group];
+        const GroupIcon = GROUP_ICON[group];
         return (
           <div key={group} className="mb-3">
             {mini ? (
@@ -558,14 +575,23 @@ function Shell() {
               <Button
                 variant="ghost"
                 aria-expanded={Boolean(expanded)}
-                onClick={() => setOpenGroups((current) => ({ ...current, [group]: !current[group] }))}
-                className="mb-1 h-8 w-full justify-between rounded-md px-3 text-[11px] font-semibold text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                onClick={() =>
+                  setOpenGroups((current) => ({ ...current, [group]: !current[group] }))
+                }
+                className="mb-1 h-9 w-full justify-between rounded-lg px-3 text-[11px] font-semibold uppercase tracking-[.09em] text-muted-foreground shadow-none hover:bg-muted hover:text-foreground"
               >
-                <span>{group}</span>
-                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? "" : "-rotate-90"}`} />
+                <span className="flex items-center gap-2">
+                  <GroupIcon className="h-3.5 w-3.5" />
+                  {group}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 opacity-70 transition-transform ${expanded ? "" : "-rotate-90"}`}
+                />
               </Button>
             )}
-            {expanded && <div className="space-y-0.5">{navFor(group, mini).map((n) => navLink(n, mini))}</div>}
+            {expanded && (
+              <div className="space-y-0.5">{navFor(group, mini).map((n) => navLink(n, mini))}</div>
+            )}
           </div>
         );
       })}
@@ -591,7 +617,7 @@ function Shell() {
       </div>
       <button
         onClick={signOut}
-        className={`mt-3 flex items-center gap-2 rounded-lg py-2 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground ${mini ? "justify-center px-2" : "w-full px-3"}`}
+        className={`mt-3 flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card py-2 text-sm font-semibold text-sidebar-foreground/85 shadow-[0_1px_2px_oklch(0.2_0.02_150/5%)] hover:bg-muted ${mini ? "justify-center px-2" : "w-full justify-center px-3"}`}
         aria-label="Sair da conta"
       >
         <LogOut className="h-4 w-4" />
@@ -601,7 +627,7 @@ function Shell() {
   );
 
   const iconBtn =
-    "items-center h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
+    "h-10 w-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-foreground/5 hover:text-foreground";
   return (
     <TooltipProvider delayDuration={200}>
       <OfflineData userId={user.id} paths={OFFLINE_PATHS} />
@@ -628,14 +654,19 @@ function Shell() {
           />
         )}
         <aside
-          className={`sidebar-surface fixed inset-y-0 left-0 z-50 flex w-[min(86vw,300px)] flex-col overflow-y-auto bg-sidebar px-3 py-5 shadow-2xl transition-transform duration-300 md:hidden ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
+          className={`sidebar-surface fixed inset-y-0 right-0 z-50 flex w-[min(86vw,320px)] flex-col overflow-y-auto border-l border-sidebar-border bg-sidebar px-3 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] shadow-2xl transition-transform duration-300 md:hidden ${mobileOpen ? "translate-x-0" : "translate-x-full"}`}
           aria-hidden={!mobileOpen}
         >
-          <div className="mb-6 flex items-center justify-between px-2">
-            <Wordmark />
+          <div className="mb-5 flex items-start justify-between gap-2 px-2">
+            <div className="min-w-0">
+              <p className="truncate text-xl font-semibold tracking-tight">Fazenda Santo Antônio</p>
+              <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                {name || "Usuário"} · {role ? ROLE_INFO[role].label : "Acesso pendente"}
+              </p>
+            </div>
             <button
               onClick={() => setMobileOpen(false)}
-              className="rounded-lg p-2 text-sidebar-foreground/70 hover:bg-sidebar-accent"
+              className="-mr-1 rounded-full p-2 text-sidebar-foreground/70 hover:bg-muted"
               aria-label="Fechar menu"
             >
               <X className="h-5 w-5" />
@@ -647,12 +678,12 @@ function Shell() {
               <FavoriteButton
                 path={active.to}
                 label={active.label}
-                className="h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-sidebar-border text-sidebar-foreground/80 hover:bg-sidebar-accent"
+                className="h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card text-sidebar-foreground/80 hover:bg-muted"
               />
             )}
             <button
               onClick={toggle}
-              className="flex h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-sidebar-border text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent"
+              className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-medium text-sidebar-foreground/80 hover:bg-muted"
               aria-label={theme === "dark" ? "Usar tema claro" : "Usar tema escuro"}
             >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -664,7 +695,7 @@ function Shell() {
           {userBox(false)}
         </aside>
 
-        <header className="sticky top-0 z-20 border-b border-border/70 bg-card/95 backdrop-blur-xl backdrop-saturate-150">
+        <header className="sticky top-0 z-20 border-b border-border bg-header/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150">
           <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 md:px-8">
             <button
               onClick={toggleCollapse}
@@ -677,24 +708,41 @@ function Shell() {
                 <PanelLeftClose className="h-[18px] w-[18px]" />
               )}
             </button>
-            <div className="flex min-w-0 items-center gap-2 md:hidden">
-              <LogoMark className="h-8 w-8 shrink-0" />
-              <span className="truncate text-sm font-bold">{active?.short ?? "Santo Antônio"}</span>
-            </div>
+            <Link
+              to="/painel"
+              className="flex min-w-0 items-center gap-3 md:hidden"
+              aria-label="Ir para o início"
+            >
+              <LogoMark className="h-10 w-10 shrink-0" />
+              <span className="min-w-0 leading-tight">
+                <span className="block truncate text-[1.02rem] font-semibold tracking-tight">
+                  {onHome ? "Santo Antônio" : (active?.label ?? "Santo Antônio")}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {onHome ? firstName || "Gestão de suinocultura" : "Fazenda Santo Antônio"}
+                </span>
+              </span>
+            </Link>
             <nav
               aria-label="Trilha"
-              className="hidden min-w-0 items-center gap-1.5 text-sm md:flex"
+              className="hidden min-w-0 items-center gap-1.5 whitespace-nowrap text-sm md:flex"
             >
-              <Link to="/painel" className="text-muted-foreground hover:text-foreground">
+              <Link
+                to="/painel"
+                className={`shrink-0 text-muted-foreground hover:text-foreground ${active ? "hidden xl:inline" : ""}`}
+              >
                 Fazenda Santo Antônio
               </Link>
               {active && (
                 <>
-                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span className="text-muted-foreground">{active.group}</span>
-                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                  <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground xl:block" />
+                  <span className="shrink-0 text-muted-foreground">{active.group}</span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   {isDetail ? (
-                    <Link to={active.to} className="text-muted-foreground hover:text-foreground">
+                    <Link
+                      to={active.to}
+                      className="truncate text-muted-foreground hover:text-foreground"
+                    >
                       {active.label}
                     </Link>
                   ) : (
@@ -704,19 +752,19 @@ function Shell() {
               )}
               {isDetail && (
                 <>
-                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span className="font-semibold">Ficha</span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="shrink-0 font-semibold">Ficha</span>
                 </>
               )}
             </nav>
-            <div className="ml-auto flex shrink-0 items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1.5">
               <button
                 onClick={() => setSearchOpen(true)}
-                className="hidden h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-muted-foreground hover:bg-muted lg:flex lg:w-64"
+                className="hidden h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm text-muted-foreground hover:bg-muted lg:flex lg:w-52 xl:w-64"
               >
-                <Search className="h-4 w-4" />
-                <span className="flex-1 text-left">Buscar na granja…</span>
-                <kbd className="rounded border border-border bg-muted px-1.5 font-mono text-[.65rem]">
+                <Search className="h-4 w-4 shrink-0" />
+                <span className="flex-1 truncate text-left">Buscar na granja…</span>
+                <kbd className="hidden shrink-0 rounded border border-border bg-muted px-1.5 font-mono text-[.65rem] xl:inline">
                   Ctrl K
                 </kbd>
               </button>
@@ -725,7 +773,7 @@ function Shell() {
                 className={`${iconBtn} inline-flex lg:hidden`}
                 aria-label="Buscar"
               >
-                <Search className="h-[18px] w-[18px]" />
+                <Search className="h-[21px] w-[21px]" />
               </button>
               <SyncStatus />
               {role && active && active.to !== "/painel" && (
@@ -760,6 +808,13 @@ function Shell() {
                   })}
                 </p>
               </div>
+              <button
+                onClick={() => setMobileOpen(true)}
+                className={`${iconBtn} inline-flex md:hidden`}
+                aria-label="Abrir o menu"
+              >
+                <Menu className="h-[22px] w-[22px]" />
+              </button>
             </div>
           </div>
         </header>
@@ -825,7 +880,7 @@ function Shell() {
 
         <nav
           aria-label="Navegação principal"
-          className={`fixed bottom-2 left-2 right-2 z-30 grid ${BOTTOM.length > 4 ? "grid-cols-6" : "grid-cols-5"} overflow-hidden rounded-lg border border-border bg-sidebar/95 pb-[env(safe-area-inset-bottom)] shadow-sm backdrop-blur-xl md:hidden`}
+          className={`fixed bottom-2 left-2 right-2 z-30 flex overflow-hidden rounded-2xl border border-border bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-[0_10px_30px_-12px_oklch(0.2_0.02_150/28%)] backdrop-blur-xl md:hidden`}
         >
           {BOTTOM.map((to) => {
             const n = NAV.find((x) => x.to === to);
@@ -835,21 +890,25 @@ function Shell() {
               <Link
                 key={to}
                 to={to}
-                className={`relative flex min-h-[60px] flex-col items-center justify-center gap-1 text-[.68rem] ${on ? "font-bold text-primary" : "text-muted-foreground"}`}
+                aria-current={on ? "page" : undefined}
+                className={`relative flex min-h-[62px] min-w-0 flex-auto flex-col items-center justify-center gap-1 px-1 text-[.68rem] leading-none tracking-tight ${on ? "font-semibold text-primary" : "font-medium text-muted-foreground"}`}
               >
-                {on && <span className="absolute top-0 h-[3px] w-8 rounded-b bg-primary" />}
-                <n.icon className="h-5 w-5" />
-                {n.short}
+                {on && <span className="absolute top-0 h-[3px] w-9 rounded-b-full bg-primary" />}
+                <n.icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.2 : 1.8} />
+                <span className="max-w-full truncate">{n.short}</span>
               </Link>
             );
           })}
           <Button
             variant="ghost"
             onClick={() => setMobileOpen(true)}
-            className={`h-auto min-h-[60px] rounded-none flex-col items-center justify-center gap-1 text-[.68rem] ${active && !BOTTOM.includes(active.to as never) ? "font-bold text-primary" : "text-muted-foreground"}`}
+            className={`relative h-auto min-h-[62px] flex-auto rounded-none flex-col items-center justify-center gap-1 px-1 text-[.68rem] leading-none tracking-tight shadow-none ${active && !BOTTOM.includes(active.to as never) ? "font-semibold text-primary" : "font-medium text-muted-foreground"}`}
             aria-label="Abrir todos os módulos"
           >
-            <LayoutGrid className="h-5 w-5" />
+            {active && !BOTTOM.includes(active.to as never) && (
+              <span className="absolute top-0 h-[3px] w-9 rounded-b-full bg-primary" />
+            )}
+            <LayoutGrid className="h-[22px] w-[22px]" strokeWidth={1.8} />
             Mais
           </Button>
         </nav>

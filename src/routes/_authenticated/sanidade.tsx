@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { todayISO, fmtDate, addDaysISO } from "@/lib/farm";
 import { BOOK_SOURCE, DISEASE_DOMAINS, MONITORING_TYPES, CLINICAL_INDICATORS, HERD_VISIT_AREAS, SAMPLE_WORKFLOW, BOOK_REFERENCES } from "@/lib/farm/manual-sanitario";
 import { friendlyError } from "@/lib/errors";
+import { doseNotes, NextDoseFields, useDosePlanner } from "@/components/farm/NextDose";
+import { latestApplications, readDoseNote, type DoseRecord } from "@/lib/farm/vaccine-doses";
 
 const db = supabase as any;
 const inputCls = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
@@ -93,20 +95,162 @@ function NewSample({events,onDone}:{events:any[];onDone:()=>void}) {
  </form>}</FormDialog>;
 }
 
-function NewVaccine({pens,onDone}:{pens:any[];onDone:()=>void}) {
- const [busy,setBusy]=useState(false);
- return <FormDialog trigger={<Button><Plus className="mr-2 h-4 w-4"/>Registrar vacina</Button>} title="Registro de vacinação">{close=><form className="space-y-4" onSubmit={async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);await insertRow("vaccination_records",{vaccine_name:value(fd,"vaccine"),target_group:value(fd,"group"),pen_id:optional(fd,"pen_id"),vaccination_date:value(fd,"date"),next_due_date:optional(fd,"next_due"),animals_planned:number(fd,"planned"),animals_vaccinated:number(fd,"vaccinated"),manufacturer:optional(fd,"manufacturer"),batch:optional(fd,"batch"),expiry_date:optional(fd,"expiry"),route:optional(fd,"route"),protocol_reference:optional(fd,"protocol"),veterinarian:optional(fd,"veterinarian"),responsible:optional(fd,"responsible"),notes:optional(fd,"notes")},close,onDone,setBusy);}}>
-  <p className="text-xs leading-5 text-muted-foreground">Registre o protocolo definido pelo veterinário e siga a bula do produto. O sistema não cria calendário nem dose padrão automaticamente.</p>
-  <Field label="Vacina/produto"><Input name="vaccine" required/></Field>
-  <FieldGrid><Field label="Grupo ou fase"><select name="group" className={selectCls}>{PHASES.map(x=><option key={x}>{x}</option>)}</select></Field><Field label="Baia (opcional)"><select name="pen_id" className={selectCls}><option value="">Não vinculada</option>{pens.map((p:any)=><option key={p.id} value={p.id}>{p.code}</option>)}</select></Field></FieldGrid>
-  <FieldGrid><Field label="Data aplicada"><Input name="date" type="date" defaultValue={todayISO()} required/></Field><Field label="Próxima dose/revisão"><Input name="next_due" type="date"/></Field></FieldGrid>
-  <FieldGrid cols={3}><Field label="Planejados"><Input name="planned" type="number" min="0" defaultValue="0"/></Field><Field label="Vacinados"><Input name="vaccinated" type="number" min="0" defaultValue="0"/></Field><Field label="Via (conforme bula)"><Input name="route"/></Field></FieldGrid>
-  <FieldGrid><Field label="Fabricante"><Input name="manufacturer"/></Field><Field label="Lote"><Input name="batch"/></Field></FieldGrid>
-  <FieldGrid><Field label="Validade"><Input name="expiry" type="date"/></Field><Field label="Protocolo/referência"><Input name="protocol" placeholder="Protocolo veterinário"/></Field></FieldGrid>
-  <FieldGrid><Field label="Veterinário responsável"><Input name="veterinarian"/></Field><Field label="Aplicador"><Input name="responsible"/></Field></FieldGrid>
-  <Field label="Observações"><Textarea name="notes"/></Field>
-  <SubmitRow busy={busy} label="Salvar vacinação"/>
- </form>}</FormDialog>;
+function NewVaccine({ pens, onDone }: { pens: any[]; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const doses = useDosePlanner();
+  const [vaccine, setVaccine] = useState("");
+  const [group, setGroup] = useState<string>(PHASES[0] ?? "Gestação");
+  const [applied, setApplied] = useState(todayISO());
+  const [chosen, setChosen] = useState<string | null>(null);
+  const plan = doses.plan({ target: "grupo", group, vaccine, applied, chosen });
+  return (
+    <FormDialog
+      trigger={
+        <Button>
+          <Plus className="mr-2 h-4 w-4" />
+          Registrar vacina
+        </Button>
+      }
+      title="Registro de vacinação"
+    >
+      {(close) => (
+        <form
+          className="space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            const next = optional(fd, "next_due");
+            if (next && next <= value(fd, "date")) {
+              toast.error("A próxima dose deve ser depois da aplicação.");
+              return;
+            }
+            await insertRow(
+              "vaccination_records",
+              {
+                vaccine_name: value(fd, "vaccine"),
+                target_group: value(fd, "group"),
+                pen_id: optional(fd, "pen_id"),
+                vaccination_date: value(fd, "date"),
+                next_due_date: next,
+                animals_planned: number(fd, "planned"),
+                animals_vaccinated: number(fd, "vaccinated"),
+                manufacturer: optional(fd, "manufacturer"),
+                batch: optional(fd, "batch"),
+                expiry_date: optional(fd, "expiry"),
+                route: optional(fd, "route"),
+                protocol_reference: optional(fd, "protocol"),
+                veterinarian: optional(fd, "veterinarian"),
+                responsible: optional(fd, "responsible"),
+                notes: doseNotes(optional(fd, "notes"), plan, next),
+              },
+              close,
+              onDone,
+              setBusy,
+            );
+          }}
+        >
+          <p className="text-xs leading-5 text-muted-foreground">
+            Registre a aplicação feita e siga a bula do produto. A próxima dose vem do protocolo do
+            veterinário ou do mesmo intervalo já usado nesta vacina: confira e ajuste se precisar.
+          </p>
+          <Field label="Vacina/produto">
+            <Input
+              name="vaccine"
+              required
+              list="group-vaccine-names"
+              value={vaccine}
+              onChange={(e) => setVaccine(e.target.value)}
+            />
+            <datalist id="group-vaccine-names">
+              {doses.names.map((n) => (
+                <option key={n} value={n} />
+              ))}
+            </datalist>
+          </Field>
+          <FieldGrid>
+            <Field label="Grupo ou fase">
+              <select
+                name="group"
+                className={selectCls}
+                value={group}
+                onChange={(e) => setGroup(e.target.value)}
+              >
+                {PHASES.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Baia (opcional)">
+              <select name="pen_id" className={selectCls}>
+                <option value="">Não vinculada</option>
+                {pens.map((p: any) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </FieldGrid>
+          <Field label="Data aplicada">
+            <Input
+              name="date"
+              type="date"
+              value={applied}
+              max={todayISO()}
+              onChange={(e) => setApplied(e.target.value)}
+              required
+            />
+          </Field>
+          <NextDoseFields
+            plan={plan}
+            applied={applied}
+            loading={doses.loading}
+            onChoose={setChosen}
+            name="next_due"
+          />
+          <FieldGrid cols={3}>
+            <Field label="Planejados">
+              <Input name="planned" type="number" min="0" defaultValue="0" />
+            </Field>
+            <Field label="Vacinados">
+              <Input name="vaccinated" type="number" min="0" defaultValue="0" />
+            </Field>
+            <Field label="Via (conforme bula)">
+              <Input name="route" />
+            </Field>
+          </FieldGrid>
+          <FieldGrid>
+            <Field label="Fabricante">
+              <Input name="manufacturer" />
+            </Field>
+            <Field label="Lote">
+              <Input name="batch" />
+            </Field>
+          </FieldGrid>
+          <FieldGrid>
+            <Field label="Validade">
+              <Input name="expiry" type="date" />
+            </Field>
+            <Field label="Protocolo/referência">
+              <Input name="protocol" placeholder="Protocolo veterinário" />
+            </Field>
+          </FieldGrid>
+          <FieldGrid>
+            <Field label="Veterinário responsável">
+              <Input name="veterinarian" />
+            </Field>
+            <Field label="Aplicador">
+              <Input name="responsible" />
+            </Field>
+          </FieldGrid>
+          <Field label="Observações">
+            <Textarea name="notes" />
+          </Field>
+          <SubmitRow busy={busy} label="Salvar vacinação" />
+        </form>
+      )}
+    </FormDialog>
+  );
 }
 
 function NewMedication({events,onDone}:{events:any[];onDone:()=>void}) {
@@ -175,7 +319,8 @@ function Sanidade() {
  const E=events.data??[], S=samples.data??[], V=vaccines.data??[], M=medications.data??[], R=monitoring.data??[], C=checks.data??[], T=visits.data??[], P=pens.data??[];
  const today=todayISO();
  const openEvents=E.filter((x:any)=>x.status!=="encerrado");
- const dueVaccines=V.filter((x:any)=>x.next_due_date&&x.next_due_date<=addDaysISO(today,30));
+ // Só a última aplicação de cada vacina em cada animal/grupo vale: datas antigas já foram cumpridas.
+ const dueVaccines=latestApplications(V as DoseRecord[]).filter((x)=>x.next_due_date&&x.next_due_date<=addDaysISO(today,30)).sort((a,b)=>String(a.next_due_date).localeCompare(String(b.next_due_date))) as any[];
  const withdrawalActive=M.filter((x:any)=>x.administration_end&&today<addDaysISO(x.administration_end,Number(x.withdrawal_days||0)+1));
  const dataError=[events,samples,vaccines,medications,monitoring,checks,visits,pens].find(q=>q.error)?.error as Error|undefined;
  const tabs=[["resumo","Visão geral"],["ocorrencias","Ocorrências"],["monitoramento","Monitoramento"],["amostras","Amostras e exames"],["calendario","Calendário sanitário"],["vacinas","Vacinação"],["medicamentos","Medicamentos"],["biosseguranca","Biossegurança e visitas"],["guia","Guia do livro"]];
@@ -193,7 +338,7 @@ function Sanidade() {
   {(events.isLoading||samples.isLoading||vaccines.isLoading||medications.isLoading||monitoring.isLoading||checks.isLoading||visits.isLoading||pens.isLoading)?<div className="panel p-8 text-center text-sm text-muted-foreground">Carregando histórico sanitário...</div>:<>
    {tab==="resumo"&&<div className="grid gap-4 xl:grid-cols-2">
     <Card><div className="flex items-center justify-between"><h3 className="font-bold">Ocorrências que precisam de acompanhamento</h3><Status tone={openEvents.length?"amber":"green"}>{openEvents.length} abertas</Status></div>{openEvents.length===0?<Empty>Nenhuma ocorrência em aberto.</Empty>:<div className="mt-3 space-y-2">{openEvents.slice(0,6).map((x:any)=><EventRow key={x.id} x={x}/>)}</div>}</Card>
-    <Card><div className="flex items-center justify-between"><h3 className="font-bold">Próximas vacinações/revisões</h3><Status tone={dueVaccines.length?"amber":"green"}>{dueVaccines.length} próximas</Status></div>{dueVaccines.length===0?<Empty>Nenhuma data de reforço registrada para os próximos 30 dias.</Empty>:<div className="mt-3 space-y-2">{dueVaccines.slice(0,6).map((x:any)=><div key={x.id} className="rounded-xl bg-muted/50 p-3"><div className="flex justify-between gap-2"><b className="text-sm">{x.vaccine_name}</b><span className="text-xs font-semibold">{fmtDate(x.next_due_date)}</span></div><p className="mt-1 text-xs text-muted-foreground">{x.target_group} · {x.animals_vaccinated} animais registrados</p></div>)}</div>}</Card>
+    <Card><div className="flex items-center justify-between"><h3 className="font-bold">Próximas vacinações/revisões</h3><Status tone={dueVaccines.length?"amber":"green"}>{dueVaccines.length} próximas</Status></div>{dueVaccines.length===0?<Empty>Nenhuma data de reforço registrada para os próximos 30 dias.</Empty>:<div className="mt-3 space-y-2">{dueVaccines.slice(0,6).map((x:any)=><div key={x.id} className="rounded-xl bg-muted/50 p-3"><div className="flex justify-between gap-2"><b className="text-sm">{x.vaccine_name}{readDoseNote(x.notes)?.next?` · ${readDoseNote(x.notes)?.next}`:""}</b><span className={`text-xs font-semibold ${x.next_due_date<today?"text-destructive":""}`}>{x.next_due_date<today?"Atrasada · ":""}{fmtDate(x.next_due_date)}</span></div><p className="mt-1 text-xs text-muted-foreground">{x.target_group} · {x.animals_vaccinated} animais registrados</p></div>)}</div>}</Card>
     <Card><h3 className="font-bold">Últimos monitoramentos</h3>{R.length===0?<Empty>Nenhuma medição registrada.</Empty>:<div className="mt-3 space-y-2">{R.slice(0,5).map((x:any)=><MonitoringRow key={x.id} x={x}/>)}</div>}</Card>
     <Card><h3 className="font-bold">Últimas verificações de biossegurança</h3>{C.length===0?<Empty>Nenhuma verificação cadastrada.</Empty>:<div className="mt-3 space-y-2">{C.slice(0,5).map((x:any)=><CheckRow key={x.id} x={x}/>)}</div>}</Card>
    </div>}
@@ -201,7 +346,7 @@ function Sanidade() {
    {tab==="monitoramento"&&<section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">Monitoramento sanitário e clínico</h3><p className="text-xs text-muted-foreground">Acompanhe indicadores com critérios e horários padronizados.</p></div><NewMonitoring pens={P} onDone={refresh}/></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{MONITORING_TYPES.map(x=><Card key={x.id}><p className="font-bold">{x.title}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{x.description}</p></Card>)}</div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{CLINICAL_INDICATORS.map(x=><Card key={x.id}><p className="font-semibold">{x.title}</p><p className="mt-1 text-xs text-primary">{x.unit}</p><p className="mt-2 text-xs leading-5 text-muted-foreground">{x.note}</p></Card>)}</div>{R.length===0?<Empty>Nenhuma medição lançada.</Empty>:<div className="space-y-2">{R.map((x:any)=><MonitoringRow key={x.id} x={x}/>)}</div>}</section>}
    {tab==="amostras"&&<section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">Coleta, envio e resultado de exames</h3><p className="text-xs text-muted-foreground">Mantenha rastreabilidade da amostra desde a identificação até a interpretação.</p></div><NewSample events={E} onDone={refresh}/></div><div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-950">O material, recipiente, conservação, transporte e exame dependem da suspeita e do laboratório. Confirme essas etapas com o veterinário antes da coleta.</div>{S.length===0?<Empty>Nenhuma amostra cadastrada.</Empty>:S.map((x:any)=><Card key={x.id}><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-bold uppercase text-primary">{x.sample_type} · {fmtDate(x.sample_date)}</p><h4 className="mt-1 font-semibold">{x.sample_origin||"Origem não informada"}</h4></div><Status tone={x.result_status==="concluido"?"green":x.result_status==="inconclusivo"?"amber":"blue"}>{({pendente:"Pendente",em_analise:"Em análise",concluido:"Concluído",inconclusivo:"Inconclusivo"} as any)[x.result_status]}</Status></div><p className="mt-2 text-xs text-muted-foreground">{x.laboratory||"Laboratório não informado"} · {x.requested_tests||"Exame não especificado"}</p>{x.storage_condition&&<p className="mt-1 text-xs">Conservação: {x.storage_condition}</p>}{x.result_summary&&<p className="mt-3 whitespace-pre-wrap border-t pt-3 text-sm">{x.result_summary}</p>}</Card>)}</section>}
    {tab==="calendario"&&<ReferenceHealthCalendar/>}
-   {tab==="vacinas"&&<section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">Livro de vacinação</h3><p className="text-xs text-muted-foreground">Produto, lote, validade, grupo, quantidade aplicada, responsável e reforço.</p></div><NewVaccine pens={P} onDone={refresh}/></div>{V.length===0?<Empty>Nenhuma vacinação registrada.</Empty>:V.map((x:any)=><Card key={x.id}><div className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="font-semibold">{x.vaccine_name}</h4><p className="text-xs text-muted-foreground">{x.target_group} · {fmtDate(x.vaccination_date)}</p></div>{x.next_due_date&&<Status tone={x.next_due_date<=addDaysISO(today,30)?"amber":"green"}>{x.next_due_date<=today?"Data vencida":`Próxima: ${fmtDate(x.next_due_date)}`}</Status>}</div><div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><Mini label="Aplicados" value={x.animals_vaccinated}/><Mini label="Planejados" value={x.animals_planned}/><Mini label="Lote" value={x.batch||"—"}/><Mini label="Validade" value={fmtDate(x.expiry_date)}/></div><p className="mt-2 text-xs text-muted-foreground">Veterinário: {x.veterinarian||"Não informado"} · Aplicador: {x.responsible||"Não informado"}</p></Card>)}</section>}
+   {tab==="vacinas"&&<section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">Livro de vacinação</h3><p className="text-xs text-muted-foreground">Produto, lote, validade, grupo, quantidade aplicada, responsável e reforço.</p></div><NewVaccine pens={P} onDone={refresh}/></div>{V.length===0?<Empty>Nenhuma vacinação registrada.</Empty>:V.map((x:any)=><Card key={x.id}><div className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="font-semibold">{x.vaccine_name}{readDoseNote(x.notes)?<span className="ml-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[.68rem] font-semibold text-primary">{readDoseNote(x.notes)?.label}</span>:null}</h4><p className="text-xs text-muted-foreground">{x.target_group} · {fmtDate(x.vaccination_date)}</p></div>{x.next_due_date&&<Status tone={x.next_due_date<=addDaysISO(today,30)?"amber":"green"}>{x.next_due_date<=today?"Data vencida":`Próxima: ${fmtDate(x.next_due_date)}`}</Status>}</div><div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><Mini label="Aplicados" value={x.animals_vaccinated}/><Mini label="Planejados" value={x.animals_planned}/><Mini label="Lote" value={x.batch||"—"}/><Mini label="Validade" value={fmtDate(x.expiry_date)}/></div><p className="mt-2 text-xs text-muted-foreground">Veterinário: {x.veterinarian||"Não informado"} · Aplicador: {x.responsible||"Não informado"}</p></Card>)}</section>}
    {tab==="medicamentos"&&<section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">Registro de medicamentos e carência</h3><p className="text-xs text-muted-foreground">Documente a prescrição, administração, lote e prazo de carência antes do envio ao abate.</p></div><NewMedication events={E} onDone={refresh}/></div>{M.length===0?<Empty>Nenhum medicamento registrado.</Empty>:M.map((x:any)=><Card key={x.id}><div className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="font-semibold">{x.product_name}</h4><p className="text-xs text-muted-foreground">{x.active_ingredient||"Princípio ativo não informado"} · {fmtDate(x.administration_start)}</p></div>{x.is_antimicrobial?<Status tone="amber">Antimicrobiano</Status>:<Status>Registro</Status>}</div><div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><Mini label="Animais" value={x.animals_treated}/><Mini label="Dose prescrita" value={x.dose_as_prescribed||"—"}/><Mini label="Fim" value={fmtDate(x.administration_end)}/><Mini label="Carência" value={`${x.withdrawal_days} dias`}/></div><p className="mt-2 text-xs text-muted-foreground">Veterinário: {x.veterinarian||"—"} · Prescrição: {x.prescription_reference||"—"} · Responsável: {x.responsible||"—"}</p>{x.administration_end&&<p className="mt-1 text-xs font-semibold">Data calculada para fim da carência: {fmtDate(addDaysISO(x.administration_end,Number(x.withdrawal_days||0)))}</p>}</Card>)}</section>}
    {tab==="biosseguranca"&&<div className="grid gap-4 xl:grid-cols-2"><Card><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">Checklist de biossegurança</h3><p className="text-xs text-muted-foreground">Entrada, quarentena, água, ração, limpeza, pragas e resíduos.</p></div><NewBiosecurityCheck onDone={refresh}/></div>{C.length===0?<Empty>Nenhuma verificação lançada.</Empty>:<div className="mt-3 space-y-2">{C.map((x:any)=><CheckRow key={x.id} x={x}/>)}</div>}</Card><Card><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">Visitas técnicas</h3><p className="text-xs text-muted-foreground">Histórico, achados, recomendações e retorno.</p></div><NewVisit onDone={refresh}/></div>{T.length===0?<Empty>Nenhuma visita técnica registrada.</Empty>:<div className="mt-3 space-y-2">{T.map((x:any)=><div key={x.id} className="rounded-xl bg-muted/50 p-3"><div className="flex justify-between gap-2"><b className="text-sm">{x.visitor_name}</b><span className="text-xs text-muted-foreground">{fmtDate(x.visit_date)}</span></div><p className="text-xs text-muted-foreground">{x.visitor_role||"Visita técnica"} · {x.sectors_reviewed||"Setores não informados"}</p>{x.findings&&<p className="mt-2 whitespace-pre-wrap text-sm">{x.findings}</p>}{x.recommendations&&<p className="mt-2 whitespace-pre-wrap border-t pt-2 text-xs">Recomendações: {x.recommendations}</p>}{x.return_date&&<p className="mt-2 text-xs font-semibold">Retorno: {fmtDate(x.return_date)}</p>}</div>)}</div>}</Card></div>}
    {tab==="guia"&&<div className="space-y-4">

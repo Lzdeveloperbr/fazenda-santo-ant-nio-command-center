@@ -57,6 +57,9 @@ import { WeighSow } from "@/components/farm/WeighSow";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { friendlyError } from "@/lib/errors";
 import { SuisengSchedule } from "@/components/farm/SuisengSchedule";
+import { DoseBoard } from "@/components/farm/DoseBoard";
+import { doseNotes, NextDoseFields, useDosePlanner } from "@/components/farm/NextDose";
+import type { DosePlan } from "@/lib/farm/vaccine-doses";
 
 export const Route = createFileRoute("/_authenticated/vacinas")({
   head: () => ({
@@ -101,7 +104,7 @@ function MapaVacinas() {
   const [q, setQ] = useState("");
   const [only, setOnly] = useState<"todas" | "pendentes" | "sem_peso">("todas");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [tab, setTab] = useState("vacinas");
+  const [tab, setTab] = useState("doses");
   const activeSows = useMemo(
     () => (sows.data ?? []).filter((x) => isActiveSowStatus(x.status)),
     [sows.data],
@@ -224,6 +227,7 @@ function MapaVacinas() {
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="no-print max-w-full justify-start overflow-x-auto">
+          <TabsTrigger value="doses">Próximas doses</TabsTrigger>
           <TabsTrigger value="vacinas">Matrizes</TabsTrigger>
           <TabsTrigger value="leitegadas">Leitegadas</TabsTrigger>
           {perms?.canWrite && <TabsTrigger value="pesagem">Pesagem em lote</TabsTrigger>}
@@ -243,6 +247,9 @@ function MapaVacinas() {
             <CompleteRecords sows={activeSows} />
           </TabsContent>
         )}
+        <TabsContent value="doses" className="mt-4">
+          <DoseBoard />
+        </TabsContent>
         <TabsContent value="leitegadas" className="mt-4">
           <LitterCareMap />
         </TabsContent>
@@ -618,14 +625,32 @@ function BatchVaccination({
   onDone: () => void;
 }) {
   const saveBatch = useOfflineBatch();
+  const doses = useDosePlanner();
   const [busy, setBusy] = useState(false);
   const [colKey, setColKey] = useState(cols[0]?.key ?? "novo");
   const [date, setDate] = useState(todayISO());
+  const [customName, setCustomName] = useState("");
+  // Dose escolhida para todas; sem escolha, cada porca recebe a dose que a conta indica.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [sameNext, setSameNext] = useState("");
+  const [oneNext, setOneNext] = useState("");
   const col = cols.find((c) => c.key === colKey);
+  const vaccine = col ? col.name : customName.trim();
+  const plans = sows.map((s) => ({
+    sow: s,
+    plan: doses.plan({ target: "matriz", sowId: s.id, vaccine, applied: date, chosen }),
+  }));
+  const single = plans.length === 1 ? plans[0] : undefined;
+  const options = [...new Set(plans.flatMap((x) => x.plan.options))];
+  const warns = [...new Set(plans.map((x) => x.plan.warn).filter((w): w is string => !!w))];
+  const nextFor = (p: DosePlan) => {
+    const d = single ? oneNext : sameNext || p.next?.date || "";
+    return d && d > date ? d : null;
+  };
   async function save(e: FormEvent<HTMLFormElement>, close: () => void) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const name = col ? col.name : String(fd.get("name") ?? "").trim();
+    const name = vaccine;
     if (name.length < 2) {
       toast.error("Informe o nome da vacina.");
       return;
@@ -634,37 +659,40 @@ function BatchVaccination({
       toast.error("A data da vacinação não pode ser futura.");
       return;
     }
-    const next = String(fd.get("next") ?? "") || null;
-    if (next && next <= date) {
+    const typed = single ? oneNext : sameNext;
+    if (typed && typed <= date) {
       toast.error("A próxima dose deve ser depois da aplicação.");
       return;
     }
     const t = (k: string) => String(fd.get(k) ?? "").trim() || null;
     setBusy(true);
     const out = await saveBatch(
-      sows.map((s) => ({
-        kind: "insert" as const,
-        table: "vaccination_records" as const,
-        label: `Vacina ${name} na ${s.ear_tag}`,
-        payload: {
-          animal_scope: "matriz",
-          sow_id: s.id,
-          target_group: "Matriz",
-          vaccine_name: name,
-          vaccination_date: date,
-          next_due_date: next,
-          animals_planned: 1,
-          animals_vaccinated: 1,
-          manufacturer: t("manufacturer"),
-          batch: t("batch"),
-          expiry_date: t("expiry"),
-          route: t("route"),
-          protocol_reference: col?.protocolId ? col.name : null,
-          veterinarian: t("vet"),
-          responsible: t("responsible"),
-          notes: t("notes"),
-        },
-      })),
+      plans.map(({ sow: s, plan }) => {
+        const next = nextFor(plan);
+        return {
+          kind: "insert" as const,
+          table: "vaccination_records" as const,
+          label: `Vacina ${name} (${plan.label}) na ${s.ear_tag}`,
+          payload: {
+            animal_scope: "matriz",
+            sow_id: s.id,
+            target_group: "Matriz",
+            vaccine_name: name,
+            vaccination_date: date,
+            next_due_date: next,
+            animals_planned: 1,
+            animals_vaccinated: 1,
+            manufacturer: t("manufacturer"),
+            batch: t("batch"),
+            expiry_date: t("expiry"),
+            route: t("route"),
+            protocol_reference: col?.protocolId ? col.name : null,
+            veterinarian: t("vet"),
+            responsible: t("responsible"),
+            notes: doseNotes(t("notes"), plan, next),
+          },
+        };
+      }),
     );
     setBusy(false);
     if (out.state === "erro") {
@@ -711,7 +739,12 @@ function BatchVaccination({
           </Field>
           {!col && (
             <Field label="Nome da vacina *">
-              <Input name="name" required />
+              <Input
+                name="name"
+                required
+                value={customName}
+                onChange={(e) => setCustomName(e.target.value)}
+              />
             </Field>
           )}
           {col?.doseInstructions && (
@@ -719,26 +752,37 @@ function BatchVaccination({
               <b>Protocolo{col.validated ? " validado" : ""}:</b> {col.doseInstructions}
             </p>
           )}
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Data da aplicação *">
-              <Input
-                type="date"
-                value={date}
-                max={todayISO()}
-                onChange={(e) => setDate(e.target.value)}
-                className="h-11"
-              />
-            </Field>
-            <Field label="Próxima dose">
-              <Input
-                key={`${colKey}-${date}`}
-                name="next"
-                type="date"
-                className="h-11"
-                defaultValue={col?.repeatEvery && date ? addDays(date, col.repeatEvery) : ""}
-              />
-            </Field>
-          </div>
+          <Field label="Data da aplicação *">
+            <Input
+              type="date"
+              value={date}
+              max={todayISO()}
+              onChange={(e) => setDate(e.target.value)}
+              className="h-11"
+            />
+          </Field>
+          {single ? (
+            <NextDoseFields
+              plan={single.plan}
+              applied={date}
+              loading={doses.loading}
+              onChoose={(o) => setChosen(o)}
+              onDate={setOneNext}
+            />
+          ) : (
+            <BatchDosePreview
+              plans={plans}
+              options={options}
+              chosen={chosen}
+              onChoose={setChosen}
+              date={date}
+              sameNext={sameNext}
+              onSameNext={setSameNext}
+              nextFor={nextFor}
+              warns={warns}
+              loading={doses.loading}
+            />
+          )}
           <div className="grid grid-cols-2 gap-3">
             <Field label="Fabricante">
               <Input name="manufacturer" />
@@ -773,5 +817,114 @@ function BatchVaccination({
         </form>
       )}
     </FormDialog>
+  );
+}
+
+/** Lista da dose de cada porca no lote, com a próxima data calculada (ou a mesma para todas). */
+function BatchDosePreview({
+  plans,
+  options,
+  chosen,
+  onChoose,
+  date,
+  sameNext,
+  onSameNext,
+  nextFor,
+  warns,
+  loading,
+}: {
+  plans: { sow: Sow; plan: DosePlan }[];
+  options: string[];
+  chosen: string | null;
+  onChoose: (label: string | null) => void;
+  date: string;
+  sameNext: string;
+  onSameNext: (d: string) => void;
+  nextFor: (p: DosePlan) => string | null;
+  warns: string[];
+  loading: boolean;
+}) {
+  const chip = (on: boolean) =>
+    `min-h-10 rounded-full border px-3 text-sm font-semibold transition ${
+      on
+        ? "border-primary bg-primary text-primary-foreground"
+        : "border-border bg-card text-foreground hover:bg-muted"
+    }`;
+  return (
+    <fieldset className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3">
+      <legend className="sr-only">Dose de cada matriz</legend>
+      <div>
+        <p className="text-xs font-bold">Qual dose é esta?</p>
+        <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Dose aplicada">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={chosen === null}
+            onClick={() => onChoose(null)}
+            className={chip(chosen === null)}
+          >
+            Automática
+          </button>
+          {options.map((o) => (
+            <button
+              key={o}
+              type="button"
+              role="radio"
+              aria-checked={chosen === o}
+              onClick={() => onChoose(o)}
+              className={chip(chosen === o)}
+            >
+              {o}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-[.7rem] text-muted-foreground">
+          Automática: o app vê as vacinas já registradas de cada porca.
+        </p>
+      </div>
+      <ul className="divide-y divide-border/70 overflow-hidden rounded-lg border border-border bg-card text-sm">
+        {plans.map(({ sow, plan }) => {
+          const next = nextFor(plan);
+          return (
+            <li key={sow.id} className="flex items-center justify-between gap-2 px-3 py-2">
+              <span className="min-w-0">
+                <b className="font-mono">{sow.ear_tag}</b> · {plan.label}
+              </span>
+              <span className="shrink-0 text-right text-xs">
+                {next ? (
+                  <>
+                    <span className="text-muted-foreground">{plan.next?.label ?? "Próxima"} </span>
+                    <b>{fmtDate(next)}</b>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">
+                    {loading ? "calculando…" : "sem próxima dose"}
+                  </span>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <label className="block text-xs font-bold">
+        Mesma data da próxima dose para todas (opcional)
+        <Input
+          type="date"
+          value={sameNext}
+          min={date ? addDays(date, 1) : undefined}
+          onChange={(e) => onSameNext(e.target.value)}
+          className="mt-1 h-11"
+        />
+      </label>
+      {plans[0] && !sameNext && (
+        <p className="text-xs text-muted-foreground">{plans[0].plan.basis}</p>
+      )}
+      {warns.map((w) => (
+        <p key={w} className="flex items-start gap-1.5 rounded-lg bg-warn/10 p-2 text-xs">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
+          {w}
+        </p>
+      ))}
+    </fieldset>
   );
 }

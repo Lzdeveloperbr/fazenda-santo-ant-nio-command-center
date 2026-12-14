@@ -4,9 +4,9 @@ import { Button } from "@/components/ui/button";
 
 /** Dialog wrapping a form; children receives a close() callback. */
 export function FormDialog({
-  trigger, title, children,
-}: { trigger: ReactNode; title: string; children: (close: () => void) => ReactNode }) {
-  const [open, setOpen] = useState(false);
+  trigger, title, children, defaultOpen = false,
+}: { trigger: ReactNode; title: string; children: (close: () => void) => ReactNode; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>

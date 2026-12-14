@@ -25,6 +25,7 @@ import {
   type PigletVaccineConfig,
 } from "@/lib/farm/piglet-vaccine";
 import { canRecordScheduledAction } from "@/lib/farm/schedule-safety";
+import { doseNotes, useDosePlanner } from "@/components/farm/NextDose";
 
 /**
  * Tela inicial: porcas com leitões de 7 a 10 dias (ou a faixa escolhida) que ainda não
@@ -41,6 +42,7 @@ export function PigletVaccineCard() {
   const sows = useQuery(sowsQuery);
   const health = useQuery({ ...litterHealthQuery, retry: false });
   const protos = useQuery({ ...healthProtocolsQuery, retry: false });
+  const doses = useDosePlanner();
   const [cfg, setCfg] = useState<PigletVaccineConfig>(DEFAULT_PIGLET_VACCINE);
   const [busy, setBusy] = useState<string | null>(null);
   const [edit, setEdit] = useState(false);
@@ -75,6 +77,15 @@ export function PigletVaccineCard() {
     let fail: string | null = null;
     for (const { litter } of list) {
       const n = livePiglets(litter);
+      // 2ª dose / reforço pelo protocolo (ou pelo intervalo já usado), como nos outros registros.
+      const plan = doses.plan({
+        target: "leitegada",
+        sowId: litter.sow_id,
+        litterId: litter.id,
+        vaccine: cfg.name,
+        applied: today,
+      });
+      const next = plan.next?.date && plan.next.date > today ? plan.next.date : null;
       const { error } = await supabase.from("vaccination_records").insert({
         animal_scope: "leitegada",
         sow_id: litter.sow_id,
@@ -82,10 +93,15 @@ export function PigletVaccineCard() {
         target_group: "Leitegada",
         vaccine_name: cfg.name,
         vaccination_date: today,
+        next_due_date: next,
         animals_planned: n,
         animals_vaccinated: n,
         protocol_reference: cfg.name,
-        notes: `Leitões com ${cfg.from} a ${cfg.to} dias · marcado na tela inicial.`,
+        notes: doseNotes(
+          `Leitões com ${cfg.from} a ${cfg.to} dias · marcado na tela inicial.`,
+          plan,
+          next,
+        ),
       });
       if (error) {
         fail = `${tag(litter.sow_id)}: ${friendlyError(error)}`;
@@ -101,10 +117,10 @@ export function PigletVaccineCard() {
 
   const total = due.reduce((t, r) => t + livePiglets(r.litter), 0);
   return (
-    <section className="border-t py-4">
+    <section className="panel p-4 sm:p-5">
       <div className="flex items-start justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-bold">
-          <Syringe className="h-5 w-5 text-petrol" />
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <Syringe className="h-5 w-5 text-primary" strokeWidth={1.8} />
           {allowed ? "Vacinar os leitões" : "Conferir vacinação"} ({cfg.from} a {cfg.to} dias)
         </h2>
         <Button variant="ghost" size="icon"

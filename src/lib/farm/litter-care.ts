@@ -7,11 +7,19 @@ import { norm } from "./vaccine-map";
 
 export type LitterColumn = {
   id: string;
+  /** Nome usado no registro (produto ou nome do protocolo). */
   name: string;
+  /** Nome na tela: com a dose quando a vacina tem mais de uma ("Myco · 2ª dose"). */
+  label: string;
   kind: string;
   offset: number;
   doseInstructions: string | null;
   validated: boolean;
+  /** Posição da dose no esquema da vacina (0 = 1ª) e quantas doses ele tem. */
+  rank: number;
+  doses: number;
+  /** Nomes que contam como esta vacina (todas as doses do mesmo produto). */
+  names: string[];
 };
 export type LitterState = "feito" | "parcial" | "atrasada" | "hoje" | "programada";
 export type LitterCell = {
@@ -42,20 +50,35 @@ const addDays = (iso: string, d: number) =>
   new Date(Date.parse(`${iso}T12:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10);
 
 export function litterColumns(protocols: Proto[]): LitterColumn[] {
-  return protocols
+  const list = protocols
     .filter(
       (p) =>
         p.active && p.target === "leitegada" && (p.anchor === "parto" || p.anchor === "nascimento"),
     )
-    .sort((a, b) => a.offset_days - b.offset_days || a.name.localeCompare(b.name, "pt-BR"))
-    .map((p) => ({
+    .sort((a, b) => a.offset_days - b.offset_days || a.name.localeCompare(b.name, "pt-BR"));
+  // Vacinas do mesmo produto formam um esquema: 1ª dose, 2ª dose…
+  const key = (p: Proto) => `${p.kind}|${norm(p.product?.trim() || p.name)}`;
+  const series = new Map<string, Proto[]>();
+  for (const p of list) series.set(key(p), [...(series.get(key(p)) ?? []), p]);
+  return list.map((p) => {
+    const group = p.kind === "vacina" ? (series.get(key(p)) ?? [p]) : [p];
+    const rank = group.indexOf(p);
+    const name = p.product?.trim() || p.name;
+    return {
       id: p.id,
-      name: p.product?.trim() || p.name,
+      name,
+      label: group.length > 1 ? `${name} · ${rank + 1}ª dose` : name,
       kind: p.kind,
       offset: p.offset_days,
       doseInstructions: p.dose_instructions,
       validated: !!p.validated_at,
-    }));
+      rank,
+      doses: group.length,
+      names: [
+        ...new Set(group.flatMap((x) => [x.name, x.product]).filter((x): x is string => !!x)),
+      ],
+    };
+  });
 }
 
 /** Ferro já aplicado na leitegada: produto com "ferr" no nome (ferro, Ferron…) registrado
@@ -93,22 +116,27 @@ export function litterCell(
   today: string,
 ): LitterCell {
   const due = addDays(litter.farrowing_date, col.offset);
+  const accept = new Set([...protoNames, ...(col.names ?? []).map(norm)]);
+  // Uma aplicação por dia; a dose N do esquema está feita quando há N aplicações.
   const dates = [
-    ...d.vacs
-      .filter((v) => v.litter_id === litter.id && protoNames.has(norm(v.vaccine_name)))
-      .map((v) => v.vaccination_date),
-    ...d.meds
-      .filter((m) => m.litter_id === litter.id && protoNames.has(norm(m.product_name)))
-      .map((m) => m.administration_start),
-  ]
-    .filter((x) => x >= litter.farrowing_date)
-    .sort();
+    ...new Set(
+      [
+        ...d.vacs
+          .filter((v) => v.litter_id === litter.id && accept.has(norm(v.vaccine_name)))
+          .map((v) => v.vaccination_date),
+        ...d.meds
+          .filter((m) => m.litter_id === litter.id && accept.has(norm(m.product_name)))
+          .map((m) => m.administration_start),
+      ].filter((x) => x >= litter.farrowing_date),
+    ),
+  ].sort();
   const alive = d.piglets.filter((p) => p.litter_id === litter.id && p.status === "ativo");
-  if (dates.length)
+  const rank = col.rank ?? 0;
+  if (dates.length > rank)
     return {
       state: "feito",
       due,
-      doneOn: dates[dates.length - 1]!,
+      doneOn: (col.doses ?? 1) > 1 ? dates[rank]! : dates[dates.length - 1]!,
       done: alive.length,
       total: alive.length,
     };

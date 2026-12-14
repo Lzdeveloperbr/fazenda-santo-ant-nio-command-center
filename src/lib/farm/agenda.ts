@@ -3,6 +3,7 @@
  * nada aqui é gravado. Previsões vêm marcadas como `estimated`.
  */
 import { addDays, type GestationConfig } from "./gestation";
+import { latestApplications, readDoseNote } from "./vaccine-doses";
 
 export type AgendaKind =
   | "cobertura"
@@ -103,6 +104,13 @@ export type AgendaInput = {
     vaccine_name: string;
     next_due_date: string | null;
     sow_id: string | null;
+    litter_id?: string | null;
+    animal_scope?: string;
+    piglet_identifier?: string | null;
+    target_group?: string | null;
+    pen_id?: string | null;
+    vaccination_date?: string;
+    notes?: string | null;
   }[];
   medications: {
     id: string;
@@ -288,13 +296,25 @@ export function buildAgenda(
     }
   }
 
-  for (const v of input.vaccinations)
+  // Só a última aplicação de cada vacina em cada animal vale (as datas antigas já foram cumpridas).
+  const full = input.vaccinations.every((v) => v.vaccination_date && v.animal_scope);
+  const vaccinations = full
+    ? latestApplications(
+        input.vaccinations.map((v) => ({
+          ...v,
+          litter_id: v.litter_id ?? null,
+          animal_scope: v.animal_scope ?? "grupo",
+          vaccination_date: v.vaccination_date ?? "",
+        })),
+      )
+    : input.vaccinations;
+  for (const v of vaccinations)
     if (v.next_due_date)
       push({
         id: `vc-${v.id}`,
         date: v.next_due_date,
         kind: "vacina",
-        title: `Reforço: ${v.vaccine_name}${v.sow_id ? ` · ${input.sowTag(v.sow_id)}` : ""}`,
+        title: `${v.vaccine_name} · ${readDoseNote(v.notes)?.next ?? "próxima dose"}${v.sow_id ? ` · ${input.sowTag(v.sow_id)}` : ""}`,
         detail: "Próxima data informada no registro da vacinação.",
         estimated: false,
         done: false,

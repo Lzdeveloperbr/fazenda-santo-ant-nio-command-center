@@ -21,12 +21,10 @@ import { TodayCard } from "@/components/farm/TodayCard";
 import { ProtocolNudge } from "@/components/farm/ReferenceProtocol";
 import { CountUp } from "@/components/farm/motion";
 import {
-  Activity,
   AlertTriangle,
   ArrowRight,
   Baby,
   CalendarClock,
-  CheckCircle2,
   ChevronDown,
   ClipboardList,
   HeartHandshake,
@@ -35,8 +33,10 @@ import {
   PiggyBank,
   Skull,
   Sprout,
-  TrendingUp,
+  Syringe,
   Wheat,
+  Wind,
+  FileBarChart,
 } from "lucide-react";
 import {
   Bar,
@@ -273,14 +273,8 @@ function Dashboard() {
       </div>
     );
 
+  // Tarefas vencidas já aparecem em "Outras tarefas"; aqui ficam as previsões de parto.
   const alerts = [
-    ...data.overdueTasks.map((task) => ({
-      id: "task-" + task.id,
-      title: task.title,
-      detail: "Tarefa vencida · " + fmtDate(task.due_date),
-      critical: true,
-      href: "/tarefas" as const,
-    })),
     ...data.overdueFarrowings.map((cycle) => ({
       id: "farrow-" + cycle.id,
       title: "Revisar previsão · " + data.sowTag(cycle.sow_id),
@@ -298,87 +292,158 @@ function Dashboard() {
   ];
 
   return (
-    <div className="space-y-6">
-      <section className="flex flex-col justify-between gap-6 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-end sm:p-7">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">
-            {upperFirst(
-              new Date().toLocaleDateString("pt-BR", {
-                weekday: "long",
-                day: "2-digit",
-                month: "long",
-              }),
-            )}
-          </p>
-          <p className="mt-4 text-xs font-bold uppercase tracking-widest text-primary">Central da granja</p>
-          <h1 className="mt-2 text-2xl font-extrabold leading-tight text-foreground sm:text-3xl">Fazenda Santo Antônio</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Seu manejo, suas pendências e seus resultados em um só lugar.</p>
-        </div>
-        <div className="grid grid-cols-3 gap-4 sm:gap-6">
-          <Link to="/matrizes" className="min-h-11 rounded-lg leading-tight focus-visible:outline-offset-4">
-            <span className="block font-mono text-2xl font-bold text-primary">{data.activeSows}</span>
-            <span className="text-[11px] text-muted-foreground">matrizes</span>
+    <div className="space-y-7">
+      <header className="pt-1">
+        <p className="eyebrow">
+          {new Date().toLocaleDateString("pt-BR", {
+            weekday: "long",
+            day: "2-digit",
+            month: "long",
+          })}
+        </p>
+        <h1 className="mt-1.5 text-[2rem] font-semibold leading-[1.1] sm:text-[2.5rem]">
+          Central da granja
+        </h1>
+        <p className="mt-2 text-[.95rem] leading-relaxed text-muted-foreground">
+          Fazenda Santo Antônio ·{" "}
+          <Link to="/matrizes" className="hover:text-foreground">
+            {data.activeSows} matrizes
+          </Link>{" "}
+          ·{" "}
+          <Link to="/gestacao" className="hover:text-foreground">
+            {data.pregnant} gestantes
+          </Link>{" "}
+          ·{" "}
+          <Link to="/maternidade" className="hover:text-foreground">
+            {data.liveInMaternity} leitões
           </Link>
-          <Link to="/gestacao" className="min-h-11 rounded-lg leading-tight focus-visible:outline-offset-4">
-            <span className="block font-mono text-2xl font-bold text-petrol">{data.pregnant}</span>
-            <span className="text-[11px] text-muted-foreground">gestantes</span>
-          </Link>
-          <Link to="/maternidade" className="min-h-11 rounded-lg leading-tight focus-visible:outline-offset-4">
-            <span className="block font-mono text-2xl font-bold text-olive">{data.liveInMaternity}</span>
-            <span className="text-[11px] text-muted-foreground">leitões</span>
-          </Link>
+        </p>
+      </header>
+
+      <ModuleGrid />
+
+      <AutoSchedule home />
+
+      <TodayCard />
+
+      <section aria-label="Pontos de atenção" className="panel p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-xl font-semibold">
+            <AlertTriangle className="h-5 w-5 text-primary" strokeWidth={1.8} />
+            Pontos de atenção
+          </h2>
+          <span className="text-sm text-muted-foreground">{alerts.length} alerta(s)</span>
         </div>
-      </section>
-
-      <MainButtons />
-
-      <SuisengSchedule />
-
-      <section className="grid gap-4 lg:grid-cols-[1.2fr_1fr]" aria-label="Acesso e pendências">
-        <div className="farm-surface p-4 sm:p-5">
-          <h2 className="text-base font-bold">Acesse sem procurar no menu</h2>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {[
-              { to: "/matrizes", label: "Encontrar matriz", detail: "Busca e ficha do animal", icon: PiggyBank },
-              { to: "/agenda", label: "Abrir agenda", detail: "Tarefas e lembretes", icon: CalendarClock },
-              { to: "/vacinas", label: "Mapa de vacinação", detail: "Conferir os registros", icon: HeartPulse },
-              { to: "/relatorios", label: "Ver relatórios", detail: "Produção e financeiro", icon: Activity },
-            ].map((item) => (
-              <Link key={item.to} to={item.to} className="group flex min-h-20 items-center gap-3 rounded-xl border border-border bg-background/60 p-3 transition-colors hover:border-primary/40 hover:bg-accent">
-                <item.icon className="h-5 w-5 shrink-0 text-primary" />
-                <span className="min-w-0"><span className="block text-sm font-semibold">{item.label}</span><span className="mt-1 block text-xs text-muted-foreground">{item.detail}</span></span>
-              </Link>
-            ))}
-          </div>
-        </div>
-        <div className="farm-surface p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-base font-bold"><CalendarClock className="h-5 w-5 text-primary" />Conferir primeiro</h2>
-            <Link to="/agenda" className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary">Agenda <ArrowRight className="h-3.5 w-3.5" /></Link>
-          </div>
-          {alerts.length ? (
-            <ul className="divide-y divide-border">
-              {alerts.slice(0, 3).map((alert) => (
-                <li key={alert.id}><Link to={alert.href} className="flex min-h-16 items-center gap-3 py-3">
-                  <span className={`h-2 w-2 shrink-0 rounded-full ${alert.critical ? "bg-destructive" : "bg-warn"}`} />
-                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{alert.title}</span><span className="block text-xs text-muted-foreground">{alert.detail}</span></span>
+        {alerts.length ? (
+          <ul className="mt-2 divide-y divide-border">
+            {alerts.slice(0, 4).map((alert) => (
+              <li key={alert.id}>
+                <Link to={alert.href} className="flex min-h-14 items-center gap-3 py-2.5">
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${alert.critical ? "bg-destructive" : "bg-warn"}`}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">{alert.title}</span>
+                    <span className="block text-xs text-muted-foreground">{alert.detail}</span>
+                  </span>
                   <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                </Link></li>
-              ))}
-            </ul>
-          ) : <p className="mt-3 rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">Nenhuma tarefa vencida ou previsão de parto próxima encontrada. Confira os outros manejos abaixo.</p>}
-          <p className="mt-2 text-xs text-muted-foreground">Tarefas vencidas e previsões de parto. Previsão não confirma nascimento.</p>
-        </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 rounded-xl bg-muted p-4 text-sm leading-relaxed text-muted-foreground">
+            Nenhuma previsão de parto vencida nem parto previsto para os próximos 7 dias.
+          </p>
+        )}
+        <p className="mt-2 text-xs text-muted-foreground">
+          Previsões de parto vencidas e dos próximos 7 dias. Previsão não confirma nascimento.
+        </p>
       </section>
 
       <StrandedLitters />
 
-      <div className="grid items-start gap-6 xl:grid-cols-[1.3fr_1fr]">
-        <div className="min-w-0 space-y-4"><AutoSchedule home /><WeaningThursday /><PigletVaccineCard /></div>
-        <div className="min-w-0"><WeatherPanel compact /><ThermalReference compact /></div>
+      <div className="space-y-4">
+        <WeaningThursday />
+        <PigletVaccineCard />
       </div>
 
-      <Fold title="Agenda e outras pendências" hint="Conferência completa dos manejos e tarefas"><TodayCard /></Fold>
+      <section aria-label="Visão geral">
+        <div className="mb-3 flex items-end justify-between gap-3">
+          <div>
+            <p className="eyebrow">Visão geral</p>
+            <h2 className="mt-1 text-2xl font-semibold">Resumo da granja</h2>
+          </div>
+          <p className="max-w-[10.5rem] text-right text-xs leading-snug text-muted-foreground">
+            Calculado com os registros da granja
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+          <Metric
+            label="Matrizes no plantel"
+            value={data.activeSows}
+            hint="Situação ativa"
+            icon={<PiggyBank />}
+            tone="green"
+            href="/matrizes"
+          />
+          <Metric
+            label="Gestantes"
+            value={data.pregnant}
+            hint="Situação gestante no cadastro"
+            icon={<HeartHandshake />}
+            tone="blue"
+            href="/gestacao"
+          />
+          <Metric
+            label="Leitões na maternidade"
+            value={data.liveInMaternity}
+            hint={
+              data.maternityCount +
+              " leitegadas" +
+              (data.generalOpen > 0 ? " · pela conta das porcas" : "")
+            }
+            icon={<Baby />}
+            tone="green"
+            href="/maternidade"
+          />
+          <Metric
+            label="Partos em 7 dias"
+            value={data.dueSoon.length}
+            hint="Previsões cadastradas"
+            icon={<CalendarClock />}
+            tone="gold"
+            href="/gestacao"
+          />
+          <Metric
+            label="Mortes de leitões no mês"
+            value={data.deathsThisMonth}
+            hint="Na porca e no geral"
+            icon={<Skull />}
+            tone="red"
+            href="/maternidade"
+          />
+          <Metric
+            label="Tarefas atrasadas"
+            value={data.overdueTasks.length}
+            hint={`${data.openTasks.length} em aberto`}
+            icon={<AlertTriangle />}
+            tone="red"
+            href="/tarefas"
+          />
+        </div>
+      </section>
+
+      <SuisengSchedule />
+
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        <div className="min-w-0">
+          <WeatherPanel compact />
+        </div>
+        <div className="min-w-0">
+          <ThermalReference compact />
+        </div>
+      </div>
 
       <Fold
         title="Mais atalhos e favoritos"
@@ -395,27 +460,7 @@ function Dashboard() {
         hint="Para quem quer acompanhar os indicadores. Tudo calculado dos registros."
       >
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <Metric
-              label="Partos em 7 dias"
-              value={data.dueSoon.length}
-              hint="Previsões cadastradas"
-              icon={<CalendarClock />}
-              tone="gold"
-              href="/gestacao"
-            />
-            <Metric
-              label="Leitões na maternidade"
-              value={data.liveInMaternity}
-              hint={
-                data.maternityCount +
-                " leitegadas" +
-                (data.generalOpen > 0 ? " · pela conta das porcas" : "")
-              }
-              icon={<Baby />}
-              tone="green"
-              href="/maternidade"
-            />
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
             <Metric
               label="Leitões desmamados"
               value={data.weaned}
@@ -423,14 +468,6 @@ function Dashboard() {
               icon={<Sprout />}
               tone="blue"
               href="/desmame"
-            />
-            <Metric
-              label="Mortes de leitões no mês"
-              value={data.deathsThisMonth}
-              hint="Na porca e no geral"
-              icon={<Skull />}
-              tone="red"
-              href="/maternidade"
             />
             <Metric
               label="Tarefas em aberto"
@@ -441,28 +478,12 @@ function Dashboard() {
               href="/tarefas"
             />
             <Metric
-              label="Tarefas atrasadas"
-              value={data.overdueTasks.length}
-              hint="Exigem conferência"
-              icon={<AlertTriangle />}
-              tone="red"
-              href="/tarefas"
-            />
-            <Metric
               label="Previsões vencidas"
               value={data.overdueFarrowings.length}
               hint="Conferir situação da matriz"
               icon={<CalendarClock />}
               tone="red"
               href="/gestacao"
-            />
-            <Metric
-              label="Matrizes no plantel"
-              value={data.activeSows}
-              hint="Situação ativa"
-              icon={<TrendingUp />}
-              tone="green"
-              href="/matrizes"
             />
           </div>
 
@@ -634,20 +655,6 @@ function Dashboard() {
   );
 }
 
-function HeroStat({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
-  return (
-    <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
-      <div className="flex items-center justify-between text-white/65">
-        <span className="text-xs">{label}</span>
-        {icon}
-      </div>
-      <p className="mt-3 font-mono text-3xl font-bold">
-        <CountUp value={value} />
-      </p>
-    </div>
-  );
-}
-
 function Metric({
   label,
   value,
@@ -664,24 +671,26 @@ function Metric({
   href: "/gestacao" | "/maternidade" | "/desmame" | "/tarefas" | "/matrizes";
 }) {
   const tones = {
-    gold: "bg-warn/10 text-warn",
-    green: "bg-primary/10 text-primary",
-    blue: "bg-info/10 text-info",
-    red: "bg-destructive/10 text-destructive",
+    gold: "text-warn",
+    green: "text-primary",
+    blue: "text-info",
+    red: "text-destructive",
   };
   return (
     <Link
       to={href}
-      className="group kpi-enter rounded-2xl border bg-card p-4 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-[0_18px_40px_-24px_color-mix(in_oklab,var(--primary)_45%,transparent)] sm:p-5"
+      className="group kpi-enter panel flex flex-col p-4 transition duration-200 hover:border-primary/35 sm:p-5"
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-semibold leading-5 text-muted-foreground">{label}</span>
-        <span className={`rounded-xl p-2 ${tones[tone]}`}>{icon}</span>
+        <span className="text-[.82rem] leading-snug text-muted-foreground">{label}</span>
+        <span className={`shrink-0 [&_svg]:h-[18px] [&_svg]:w-[18px] [&_svg]:stroke-[1.8] ${tones[tone]}`}>
+          {icon}
+        </span>
       </div>
-      <p className="mt-3 font-mono text-3xl font-bold tracking-tight">
+      <p className="mt-2.5 text-[2rem] font-semibold leading-none tracking-tight tabular-nums">
         <CountUp value={value} />
       </p>
-      <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>
+      <p className="mt-2 text-xs leading-snug text-muted-foreground">{hint}</p>
     </Link>
   );
 }
@@ -698,11 +707,6 @@ function EmptyChart() {
       </div>
     </div>
   );
-}
-
-/** "sexta-feira, 04 de dezembro" -> "Sexta-feira, 04 de dezembro" (o CSS capitalize mudava todas as palavras). */
-function upperFirst(t: string) {
-  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 function brl(v: number) {
@@ -742,43 +746,75 @@ function PStat({
   );
 }
 
-/** Os quatro lançamentos do dia a dia, grandes, no topo. */
-function MainButtons() {
+/** Atalhos em grade: os quatro lançamentos do dia a dia e as telas mais usadas. */
+function ModuleGrid() {
   const perms = usePermissions();
-  if (!perms?.canWrite) return null;
-  const items = [
-    { label: "Registrar parto", detail: "Nascidos e leitegada", icon: Baby, search: { fluxo: "parto" } },
-    { label: "Registrar cobertura", detail: "Cobertura ou inseminação", icon: HeartHandshake, search: { fluxo: "cobertura" } },
-    { label: "Registrar desmame", detail: "Contagem e destino", icon: PackageCheck, search: { fluxo: "desmame" } },
+  const canWrite = !!perms?.canWrite;
+  const flows = [
+    { label: "Parto", aria: "Registrar parto", icon: Baby, search: { fluxo: "parto" } },
+    { label: "Cobertura", aria: "Registrar cobertura", icon: HeartHandshake, search: { fluxo: "cobertura" } },
+    { label: "Desmame", aria: "Registrar desmame", icon: PackageCheck, search: { fluxo: "desmame" } },
   ] as const;
+  const modules = [
+    { to: "/vacinas", label: "Vacinas", icon: Syringe },
+    { to: "/agenda", label: "Agenda", icon: CalendarClock },
+    { to: "/ambiencia", label: "Clima", icon: Wind },
+    { to: "/relatorios", label: "Relatórios", icon: FileBarChart },
+  ] as const;
+  const iconCls = "h-[22px] w-[22px]";
   return (
-    <section aria-label="Lançamentos rápidos">
-    <div className="mb-3 flex items-center gap-2"><ClipboardList className="h-4 w-4 text-primary" /><h2 className="text-base font-bold">O que você vai registrar?</h2></div>
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      {items.map((b) => (
-        <Button key={b.label} asChild variant="outline" className="group h-auto min-h-28 justify-start whitespace-normal rounded-xl bg-card p-4 text-left hover:border-primary/40">
-        <Link
-          to="/manejo-guiado"
-          search={b.search as never}
-          className="flex flex-col items-start gap-2 text-sm font-semibold"
-        >
-          <span className="rounded-lg bg-primary/10 p-2 text-primary"><b.icon /></span>
-          <span>{b.label}<span className="mt-1 block text-xs font-normal text-muted-foreground">{b.detail}</span></span>
-        </Link></Button>
-      ))}
-      {/* Abre direto o lançamento de morte no geral, sem escolher a porca. */}
-      <RegisterGeneralDeath
-        trigger={
-          <Button
-            variant="outline"
-            className="flex h-auto min-h-28 flex-col items-start justify-start gap-2 whitespace-normal rounded-xl bg-card p-4 text-left text-sm font-semibold hover:border-destructive/40"
-          >
-            <span className="rounded-lg bg-destructive/10 p-2 text-destructive"><Skull /></span>
-            <span>Registrar morte<span className="mt-1 block text-xs font-normal text-muted-foreground">Leitões no geral</span></span>
-          </Button>
-        }
-      />
-    </div>
+    <section aria-label="Atalhos" className="space-y-4">
+      {canWrite && (
+        <div>
+          <p className="eyebrow mb-2">Registrar</p>
+          <div className="grid grid-cols-4 gap-2.5 sm:gap-3">
+            {flows.map((f) => (
+              <Link
+                key={f.label}
+                to="/manejo-guiado"
+                search={f.search as never}
+                aria-label={f.aria}
+                className="tile transition-colors hover:border-primary/40 hover:bg-accent/40"
+              >
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent text-primary">
+                  <f.icon className={iconCls} strokeWidth={1.8} />
+                </span>
+                {f.label}
+              </Link>
+            ))}
+            {/* Abre direto o lançamento de morte no geral, sem escolher a porca. */}
+            <RegisterGeneralDeath
+              trigger={
+                <button
+                  type="button"
+                  aria-label="Registrar morte de leitões"
+                  className="tile w-full transition-colors hover:border-destructive/40"
+                >
+                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-destructive/10 text-destructive">
+                    <Skull className={iconCls} strokeWidth={1.8} />
+                  </span>
+                  Morte
+                </button>
+              }
+            />
+          </div>
+        </div>
+      )}
+      <div>
+        <p className="eyebrow mb-2">Acessar</p>
+        <div className="grid grid-cols-4 gap-2.5 sm:gap-3">
+          {modules.map((m) => (
+            <Link
+              key={m.to}
+              to={m.to}
+              className="tile transition-colors hover:border-primary/40 hover:bg-accent/40"
+            >
+              <m.icon className={`${iconCls} text-primary`} strokeWidth={1.8} />
+              {m.label}
+            </Link>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }

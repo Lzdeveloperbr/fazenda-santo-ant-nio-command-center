@@ -40,7 +40,7 @@ export function WeaningThursday() {
   const nextLabel = `Quinta seguinte (${fmtDate(nextDay).slice(0, 5)}${nextHoliday ? `, ${nextHoliday.name}` : ""})`;
 
   return (
-    <section className="rounded-2xl border border-primary/30 bg-card p-4 shadow-sm sm:p-5">
+    <section className="panel p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-bold">

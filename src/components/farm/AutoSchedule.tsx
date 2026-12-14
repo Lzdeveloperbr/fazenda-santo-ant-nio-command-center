@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,25 +13,14 @@ import {
   Baby,
   PackageCheck,
   Download,
+  Syringe,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
 import { downloadCsv } from "@/lib/export";
-import {
-  breedingsQuery,
-  fmtDate,
-  healthProtocolsQuery,
-  litterHealthQuery,
-  littersQuery,
-  pensQuery,
-  pigletsQuery,
-  sowsQuery,
-  sowMedicationsQuery,
-  sowVaccinationsQuery,
-  todayISO,
-} from "@/lib/farm";
-import { farmSettingsQuery } from "@/lib/farm/farm-settings";
+import { fmtDate } from "@/lib/farm";
+import { useFarmSchedule } from "@/components/farm/useFarmSchedule";
 import {
   QuickDiagnosis,
   QuickHeatCheck,
@@ -39,12 +28,11 @@ import {
 } from "@/components/farm/QuickCycleActions";
 import { BulkIron } from "@/components/farm/BulkIron";
 import { groupByTitle } from "@/lib/farm/schedule-blocks";
-import {
-  autoSchedule,
-  isMaternityPen,
-  type AutoAction,
-  type AutoItem,
-} from "@/lib/farm/auto-schedule";
+import { type AutoAction, type AutoItem, type DoseMark } from "@/lib/farm/auto-schedule";
+import { isVaccineItem, withDoseNote, withDueDoses } from "@/lib/farm/vaccine-doses";
+
+/** Vacina atrasada continua na lista por até 30 dias (depois disso, confira no mapa de vacinas). */
+const DOSE_LATE_DAYS = 30;
 
 const TONE: Record<AutoItem["status"], string> = {
   atrasado: "bg-destructive/10 text-destructive border-destructive/30",
@@ -64,6 +52,13 @@ const LABEL: Record<AutoItem["status"], string> = {
 };
 
 /** Grava a aplicação com a data de hoje (um toque). */
+const DONE_NOTE = "Marcado como feito no calendário automático.";
+/** Próxima dose da série (2ª dose, reforço) já calculada no lembrete; nunca no mesmo dia. */
+const nextOf = (a: DoseMark, today: string) =>
+  a.next?.date && a.next.date > today ? a.next.date : null;
+const doneNote = (a: DoseMark, today: string) =>
+  withDoseNote(DONE_NOTE, a.dose, nextOf(a, today) ? a.next?.label : null);
+
 async function markDone(a: AutoAction, today: string) {
   if (a.type === "sow_vaccine")
     return supabase.from("vaccination_records").insert({
@@ -72,10 +67,11 @@ async function markDone(a: AutoAction, today: string) {
       target_group: "Matriz",
       vaccine_name: a.name,
       vaccination_date: today,
+      next_due_date: nextOf(a, today),
       animals_planned: 1,
       animals_vaccinated: 1,
       protocol_reference: a.name,
-      notes: "Marcado como feito no calendário automático.",
+      notes: doneNote(a, today),
     });
   if (a.type === "sow_med")
     return supabase.from("medication_records").insert({
@@ -94,8 +90,9 @@ async function markDone(a: AutoAction, today: string) {
       target_group: "Leitegada",
       vaccine_name: a.name,
       vaccination_date: today,
+      next_due_date: nextOf(a, today),
       protocol_reference: a.name,
-      notes: "Marcado como feito no calendário automático.",
+      notes: doneNote(a, today),
     });
   const res = await supabase.from("medication_records").insert({
     animal_scope: "leitegada",
@@ -133,35 +130,16 @@ export function AutoSchedule({
 }) {
   const qc = useQueryClient();
   const perms = usePermissions();
-  const sows = useQuery(sowsQuery);
-  const cycles = useQuery(breedingsQuery);
-  const litters = useQuery(littersQuery);
-  const protos = useQuery({ ...healthProtocolsQuery, retry: false });
-  const sowVacs = useQuery({ ...sowVaccinationsQuery, retry: false });
-  const sowMeds = useQuery({ ...sowMedicationsQuery, retry: false });
-  const health = useQuery({ ...litterHealthQuery, retry: false });
-  const piglets = useQuery({ ...pigletsQuery, retry: false });
-  const settings = useQuery({ ...farmSettingsQuery, retry: false });
-  const pens = useQuery({ ...pensQuery, retry: false });
+  const schedule = useFarmSchedule();
+  const { sows, cycles, litters, protos, doseRecs, today } = schedule;
   const [busy, setBusy] = useState<string | null>(null);
   const [showNext, setShowNext] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
-  const today = todayISO();
-  const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
-  const items = autoSchedule(cycles.data ?? [], litters.data ?? [], tag, today, 14, 7, {
-    sows: sows.data ?? [],
-    maternityPens: (pens.data ?? []).filter(isMaternityPen).map((p) => p.id),
-    gestationDays: settings.data?.gestation.gestationDays ?? 114,
-    weaningAgeDays: settings.data?.weaningAgeDays ?? 21,
-    protocols: protos.data ?? [],
-    sowVaccines: sowVacs.data ?? [],
-    sowMeds: sowMeds.data ?? [],
-    litterVaccines: health.data?.vacs ?? [],
-    litterMeds: health.data?.meds ?? [],
-    piglets: piglets.data ?? [],
-  })
-    .filter((i) => !only || i.href === only)
+  const { base, doses } = schedule.build(14, 7);
+  const items = (doses ? withDueDoses(base, doses, today, 14, DOSE_LATE_DAYS) : base)
+    // Vacina de porca abre o mapa de vacinas, mas também aparece na gestação.
+    .filter((i) => !only || i.href === only || (only === "/gestacao" && i.href === "/vacinas"))
     .filter((i) => !home || i.shortcut?.fluxo !== "desmame");
   const due = items.filter((i) => i.status !== "proximo");
   const upcoming = items.filter((i) => i.status === "proximo");
@@ -224,9 +202,15 @@ export function AutoSchedule({
     ]);
   };
 
+  // Vacina da porca sem protocolo validado: abre a ficha com o formulário já preenchido.
+  const registerAt = (i: AutoItem) =>
+    canWrite && i.action?.type === "sow_vaccine" && !canRecord(i) && i.status !== "proximo"
+      ? i.action
+      : null;
   const hasButton = (i: AutoItem) =>
     canWrite &&
-    ((!!i.action && canRecord(i) && i.status !== "proximo") ||
+    (!!registerAt(i) ||
+      (!!i.action && canRecord(i) && i.status !== "proximo") ||
       showShortcut(i) ||
       ((!!i.diagnose || !!i.heat || !!i.move) && i.status !== "proximo"));
   const buttons = (i: AutoItem) =>
@@ -254,6 +238,18 @@ export function AutoSchedule({
             {SHORT[i.shortcut.fluxo]}
           </Link>
         )}
+        {registerAt(i) && (
+          <Link
+            to="/matrizes/$sowId"
+            params={{ sowId: registerAt(i)!.sowId }}
+            search={{ vacina: registerAt(i)!.name } as never}
+            className="flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
+            aria-label={`Registrar vacina: ${i.title}, ${i.who}`}
+          >
+            <Syringe className="h-3.5 w-3.5" />
+            Registrar
+          </Link>
+        )}
         {i.action && canRecord(i) && i.status !== "proximo" && (
           <Button
             variant="outline"
@@ -271,19 +267,32 @@ export function AutoSchedule({
     );
 
   return (
-    <section className="border-y border-border py-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-          <CalendarCheck2 className="h-5 w-5" />
-        </span>
-        <div>
-          <h2 className="text-base font-bold">{home ? "Operação de hoje" : "Manejos do dia"}</h2>
-          <p className="text-xs text-muted-foreground">
-            {home
-              ? "Coberturas, partos e protocolos da granja."
-              : "Datas estimadas pelas coberturas e partos. Vacinas: protocolo validado pelo veterinário."}
-          </p>
+    <section
+      aria-label={home ? "O que fazer hoje" : "Manejos do dia"}
+      className={home ? "panel p-4 sm:p-5" : "border-y border-border py-4"}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <CalendarCheck2 className="mt-1 h-5 w-5 shrink-0 text-primary" strokeWidth={1.8} />
+          <div className="min-w-0">
+            <h2 className={home ? "text-xl font-semibold" : "text-base font-bold"}>
+              {home ? "O que fazer hoje" : "Manejos do dia"}
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {home
+                ? "Vacinas e doses, coberturas, partos e protocolos da granja."
+                : "Datas estimadas pelas coberturas e partos. Vacinas: protocolo validado pelo veterinário."}
+            </p>
+          </div>
         </div>
+        {home && (
+          <Link
+            to="/agenda"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1 text-sm font-medium text-primary"
+          >
+            Agenda <ChevronRight className="h-4 w-4" />
+          </Link>
+        )}
       </div>
       {!sows.isLoading && !cycles.isLoading && !litters.isLoading && !sows.error && !cycles.error && !litters.error && (
         <div className="mt-3 grid grid-cols-3 gap-2" aria-label="Resumo dos manejos nesta janela">
@@ -292,23 +301,30 @@ export function AutoSchedule({
             { label: "Hoje", count: due.filter((i) => i.status === "hoje").length, tone: "text-primary" },
             { label: "Próximos 14 dias", count: upcoming.length, tone: "text-foreground" },
           ].map((x) => (
-            <div key={x.label} className="rounded-lg border border-border bg-card p-2.5">
-              <p className={`font-mono text-xl font-bold ${x.tone}`}>{x.count}</p>
-              <p className="text-[11px] text-muted-foreground">{x.label}</p>
+            <div key={x.label} className="rounded-xl bg-muted px-2 py-2.5 text-center">
+              <p className={`text-2xl font-semibold leading-none tabular-nums ${x.tone}`}>{x.count}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">{x.label}</p>
             </div>
           ))}
         </div>
       )}
       <p className="mt-2 text-[11px] text-muted-foreground">
-        Janela: últimos 7 dias e próximos 14. Previsão não confirma aplicação.
+        Mostra até 14 dias à frente; vacina atrasada fica aqui por 30 dias. Só conta como feito
+        depois de registrar.
       </p>
+      {doseRecs.isError && (
+        <p className="mt-2 rounded-lg bg-warn/10 p-2 text-xs">
+          Não foi possível carregar as vacinas registradas: as próximas doses anotadas podem não
+          aparecer aqui. Confira a internet.
+        </p>
+      )}
       {only !== "/gestacao" && (
         <div className="mt-3 empty:hidden">
           <BulkIron compact />
         </div>
       )}
       {blocks.length === 0 ? (
-        <p className="mt-4 rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
+        <p className="mt-4 rounded-xl bg-muted p-4 text-sm text-muted-foreground">
           {home
             ? "Nenhum manejo previsto para hoje ou atrasado nesta janela."
             : "Nada atrasado nem para hoje neste setor."}
@@ -326,7 +342,7 @@ export function AutoSchedule({
                 )
               : [];
             return (
-              <li key={b.title} className="rounded-xl border p-3">
+              <li key={b.title} className="rounded-xl border border-border bg-card p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold">
@@ -365,7 +381,11 @@ export function AutoSchedule({
                           )}
                           {i.action && !canRecord(i) && (
                             <span className="block text-[11px] font-medium text-warn">
-                              Referência · validar protocolo antes da aplicação
+                              {isVaccineItem(i)
+                                ? registerAt(i)
+                                  ? "Depois de aplicar, toque em Registrar"
+                                  : "Depois de aplicar, registre na tela de vacinas"
+                                : "Referência · validar protocolo antes da aplicação"}
                             </span>
                           )}
                         </Link>

@@ -1,0 +1,88 @@
+import { useQuery } from "@tanstack/react-query";
+import {
+  breedingsQuery,
+  healthProtocolsQuery,
+  litterHealthQuery,
+  littersQuery,
+  pensQuery,
+  pigletsQuery,
+  sowMedicationsQuery,
+  sowsQuery,
+  sowVaccinationsQuery,
+  todayISO,
+} from "@/lib/farm";
+import { farmSettingsQuery } from "@/lib/farm/farm-settings";
+import { autoSchedule, isMaternityPen } from "@/lib/farm/auto-schedule";
+import { suisengSchedule } from "@/lib/farm/suiseng";
+import { dueDoses } from "@/lib/farm/vaccine-doses";
+import { doseRecordsQuery } from "@/lib/farm/vaccine-doses-data";
+
+/**
+ * Dados do calendário automático e das doses de vacina, carregados uma vez e usados pelo
+ * "O que fazer hoje", pelos manejos de cada setor e pela lista de próximas doses.
+ */
+export function useFarmSchedule() {
+  const today = todayISO();
+  const sows = useQuery(sowsQuery);
+  const cycles = useQuery(breedingsQuery);
+  const litters = useQuery(littersQuery);
+  const protos = useQuery({ ...healthProtocolsQuery, retry: false });
+  const sowVacs = useQuery({ ...sowVaccinationsQuery, retry: false });
+  const sowMeds = useQuery({ ...sowMedicationsQuery, retry: false });
+  const health = useQuery({ ...litterHealthQuery, retry: false });
+  const piglets = useQuery({ ...pigletsQuery, retry: false });
+  const settings = useQuery({ ...farmSettingsQuery, retry: false });
+  const pens = useQuery({ ...pensQuery, retry: false });
+  const doseRecs = useQuery({ ...doseRecordsQuery(today), retry: 1 });
+  const gest = settings.data?.gestation.gestationDays ?? 114;
+  const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
+
+  /** Lembretes do calendário (janela em dias) e todas as doses pendentes, sem repetir. */
+  const build = (ahead: number, back: number) => {
+    const base = autoSchedule(cycles.data ?? [], litters.data ?? [], tag, today, ahead, back, {
+      sows: sows.data ?? [],
+      maternityPens: (pens.data ?? []).filter(isMaternityPen).map((p) => p.id),
+      gestationDays: gest,
+      weaningAgeDays: settings.data?.weaningAgeDays ?? 21,
+      protocols: protos.data ?? [],
+      sowVaccines: sowVacs.data ?? [],
+      sowMeds: sowMeds.data ?? [],
+      litterVaccines: health.data?.vacs ?? [],
+      litterMeds: health.data?.meds ?? [],
+      piglets: piglets.data ?? [],
+    });
+    const doses = doseRecs.data
+      ? dueDoses({
+          today,
+          sows: sows.data ?? [],
+          cycles: cycles.data ?? [],
+          litters: litters.data ?? [],
+          records: doseRecs.data,
+          protocols: protos.data ?? [],
+          gestationDays: gest,
+          auto: base,
+          suiseng: suisengSchedule(
+            sows.data ?? [],
+            cycles.data ?? [],
+            sowVacs.data ?? [],
+            litters.data ?? [],
+            today,
+          ),
+        })
+      : null;
+    return { base, doses };
+  };
+
+  return {
+    today,
+    gest,
+    sows,
+    cycles,
+    litters,
+    protos,
+    doseRecs,
+    build,
+    loading: sows.isPending || cycles.isPending || litters.isPending,
+    error: sows.error || cycles.error || litters.error,
+  };
+}

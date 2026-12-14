@@ -8,6 +8,14 @@
 // Compartilhado entre o app (src/lib/farm/auto-schedule.ts reexporta) e o bot do WhatsApp:
 // sem dependências, para rodar no navegador e no Deno.
 import { addDaysISO as addDays, weaningThursday as weaningDateFor } from "./weaning-answer.ts";
+import {
+  distinctShots,
+  followingDose,
+  nextSeriesDose,
+  normName,
+  vaccineSeries,
+  type SeriesDose,
+} from "./vaccine-series.ts";
 
 const daysBetween = (from: string, to: string) =>
   Math.round(
@@ -98,17 +106,23 @@ export const isMaternityPen = (p: { sector: string }) =>
 /** Referência geral para a 1ª cobertura da leitoa (dias de vida). */
 export const GILT_FIRST_SERVICE_DAYS = 210;
 
+/** Dose que o "Feito" anota e a próxima já calculada (aplicando hoje), pelo esquema da vacina. */
+export type DoseMark = {
+  dose?: string;
+  next?: { label: string; date: string } | null;
+};
+
 /** O que o botão "Feito" registra. */
 export type AutoAction =
-  | { type: "sow_vaccine"; sowId: string; name: string }
+  | ({ type: "sow_vaccine"; sowId: string; name: string } & DoseMark)
   | { type: "sow_med"; sowId: string; name: string }
-  | {
+  | ({
       type: "litter";
       litterId: string;
       sowId: string;
       kind: "vacina" | "ferro" | "medicacao" | "castracao";
       name: string;
-    };
+    } & DoseMark);
 
 export type AutoItem = {
   id: string;
@@ -116,7 +130,7 @@ export type AutoItem = {
   title: string;
   detail: string;
   who: string;
-  href: "/gestacao" | "/maternidade";
+  href: "/gestacao" | "/maternidade" | "/vacinas" | "/tarefas" | "/sanidade";
   /** Atalho para registrar direto (ex.: cobertura da porca no manejo guiado). */
   shortcut?:
     | { fluxo: "cobertura"; matriz: string }
@@ -155,8 +169,15 @@ type Proto = {
   target: string;
   anchor: string;
   offset_days: number;
+  repeat_every_days?: number | null;
   active: boolean;
   validated_at: string | null;
+};
+/** Vacina registrada; a próxima dose anotada (se houver) manda na data da dose seguinte. */
+type VacRec = {
+  vaccine_name: string;
+  vaccination_date: string;
+  next_due_date?: string | null;
 };
 export type AutoOptions = {
   /** Plantel ativo: porca fora da lista (arquivada), descartada ou morta não gera lembrete. */
@@ -175,9 +196,9 @@ export type AutoOptions = {
   /** Idade mínima de desmame (dias); o desmame cai na quinta seguinte. */
   weaningAgeDays?: number;
   protocols?: Proto[];
-  sowVaccines?: { sow_id: string | null; vaccine_name: string; vaccination_date: string }[];
+  sowVaccines?: (VacRec & { sow_id: string | null })[];
   sowMeds?: { sow_id: string | null; product_name: string; administration_start: string }[];
-  litterVaccines?: { litter_id: string | null; vaccine_name: string; vaccination_date: string }[];
+  litterVaccines?: (VacRec & { litter_id: string | null })[];
   litterMeds?: { litter_id: string | null; product_name: string; administration_start: string }[];
   piglets?: {
     litter_id: string;
@@ -217,6 +238,9 @@ export function autoSchedule(
       LITTER_KINDS.includes(p.kind) &&
       (p.anchor === "parto" || p.anchor === "nascimento"),
   );
+  // Vacinas do mesmo produto viram um esquema (1ª dose, 2ª dose…) em vez de lembretes soltos.
+  const sowSeries = vaccineSeries(sowProtos, "matriz", gest);
+  const litterSeries = vaccineSeries(litterProtos, "leitegada", gest);
   const out: AutoItem[] = [];
   const push = (
     id: string,
@@ -320,18 +344,55 @@ export function autoSchedule(
       );
     }
     for (const p of sowProtos) {
+      if (p.kind === "vacina") continue; // vacinas: pelo esquema de doses, logo abaixo
       const offset = p.anchor === "parto" ? gest + p.offset_days : p.offset_days;
-      if (p.kind === "vacina" && mine.some((v) => names(p).has(norm(v.vaccine_name)))) continue;
-      if (p.kind !== "vacina" && myMeds.some((m) => names(p).has(norm(m.product_name)))) continue;
+      if (myMeds.some((m) => names(p).has(norm(m.product_name)))) continue;
       push(
         c.id,
         c.breeding_date,
         { key: `p${p.id}`, offset, title: label(p), detail: "Protocolo do veterinário." },
         who,
         "/gestacao",
-        p.kind === "vacina"
-          ? { type: "sow_vaccine", sowId: c.sow_id, name: label(p) }
-          : { type: "sow_med", sowId: c.sow_id, name: label(p) },
+        { type: "sow_med", sowId: c.sow_id, name: label(p) },
+      );
+    }
+    // Vacinas: uma dose por vez, na ordem do esquema (1ª, 2ª…), contando o que já foi aplicado.
+    const at = (d: SeriesDose) => addDays(c.breeding_date, d.pos);
+    for (const s of sowSeries) {
+      const from = addDays(c.breeding_date, Math.min(0, s.doses[0]!.pos));
+      const shots = distinctShots(
+        (opts.sowVaccines ?? []).filter(
+          (v) =>
+            v.sow_id === c.sow_id &&
+            v.vaccination_date >= from &&
+            s.names.has(normName(v.vaccine_name)),
+        ),
+      );
+      const nx = nextSeriesDose(s, shots, at);
+      if (!nx) continue;
+      const many = s.doses.length > 1;
+      const after = followingDose(s, nx.index, today, at);
+      push(
+        c.id,
+        c.breeding_date,
+        {
+          key: `p${nx.dose.proto.id}`,
+          offset: daysBetween(c.breeding_date, nx.date),
+          title: many ? `${s.name} · ${nx.label}` : label(nx.dose.proto),
+          detail: many
+            ? `Protocolo do veterinário · ${nx.index + 1}ª de ${s.doses.length} doses.`
+            : "Protocolo do veterinário.",
+        },
+        who,
+        "/gestacao",
+        {
+          type: "sow_vaccine",
+          sowId: c.sow_id,
+          name: s.name,
+          dose: nx.label,
+          next: after ? { label: after.label, date: after.date } : null,
+        },
+        many ? Math.max(back, 30) : back,
       );
     }
   }
@@ -415,6 +476,7 @@ export function autoSchedule(
       );
     }
     for (const p of litterProtos) {
+      if (p.kind === "vacina") continue; // vacinas: pelo esquema de doses, logo abaixo
       if (
         appliedName(names(p)) ||
         (p.kind === "ferro" && (allIron || meds.some((m) => norm(m.product_name).includes("ferr"))))
@@ -435,9 +497,51 @@ export function autoSchedule(
           type: "litter",
           litterId: l.id,
           sowId: l.sow_id,
-          kind: p.kind as "vacina" | "ferro" | "medicacao",
+          kind: p.kind as "ferro" | "medicacao",
           name: label(p),
         },
+      );
+    }
+    // Vacinas dos leitões: uma dose por vez, na ordem do esquema (1ª, 2ª…).
+    const at = (d: SeriesDose) => addDays(l.farrowing_date, d.offset);
+    for (const s of litterSeries) {
+      const from = addDays(l.farrowing_date, Math.min(0, s.doses[0]!.pos));
+      const shots = distinctShots(
+        (opts.litterVaccines ?? []).filter(
+          (v) =>
+            v.litter_id === l.id &&
+            v.vaccination_date >= from &&
+            s.names.has(normName(v.vaccine_name)),
+        ),
+      );
+      const nx = nextSeriesDose(s, shots, at);
+      if (!nx) continue;
+      const many = s.doses.length > 1;
+      const after = followingDose(s, nx.index, today, at);
+      const day = daysBetween(l.farrowing_date, nx.date);
+      push(
+        l.id,
+        l.farrowing_date,
+        {
+          key: `p${nx.dose.proto.id}`,
+          offset: day,
+          title: many ? `${s.name} · ${nx.label}` : label(nx.dose.proto),
+          detail: many
+            ? `Protocolo do veterinário · ${nx.index + 1}ª de ${s.doses.length} doses · ${day}º dia de vida.`
+            : `Protocolo do veterinário · ${day}º dia de vida.`,
+        },
+        who,
+        "/maternidade",
+        {
+          type: "litter",
+          litterId: l.id,
+          sowId: l.sow_id,
+          kind: "vacina",
+          name: s.name,
+          dose: nx.label,
+          next: after ? { label: after.label, date: after.date } : null,
+        },
+        many ? Math.max(back, 30) : back,
       );
     }
   }

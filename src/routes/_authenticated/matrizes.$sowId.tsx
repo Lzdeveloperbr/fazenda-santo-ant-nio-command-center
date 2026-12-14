@@ -25,6 +25,8 @@ import type { Litter, Sow } from "@/lib/farm";
 import { useState } from "react";
 import { friendlyError } from "@/lib/errors";
 import { litterLosses } from "@/lib/farm/mortality";
+import { doseNotes, NextDoseFields, useDosePlanner } from "@/components/farm/NextDose";
+import { readDoseNote } from "@/lib/farm/vaccine-doses";
 
 
 export const Route = createFileRoute("/_authenticated/matrizes/$sowId")({
@@ -141,7 +143,7 @@ function SowRecord() {
         </div>
       </section>
 
-      <SowActions sow={sow} health={<><NewAnimalVaccine sow={sow} litters={countedLitters} onDone={() => void qc.invalidateQueries()} /><NewAnimalMedication sow={sow} litters={countedLitters} onDone={() => void qc.invalidateQueries()} /></>} />
+      <SowActions sow={sow} health={<><NewAnimalVaccine sow={sow} litters={countedLitters} initial={askedVaccine()} onDone={() => void qc.invalidateQueries()} /><NewAnimalMedication sow={sow} litters={countedLitters} onDone={() => void qc.invalidateQueries()} /></>} />
 
       <Tabs value={current} onValueChange={(v) => setTab(v as RecordTab)}>
         <TabsList className="no-print grid h-auto w-full grid-cols-5">
@@ -266,7 +268,7 @@ function AnimalHealthSection({sow,litters}:{sow:Sow;litters:Litter[]}) {
   <dl className="grid grid-cols-4 gap-2 rounded-xl bg-muted/40 p-3 text-center"><MiniStat label="vacinações" value={V.length}/><MiniStat label="medicamentos" value={M.length}/><MiniStat label="reforços a vir" value={V.filter((x:any)=>x.next_due_date&&x.next_due_date>=todayISO()).length}/><MiniStat label="antimicrobianos" value={M.filter((x:any)=>x.is_antimicrobial).length}/></dl>
   <div className="space-y-3">
    <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Syringe className="h-4 w-4 text-primary"/><h3 className="font-semibold">Tabela de vacinação</h3></div><NewAnimalVaccine sow={sow} litters={litters} onDone={refresh}/></div>
-   {vaccines.isLoading?<p className="text-xs text-muted-foreground">Carregando vacinações…</p>:vaccines.isError?<p className="rounded-lg bg-warn/10 p-3 text-xs">Não foi possível carregar as vacinações: {(vaccines.error as Error).message}</p>:V.length===0?<Empty>Nenhuma vacinação vinculada a esta matriz foi registrada.</Empty>:<div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[760px] text-sm"><thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr>{["Data","Vacina / produto","Alvo / identificação","Quantidade","Próxima data","Lote / validade","Responsáveis"].map(x=><th key={x} className="px-3 py-3 font-medium">{x}</th>)}</tr></thead><tbody className="divide-y">{V.map((x:any)=><tr key={x.id}><td className="px-3 py-3 font-mono text-xs">{fmtDate(x.vaccination_date)}</td><td className="px-3 py-3"><b>{x.vaccine_name}</b><p className="text-xs text-muted-foreground">{healthScopeText(x.animal_scope,x.piglet_identifier)}</p></td><td className="px-3 py-3 text-xs">{healthScopeText(x.animal_scope,x.piglet_identifier)}<p className="text-muted-foreground">{x.target_group}</p></td><td className="px-3 py-3 font-mono text-xs">{x.animals_vaccinated}/{x.animals_planned||"—"}</td><td className="px-3 py-3 font-mono text-xs">{fmtDate(x.next_due_date)}</td><td className="px-3 py-3 text-xs">{x.batch||"—"}<p className="text-muted-foreground">Val.: {fmtDate(x.expiry_date)}</p></td><td className="px-3 py-3 text-xs">{x.veterinarian||"Vet. —"}<p className="text-muted-foreground">{x.responsible||"Aplicador —"}</p></td></tr>)}</tbody></table></div>}
+   {vaccines.isLoading?<p className="text-xs text-muted-foreground">Carregando vacinações…</p>:vaccines.isError?<p className="rounded-lg bg-warn/10 p-3 text-xs">Não foi possível carregar as vacinações: {(vaccines.error as Error).message}</p>:V.length===0?<Empty>Nenhuma vacinação vinculada a esta matriz foi registrada.</Empty>:<div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[760px] text-sm"><thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr>{["Data","Vacina / produto","Alvo / identificação","Quantidade","Próxima data","Lote / validade","Responsáveis"].map(x=><th key={x} className="px-3 py-3 font-medium">{x}</th>)}</tr></thead><tbody className="divide-y">{V.map((x:any)=><tr key={x.id}><td className="px-3 py-3 font-mono text-xs">{fmtDate(x.vaccination_date)}</td><td className="px-3 py-3"><b>{x.vaccine_name}</b>{readDoseNote(x.notes)?<span className="ml-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[.68rem] font-semibold text-primary">{readDoseNote(x.notes)?.label}</span>:null}<p className="text-xs text-muted-foreground">{healthScopeText(x.animal_scope,x.piglet_identifier)}</p></td><td className="px-3 py-3 text-xs">{healthScopeText(x.animal_scope,x.piglet_identifier)}<p className="text-muted-foreground">{x.target_group}</p></td><td className="px-3 py-3 font-mono text-xs">{x.animals_vaccinated}/{x.animals_planned||"—"}</td><td className="px-3 py-3 font-mono text-xs">{fmtDate(x.next_due_date)}{x.next_due_date&&readDoseNote(x.notes)?.next?<p className="font-sans text-muted-foreground">{readDoseNote(x.notes)?.next}</p>:null}</td><td className="px-3 py-3 text-xs">{x.batch||"—"}<p className="text-muted-foreground">Val.: {fmtDate(x.expiry_date)}</p></td><td className="px-3 py-3 text-xs">{x.veterinarian||"Vet. —"}<p className="text-muted-foreground">{x.responsible||"Aplicador —"}</p></td></tr>)}</tbody></table></div>}
   </div>
   <div className="space-y-3">
    <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Pill className="h-4 w-4 text-primary"/><h3 className="font-semibold">Tabela de medicamentos e tratamentos</h3></div><NewAnimalMedication sow={sow} litters={litters} onDone={refresh}/></div>
@@ -287,9 +289,186 @@ function HealthTargetFields({sow,litters,scope,setScope}:{sow:Sow;litters:Litter
  </>;
 }
 
-function NewAnimalVaccine({sow,litters,onDone}:{sow:Sow;litters:Litter[];onDone:()=>void}) {
- const [busy,setBusy]=useState(false),[scope,setScope]=useState<HealthScope>("matriz");
- return <FormDialog title={`Nova vacinação · matriz ${sow.ear_tag}`} trigger={<Button size="sm"><Syringe className="mr-2 h-4 w-4"/>Registrar vacina</Button>}>{close=><form className="space-y-3" onSubmit={async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const s=String(fd.get("animal_scope"));const litter=String(fd.get("litter_id")||"")||null;const piglet=String(fd.get("piglet_identifier")||"").trim()||null;if(s!=="matriz"&&!litter){toast.error("Selecione a leitegada.");return;}if(s==="leitao"&&!piglet){toast.error("Informe a identificação do leitão.");return;}const payload={animal_scope:s,sow_id:sow.id,litter_id:litter,piglet_identifier:piglet,vaccine_name:String(fd.get("vaccine_name")).trim(),target_group:s==="matriz"?"Matriz":s==="leitegada"?"Leitegada":"Leitão individual",vaccination_date:String(fd.get("vaccination_date")),next_due_date:String(fd.get("next_due_date")||"")||null,animals_planned:Number(fd.get("planned")||0),animals_vaccinated:Number(fd.get("vaccinated")||0),manufacturer:String(fd.get("manufacturer")||"")||null,batch:String(fd.get("batch")||"")||null,expiry_date:String(fd.get("expiry_date")||"")||null,route:String(fd.get("route")||"")||null,protocol_reference:String(fd.get("protocol")||"")||null,veterinarian:String(fd.get("veterinarian")||"")||null,responsible:String(fd.get("responsible")||"")||null,notes:String(fd.get("notes")||"")||null};setBusy(true);const {error}=await db.from("vaccination_records").insert(payload);setBusy(false);if(error){toast.error(friendlyError(error));return;}toast.success("Vacinação registrada no prontuário.");close();onDone();}}><p className="text-xs text-muted-foreground">Registre somente uma aplicação realizada. Confira produto, lote, validade e protocolo com o médico-veterinário.</p><HealthTargetFields sow={sow} litters={litters} scope={scope} setScope={setScope}/><Field label="Vacina / produto"><Input name="vaccine_name" required/></Field><div className="grid grid-cols-2 gap-3"><Field label="Data aplicada"><Input name="vaccination_date" type="date" defaultValue={todayISO()} required/></Field><Field label="Próxima dose/revisão"><Input name="next_due_date" type="date"/></Field></div><div className="grid grid-cols-2 gap-3"><Field label="Animais planejados"><Input name="planned" type="number" min="0" defaultValue={scope==="matriz"?"1":"0"}/></Field><Field label="Animais vacinados"><Input name="vaccinated" type="number" min="0" defaultValue={scope==="matriz"?"1":"0"}/></Field></div><div className="grid grid-cols-2 gap-3"><Field label="Fabricante"><Input name="manufacturer"/></Field><Field label="Lote"><Input name="batch"/></Field></div><div className="grid grid-cols-2 gap-3"><Field label="Validade"><Input name="expiry_date" type="date"/></Field><Field label="Via (conforme bula)"><Input name="route"/></Field></div><Field label="Protocolo / referência veterinária"><Input name="protocol"/></Field><div className="grid grid-cols-2 gap-3"><Field label="Médico-veterinário"><Input name="veterinarian"/></Field><Field label="Aplicador"><Input name="responsible"/></Field></div><Field label="Observações"><Textarea name="notes" rows={2}/></Field><SubmitRow busy={busy} label="Salvar vacinação"/></form>}</FormDialog>;
+/** Vacina pedida pelo atalho "Registrar" da tela inicial (?vacina=NOME). */
+function askedVaccine(): string | null {
+  if (typeof window === "undefined") return null;
+  const raw = new URLSearchParams(window.location.search).get("vacina");
+  if (!raw) return null;
+  try {
+    const v: unknown = JSON.parse(raw);
+    return typeof v === "string" ? v : raw;
+  } catch {
+    return raw;
+  }
+}
+
+function NewAnimalVaccine({ sow, litters, onDone, initial = null }: { sow: Sow; litters: Litter[]; onDone: () => void; initial?: string | null }) {
+  const [busy, setBusy] = useState(false),
+    [scope, setScope] = useState<HealthScope>("matriz");
+  const doses = useDosePlanner();
+  const [vaccine, setVaccine] = useState(initial ?? "");
+  const [applied, setApplied] = useState(todayISO());
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [litterId, setLitterId] = useState("");
+  const [piglet, setPiglet] = useState("");
+  const plan = doses.plan({
+    target: scope === "matriz" ? "matriz" : "leitegada",
+    sowId: sow.id,
+    litterId: scope === "matriz" ? null : litterId || null,
+    piglet: scope === "leitao" ? piglet.trim() || null : null,
+    vaccine,
+    applied,
+    chosen,
+  });
+  return (
+    <FormDialog
+      defaultOpen={!!initial}
+      title={`Nova vacinação · matriz ${sow.ear_tag}`}
+      trigger={
+        <Button size="sm">
+          <Syringe className="mr-2 h-4 w-4" />
+          Registrar vacina
+        </Button>
+      }
+    >
+      {(close) => (
+        <form
+          className="space-y-3"
+          onChange={(e) => {
+            // Leitegada e leitão ficam nos campos de destino; acompanha para a conta da dose.
+            const fd = new FormData(e.currentTarget);
+            setLitterId(String(fd.get("litter_id") ?? ""));
+            setPiglet(String(fd.get("piglet_identifier") ?? ""));
+          }}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            const s = String(fd.get("animal_scope"));
+            const litter = String(fd.get("litter_id") || "") || null;
+            const pig = String(fd.get("piglet_identifier") || "").trim() || null;
+            if (s !== "matriz" && !litter) {
+              toast.error("Selecione a leitegada.");
+              return;
+            }
+            if (s === "leitao" && !pig) {
+              toast.error("Informe a identificação do leitão.");
+              return;
+            }
+            const date = String(fd.get("vaccination_date"));
+            const next = String(fd.get("next_due_date") || "") || null;
+            if (next && next <= date) {
+              toast.error("A próxima dose deve ser depois da aplicação.");
+              return;
+            }
+            const payload = {
+              animal_scope: s,
+              sow_id: sow.id,
+              litter_id: litter,
+              piglet_identifier: pig,
+              vaccine_name: String(fd.get("vaccine_name")).trim(),
+              target_group: s === "matriz" ? "Matriz" : s === "leitegada" ? "Leitegada" : "Leitão individual",
+              vaccination_date: date,
+              next_due_date: next,
+              animals_planned: Number(fd.get("planned") || 0),
+              animals_vaccinated: Number(fd.get("vaccinated") || 0),
+              manufacturer: String(fd.get("manufacturer") || "") || null,
+              batch: String(fd.get("batch") || "") || null,
+              expiry_date: String(fd.get("expiry_date") || "") || null,
+              route: String(fd.get("route") || "") || null,
+              protocol_reference: String(fd.get("protocol") || "") || null,
+              veterinarian: String(fd.get("veterinarian") || "") || null,
+              responsible: String(fd.get("responsible") || "") || null,
+              notes: doseNotes(String(fd.get("notes") || "").trim() || null, plan, next),
+            };
+            setBusy(true);
+            const { error } = await db.from("vaccination_records").insert(payload);
+            setBusy(false);
+            if (error) {
+              toast.error(friendlyError(error));
+              return;
+            }
+            toast.success(
+              next
+                ? `Vacinação registrada (${plan.label}). Próxima dose em ${fmtDate(next)}.`
+                : `Vacinação registrada (${plan.label}).`,
+            );
+            close();
+            onDone();
+          }}
+        >
+          <p className="text-xs text-muted-foreground">
+            Registre somente uma aplicação realizada. Confira produto, lote, validade e protocolo com o
+            médico-veterinário.
+          </p>
+          <HealthTargetFields sow={sow} litters={litters} scope={scope} setScope={setScope} />
+          <Field label="Vacina / produto">
+            <Input
+              name="vaccine_name"
+              required
+              list="vaccine-names"
+              value={vaccine}
+              onChange={(e) => setVaccine(e.target.value)}
+            />
+            <datalist id="vaccine-names">
+              {doses.names.map((n) => (
+                <option key={n} value={n} />
+              ))}
+            </datalist>
+          </Field>
+          <Field label="Data aplicada">
+            <Input
+              name="vaccination_date"
+              type="date"
+              value={applied}
+              max={todayISO()}
+              onChange={(e) => setApplied(e.target.value)}
+              required
+            />
+          </Field>
+          <NextDoseFields plan={plan} applied={applied} loading={doses.loading} onChoose={setChosen} />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Animais planejados">
+              <Input name="planned" type="number" min="0" defaultValue={scope === "matriz" ? "1" : "0"} />
+            </Field>
+            <Field label="Animais vacinados">
+              <Input name="vaccinated" type="number" min="0" defaultValue={scope === "matriz" ? "1" : "0"} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Fabricante">
+              <Input name="manufacturer" />
+            </Field>
+            <Field label="Lote">
+              <Input name="batch" />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Validade">
+              <Input name="expiry_date" type="date" />
+            </Field>
+            <Field label="Via (conforme bula)">
+              <Input name="route" />
+            </Field>
+          </div>
+          <Field label="Protocolo / referência veterinária">
+            <Input name="protocol" />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Médico-veterinário">
+              <Input name="veterinarian" />
+            </Field>
+            <Field label="Aplicador">
+              <Input name="responsible" />
+            </Field>
+          </div>
+          <Field label="Observações">
+            <Textarea name="notes" rows={2} />
+          </Field>
+          <SubmitRow busy={busy} label="Salvar vacinação" />
+        </form>
+      )}
+    </FormDialog>
+  );
 }
 
 function NewAnimalMedication({sow,litters,onDone}:{sow:Sow;litters:Litter[];onDone:()=>void}) {

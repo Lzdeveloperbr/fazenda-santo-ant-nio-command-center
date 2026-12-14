@@ -3,36 +3,40 @@
 @import "tw-animate-css";
 @custom-variant dark (&:where(.dark, .dark *));
 @theme inline {
- --font-sans:"Manrope",ui-sans-serif,system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;
+ --font-sans:"Inter",ui-sans-serif,system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;
  --radius-sm:calc(var(--radius) - 4px);--radius-md:calc(var(--radius) - 2px);--radius-lg:var(--radius);--radius-xl:calc(var(--radius) + 4px);
- --color-background:var(--background);--color-foreground:var(--foreground);--color-card:var(--card);--color-card-foreground:var(--card-foreground);--color-popover:var(--popover);--color-popover-foreground:var(--popover-foreground);--color-primary:var(--primary);--color-primary-foreground:var(--primary-foreground);--color-secondary:var(--secondary);--color-secondary-foreground:var(--secondary-foreground);--color-muted:var(--muted);--color-muted-foreground:var(--muted-foreground);--color-accent:var(--accent);--color-accent-foreground:var(--accent-foreground);--color-destructive:var(--destructive);--color-destructive-foreground:var(--destructive-foreground);--color-border:var(--border);--color-input:var(--input);--color-ring:var(--ring);--color-ok:var(--ok);--color-ok-glow:var(--ok-glow);--color-info:var(--info);--color-cyan:var(--cyan);--color-warn:var(--warn);--color-panel:var(--panel);--color-gold:var(--gold);--color-olive:var(--olive);--color-petrol:var(--petrol);--color-surface-2:var(--surface-2);--color-chart-1:var(--chart-1);--color-chart-2:var(--chart-2);--color-chart-3:var(--chart-3);--color-chart-4:var(--chart-4);--color-chart-5:var(--chart-5);--color-sidebar:var(--sidebar);--color-sidebar-foreground:var(--sidebar-foreground);--color-sidebar-primary:var(--sidebar-primary);--color-sidebar-primary-foreground:var(--sidebar-primary-foreground);--color-sidebar-accent:var(--sidebar-accent);--color-sidebar-accent-foreground:var(--sidebar-accent-foreground);--color-sidebar-border:var(--sidebar-border);--color-sidebar-ring:var(--sidebar-ring);
+ --color-background:var(--background);--color-header:var(--header);--color-foreground:var(--foreground);--color-card:var(--card);--color-card-foreground:var(--card-foreground);--color-popover:var(--popover);--color-popover-foreground:var(--popover-foreground);--color-primary:var(--primary);--color-primary-foreground:var(--primary-foreground);--color-secondary:var(--secondary);--color-secondary-foreground:var(--secondary-foreground);--color-muted:var(--muted);--color-muted-foreground:var(--muted-foreground);--color-accent:var(--accent);--color-accent-foreground:var(--accent-foreground);--color-destructive:var(--destructive);--color-destructive-foreground:var(--destructive-foreground);--color-border:var(--border);--color-input:var(--input);--color-ring:var(--ring);--color-ok:var(--ok);--color-ok-glow:var(--ok-glow);--color-info:var(--info);--color-cyan:var(--cyan);--color-warn:var(--warn);--color-panel:var(--panel);--color-gold:var(--gold);--color-olive:var(--olive);--color-petrol:var(--petrol);--color-surface-2:var(--surface-2);--color-chart-1:var(--chart-1);--color-chart-2:var(--chart-2);--color-chart-3:var(--chart-3);--color-chart-4:var(--chart-4);--color-chart-5:var(--chart-5);--color-sidebar:var(--sidebar);--color-sidebar-foreground:var(--sidebar-foreground);--color-sidebar-primary:var(--sidebar-primary);--color-sidebar-primary-foreground:var(--sidebar-primary-foreground);--color-sidebar-accent:var(--sidebar-accent);--color-sidebar-accent-foreground:var(--sidebar-accent-foreground);--color-sidebar-border:var(--sidebar-border);--color-sidebar-ring:var(--sidebar-ring);
 }
 :root{
- --radius:.75rem;
- --background:oklch(.975 .006 110);--card:oklch(1 0 0);--surface-2:oklch(.96 .008 145);--panel:oklch(.29 .052 158);
- --foreground:oklch(.25 .012 230);--card-foreground:var(--foreground);--popover:var(--card);--popover-foreground:var(--foreground);
- --muted:oklch(.94 .01 120);--muted-foreground:oklch(.47 .015 230);
- --primary:oklch(.38 .07 158);--primary-foreground:oklch(.985 .005 95);
- --olive:oklch(.55 .09 120);--petrol:oklch(.43 .065 210);--gold:oklch(.78 .1 85);
- --ok:oklch(.5 .11 155);--ok-glow:oklch(.58 .13 155);--info:oklch(.48 .08 215);--cyan:oklch(.56 .07 200);--warn:oklch(.62 .13 70);
- --destructive:oklch(.55 .18 27);--destructive-foreground:oklch(.99 0 0);
- --secondary:oklch(.93 .015 140);--secondary-foreground:oklch(.27 .03 158);--accent:oklch(.925 .025 150);--accent-foreground:oklch(.3 .06 158);
- --border:oklch(.89 .01 120);--input:oklch(.87 .012 120);--ring:oklch(.48 .09 158);
- --chart-1:oklch(.42 .08 158);--chart-2:oklch(.48 .07 210);--chart-3:oklch(.6 .09 120);--chart-4:oklch(.7 .1 85);--chart-5:oklch(.55 .16 27);
- --sidebar:var(--surface-2);--sidebar-foreground:var(--foreground);--sidebar-primary:var(--primary);--sidebar-primary-foreground:var(--primary-foreground);--sidebar-accent:var(--accent);--sidebar-accent-foreground:var(--accent-foreground);--sidebar-border:var(--border);--sidebar-ring:var(--ring);
- --grid-line:transparent;--shadow-panel:0 1px 2px oklch(.25 .02 160 / 6%),0 8px 24px -18px oklch(.25 .03 160 / 22%);--glow-ok:none;
+ --radius:.875rem;
+ /* Visual claro: fundo cinza-gelo, cartões brancos com borda fina e verde escuro de destaque. */
+ --background:oklch(.982 .003 150);--card:oklch(1 0 0);--surface-2:oklch(.972 .007 150);--panel:oklch(.3 .06 152);
+ --header:oklch(.972 .009 145);
+ --foreground:oklch(.22 .008 150);--card-foreground:var(--foreground);--popover:var(--card);--popover-foreground:var(--foreground);
+ --muted:oklch(.965 .005 150);--muted-foreground:oklch(.5 .012 150);
+ --primary:oklch(.48 .13 150);--primary-foreground:oklch(.99 .003 150);
+ --olive:oklch(.55 .09 120);--petrol:oklch(.45 .07 215);--gold:oklch(.78 .1 85);
+ --ok:oklch(.52 .13 150);--ok-glow:oklch(.6 .14 150);--info:oklch(.5 .09 230);--cyan:oklch(.56 .07 200);--warn:oklch(.64 .14 65);
+ --destructive:oklch(.56 .19 27);--destructive-foreground:oklch(.99 0 0);
+ --secondary:oklch(.965 .005 150);--secondary-foreground:oklch(.24 .01 150);--accent:oklch(.955 .024 150);--accent-foreground:oklch(.36 .1 150);
+ --border:oklch(.915 .006 150);--input:oklch(.885 .008 150);--ring:oklch(.55 .13 150);
+ --chart-1:oklch(.5 .13 150);--chart-2:oklch(.5 .08 220);--chart-3:oklch(.62 .1 125);--chart-4:oklch(.74 .12 80);--chart-5:oklch(.56 .17 27);
+ --sidebar:oklch(1 0 0);--sidebar-foreground:var(--foreground);--sidebar-primary:var(--primary);--sidebar-primary-foreground:var(--primary-foreground);--sidebar-accent:oklch(.955 .03 150);--sidebar-accent-foreground:oklch(.36 .1 150);--sidebar-border:var(--border);--sidebar-ring:var(--ring);
+ --grid-line:transparent;--shadow-panel:0 1px 2px oklch(.2 .02 150 / 5%),0 2px 10px -4px oklch(.2 .02 150 / 7%);--shadow-button:0 8px 18px -10px oklch(.48 .13 150 / 75%);--glow-ok:none;
 }
 .dark{
+ --header:oklch(.2 .014 170);
  --background:oklch(.17 .012 180);--card:oklch(.21 .014 175);--surface-2:oklch(.245 .016 175);--panel:oklch(.2 .03 165);
  --foreground:oklch(.94 .008 100);--muted:oklch(.25 .014 175);--muted-foreground:oklch(.72 .015 150);
- --primary:oklch(.72 .1 155);--primary-foreground:oklch(.18 .03 160);
+ --primary:oklch(.74 .13 150);--primary-foreground:oklch(.18 .03 155);
  --olive:oklch(.72 .1 120);--petrol:oklch(.7 .07 205);--gold:oklch(.8 .1 85);
  --ok:oklch(.74 .13 155);--ok-glow:oklch(.8 .14 155);--info:oklch(.74 .08 215);--cyan:oklch(.76 .07 200);--warn:oklch(.8 .12 75);
  --destructive:oklch(.68 .17 25);
  --secondary:oklch(.27 .018 170);--secondary-foreground:oklch(.92 .01 100);--accent:oklch(.29 .03 160);--accent-foreground:oklch(.92 .02 150);
  --border:oklch(.31 .015 175);--input:oklch(.34 .015 175);--ring:oklch(.72 .1 155);
  --chart-1:oklch(.72 .11 155);--chart-2:oklch(.72 .08 210);--chart-3:oklch(.76 .1 120);--chart-4:oklch(.8 .1 85);--chart-5:oklch(.68 .16 27);
- --sidebar:oklch(.15 .015 175);--sidebar-accent:oklch(.24 .02 170);
+ --sidebar:oklch(.19 .014 175);--sidebar-accent:oklch(.27 .04 155);--sidebar-accent-foreground:oklch(.9 .05 150);
+ --shadow-button:0 8px 18px -10px oklch(0 0 0 / 60%);
  --shadow-panel:0 1px 2px oklch(0 0 0 / 30%),0 10px 30px -20px oklch(0 0 0 / 60%);
 }
 @layer base{
@@ -40,16 +44,21 @@
  html{color-scheme:light;scroll-behavior:smooth}
  html.dark{color-scheme:dark}
  body{transition:background-color .25s ease,color .25s ease}
- h1,h2,h3{letter-spacing:0}
+ h1,h2,h3{letter-spacing:-.018em}
+ h1{letter-spacing:-.025em}
  body{background:var(--color-background);color:var(--color-foreground);font-family:var(--font-sans);-webkit-font-smoothing:antialiased}
  button,a{-webkit-tap-highlight-color:transparent}
  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in oklab,var(--ring) 48%,transparent);outline-offset:2px}
  ::selection{background:oklch(.82 .13 145 / 55%);color:oklch(.2 .04 150)}
 }
 @utility tech-grid{background:var(--background)}
-@utility panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-panel)}
-@utility farm-surface{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-panel)}
-@utility label-tech{font-size:.66rem;font-weight:750;letter-spacing:0;text-transform:uppercase;color:var(--muted-foreground)}
+@utility panel{background:var(--card);border:1px solid var(--border);border-radius:calc(var(--radius) + 2px);box-shadow:var(--shadow-panel)}
+@utility farm-surface{background:var(--card);border:1px solid var(--border);border-radius:calc(var(--radius) + 2px);box-shadow:var(--shadow-panel)}
+/* Atalho quadrado com ícone em cima e nome embaixo (grade de módulos). */
+@utility tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45rem;min-height:5.5rem;padding:.75rem .35rem;text-align:center;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-panel);font-size:.8rem;font-weight:600;line-height:1.15;color:var(--foreground)}
+@utility label-tech{font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-foreground)}
+/* Rótulo pequeno em maiúsculas acima dos títulos ("VISÃO GERAL"). */
+@utility eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted-foreground)}
 @utility status-dot{display:inline-block;width:.5rem;height:.5rem;border-radius:9999px;background:var(--ok);box-shadow:0 0 0 4px color-mix(in oklab,var(--ok) 13%,transparent)}
 @keyframes rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
 @keyframes pulse-soft{50%{opacity:.45}}

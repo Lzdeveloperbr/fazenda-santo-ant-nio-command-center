@@ -66,8 +66,8 @@ export function SectionTitle({
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
-        <p className="text-[.66rem] font-bold uppercase tracking-[.16em] text-primary">{kicker}</p>
-        <h2 className="mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">{title}</h2>
+        <p className="eyebrow">{kicker}</p>
+        <h2 className="mt-1.5 text-[1.45rem] font-semibold leading-tight sm:text-[1.7rem]">{title}</h2>
       </div>
       {action && <div className="flex max-w-full flex-wrap gap-2">{action}</div>}
     </div>

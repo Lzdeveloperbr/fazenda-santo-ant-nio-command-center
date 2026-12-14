@@ -13,14 +13,15 @@ const COVERED = new Set([
   "parto",
   "desmame",
   "protocolo",
+  "vacina",
 ]);
 
 /** Tela inicial: o que fazer hoje (some quando não há nada). */
 export function TodayCard() {
   const today = todayISO();
   const { items: agenda } = useAgenda(addDaysISO(today, -60), today, today);
-  // Cio, diagnóstico, maternidade, parto, desmame, vacinas e ferro ficam no calendário
-  // automático logo acima; aqui só o resto (tarefas, tratamentos, revisões, próximas doses).
+  // Cio, diagnóstico, maternidade, parto, desmame, vacinas (com as próximas doses) e ferro ficam
+  // no "O que fazer hoje" logo acima; aqui só o resto (tarefas, tratamentos, revisões, contas).
   const list = useMemo(
     () =>
       buildTodayList({
@@ -33,15 +34,15 @@ export function TodayCard() {
   );
   const [all, setAll] = useState(false);
 
-  if (!list.length) return <section className="rounded-xl border border-border bg-card p-4"><h2 className="text-base font-bold">Outras tarefas</h2><p className="mt-2 text-sm text-muted-foreground">Nenhuma outra pendência encontrada nesta lista. Os manejos reprodutivos e protocolos aparecem na operação de hoje.</p><Link to="/agenda" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary">Conferir agenda completa <ArrowRight className="h-4 w-4" /></Link></section>;
+  if (!list.length) return <section className="panel p-4 sm:p-5"><h2 className="flex items-center gap-2 text-xl font-semibold"><CalendarCheck className="h-5 w-5 text-primary" strokeWidth={1.8} />Outras tarefas</h2><p className="mt-3 rounded-xl bg-muted p-4 text-sm text-muted-foreground">Nenhuma outra pendência encontrada nesta lista. Vacinas, manejos reprodutivos e protocolos aparecem no "O que fazer hoje".</p><Link to="/agenda" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary">Conferir agenda completa <ArrowRight className="h-4 w-4" /></Link></section>;
   const lateCount = list.filter((i) => i.daysLate > 0).length;
   const shown = all ? list : list.slice(0, 8);
   return (
-    <section className="rounded-2xl border border-primary/30 bg-card p-4 shadow-sm sm:p-5">
+    <section className="panel p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-bold">
-            <CalendarCheck className="h-5 w-5 text-primary" />
+          <h2 className="flex items-center gap-2 text-xl font-semibold">
+            <CalendarCheck className="h-5 w-5 text-primary" strokeWidth={1.8} />
             Outras tarefas
           </h2>
           <p className="text-xs text-muted-foreground">

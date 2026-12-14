@@ -28,6 +28,8 @@ import {
   type LitterState,
 } from "@/lib/farm/litter-care";
 import { norm } from "@/lib/farm/vaccine-map";
+import { doseNotes, NextDoseFields, useDosePlanner } from "@/components/farm/NextDose";
+import { ordinalDose } from "@/lib/farm/vaccine-doses";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
 
@@ -138,7 +140,7 @@ export function LitterCareMap() {
                     <I className="h-4 w-4 shrink-0" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold">
-                        {c.name} <span className="font-normal">· dia {c.offset}</span>
+                        {c.label} <span className="font-normal">· dia {c.offset}</span>
                       </span>
                       <span>
                         {LITTER_LABEL[cell.state]}
@@ -187,12 +189,36 @@ function RegisterLitterCare({
   const qc = useQueryClient();
   const today = todayISO();
   const [busy, setBusy] = useState(false);
+  const doses = useDosePlanner();
+  const [applied, setApplied] = useState(
+    cell.due <= today && cell.due >= litter.farrowing_date ? cell.due : today,
+  );
+  // Coluna de série (1ª, 2ª dose do mesmo produto) já diz qual dose é; senão a conta decide.
+  const [chosen, setChosen] = useState<string | null>(
+    col.doses > 1 ? ordinalDose(col.rank + 1) : null,
+  );
+  const plan =
+    col.kind === "vacina"
+      ? doses.plan({
+          target: "leitegada",
+          sowId: litter.sow_id,
+          litterId: litter.id,
+          vaccine: col.name,
+          applied,
+          chosen,
+        })
+      : null;
   async function save(e: FormEvent<HTMLFormElement>, close: () => void) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const date = String(fd.get("date"));
     if (!date || date > today || date < litter.farrowing_date) {
       toast.error("Data entre o parto e hoje.");
+      return;
+    }
+    const next = String(fd.get("next_due_date") ?? "") || null;
+    if (next && next <= date) {
+      toast.error("A próxima dose deve ser depois da aplicação.");
       return;
     }
     const n = Number(fd.get("n") || 0);
@@ -207,13 +233,14 @@ function RegisterLitterCare({
             target_group: "Leitegada",
             vaccine_name: col.name,
             vaccination_date: date,
+            next_due_date: next,
             animals_planned: n,
             animals_vaccinated: n,
             batch: t("batch"),
             manufacturer: t("manufacturer"),
             protocol_reference: col.name,
             responsible: t("responsible"),
-            notes: t("notes"),
+            notes: plan ? doseNotes(t("notes"), plan, next) : t("notes"),
           })
         : await supabase.from("medication_records").insert({
             animal_scope: "leitegada",
@@ -241,14 +268,14 @@ function RegisterLitterCare({
       toast.error(errMsg(res.error));
       return;
     }
-    toast.success(`${col.name} registrado na leitegada da ${sowTag}.`);
+    toast.success(`${col.label} registrado na leitegada da ${sowTag}.`);
     void qc.invalidateQueries({ queryKey: ["vaccination_records"] });
     void qc.invalidateQueries({ queryKey: ["piglet_identifications"] });
     close();
   }
   return (
     <FormDialog
-      title={`${col.name} · leitegada da ${sowTag}`}
+      title={`${col.label} · leitegada da ${sowTag}`}
       trigger={
         <Button size="sm" variant="outline" className="h-8 shrink-0 bg-card">
           Registrar
@@ -267,9 +294,8 @@ function RegisterLitterCare({
               <Input
                 name="date"
                 type="date"
-                defaultValue={
-                  cell.due <= today && cell.due >= litter.farrowing_date ? cell.due : today
-                }
+                value={applied}
+                onChange={(e) => setApplied(e.target.value)}
                 min={litter.farrowing_date}
                 max={today}
                 className="h-11"
@@ -297,6 +323,14 @@ function RegisterLitterCare({
               </Field>
             )}
           </div>
+          {plan && (
+            <NextDoseFields
+              plan={plan}
+              applied={applied}
+              loading={doses.loading}
+              onChoose={setChosen}
+            />
+          )}
           {col.kind === "vacina" && (
             <Field label="Responsável">
               <Input name="responsible" />
