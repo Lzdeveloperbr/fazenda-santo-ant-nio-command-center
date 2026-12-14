@@ -44,6 +44,7 @@ import { Route as AuthenticatedMortalidadeRouteImport } from './routes/_authenti
 import { Route as AuthenticatedMutiraoRouteImport } from './routes/_authenticated/mutirao'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AuthenticatedPartoRouteImport } from './routes/_authenticated/parto'
+import { Route as AuthenticatedProdutividadeRouteImport } from './routes/_authenticated/produtividade'
 import { Route as AuthenticatedRelatorioGeralRouteImport } from './routes/_authenticated/relatorio-geral'
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
 import { Route as AuthenticatedReproducaoRouteImport } from './routes/_authenticated/reproducao'
@@ -240,6 +241,12 @@ const AuthenticatedPartoRoute = AuthenticatedPartoRouteImport.update({
   path: '/parto',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedProdutividadeRoute =
+  AuthenticatedProdutividadeRouteImport.update({
+    id: '/produtividade',
+    path: '/produtividade',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRelatorioGeralRoute =
   AuthenticatedRelatorioGeralRouteImport.update({
     id: '/relatorio-geral',
@@ -329,6 +336,7 @@ export interface FileRoutesByFullPath {
   '/mutirao': typeof AuthenticatedMutiraoRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/parto': typeof AuthenticatedPartoRoute
+  '/produtividade': typeof AuthenticatedProdutividadeRoute
   '/relatorio-geral': typeof AuthenticatedRelatorioGeralRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/reproducao': typeof AuthenticatedReproducaoRoute
@@ -375,6 +383,7 @@ export interface FileRoutesByTo {
   '/mutirao': typeof AuthenticatedMutiraoRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/parto': typeof AuthenticatedPartoRoute
+  '/produtividade': typeof AuthenticatedProdutividadeRoute
   '/relatorio-geral': typeof AuthenticatedRelatorioGeralRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/reproducao': typeof AuthenticatedReproducaoRoute
@@ -423,6 +432,7 @@ export interface FileRoutesById {
   '/_authenticated/mutirao': typeof AuthenticatedMutiraoRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/_authenticated/parto': typeof AuthenticatedPartoRoute
+  '/_authenticated/produtividade': typeof AuthenticatedProdutividadeRoute
   '/_authenticated/relatorio-geral': typeof AuthenticatedRelatorioGeralRoute
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
   '/_authenticated/reproducao': typeof AuthenticatedReproducaoRoute
@@ -471,6 +481,7 @@ export interface FileRouteTypes {
     | '/mutirao'
     | '/painel'
     | '/parto'
+    | '/produtividade'
     | '/relatorio-geral'
     | '/relatorios'
     | '/reproducao'
@@ -517,6 +528,7 @@ export interface FileRouteTypes {
     | '/mutirao'
     | '/painel'
     | '/parto'
+    | '/produtividade'
     | '/relatorio-geral'
     | '/relatorios'
     | '/reproducao'
@@ -564,6 +576,7 @@ export interface FileRouteTypes {
     | '/_authenticated/mutirao'
     | '/_authenticated/painel'
     | '/_authenticated/parto'
+    | '/_authenticated/produtividade'
     | '/_authenticated/relatorio-geral'
     | '/_authenticated/relatorios'
     | '/_authenticated/reproducao'
@@ -829,6 +842,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPartoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/produtividade': {
+      id: '/_authenticated/produtividade'
+      path: '/produtividade'
+      fullPath: '/produtividade'
+      preLoaderRoute: typeof AuthenticatedProdutividadeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/relatorio-geral': {
       id: '/_authenticated/relatorio-geral'
       path: '/relatorio-geral'
@@ -948,6 +968,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMutiraoRoute: typeof AuthenticatedMutiraoRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
   AuthenticatedPartoRoute: typeof AuthenticatedPartoRoute
+  AuthenticatedProdutividadeRoute: typeof AuthenticatedProdutividadeRoute
   AuthenticatedRelatorioGeralRoute: typeof AuthenticatedRelatorioGeralRoute
   AuthenticatedRelatoriosRoute: typeof AuthenticatedRelatoriosRoute
   AuthenticatedReproducaoRoute: typeof AuthenticatedReproducaoRoute
@@ -992,6 +1013,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMutiraoRoute: AuthenticatedMutiraoRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
   AuthenticatedPartoRoute: AuthenticatedPartoRoute,
+  AuthenticatedProdutividadeRoute: AuthenticatedProdutividadeRoute,
   AuthenticatedRelatorioGeralRoute: AuthenticatedRelatorioGeralRoute,
   AuthenticatedRelatoriosRoute: AuthenticatedRelatoriosRoute,
   AuthenticatedReproducaoRoute: AuthenticatedReproducaoRoute,

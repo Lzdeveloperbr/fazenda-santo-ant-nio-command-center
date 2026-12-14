@@ -128,12 +128,17 @@ function SowRecord() {
         </div>
         <p className="mt-2 text-sm text-muted-foreground">{situation.reason}</p>
         {sow.notes && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-muted/50 p-3 text-sm leading-6">{sow.notes}</p>}
-        <dl className="mt-4 grid grid-cols-4 gap-2 border-t pt-4 text-center">
-          <MiniStat label={countedLitters.length === 1 ? "parto" : "partos"} value={countedLitters.length} />
-          <MiniStat label="nascidos vivos" value={totalAlive} />
-          <MiniStat label="desmamados" value={totalWeaned} />
-          <MiniStat label="mortes" value={totalDeaths} />
-        </dl>
+        <div className="mt-4 border-t pt-3">
+          <p className="text-center text-xs font-semibold text-muted-foreground">
+            Na vida da matriz (LPV) · partos lançados no app
+          </p>
+          <dl className="mt-2 grid grid-cols-4 gap-2 text-center">
+            <MiniStat label={countedLitters.length === 1 ? "parto" : "partos"} value={countedLitters.length} />
+            <MiniStat label="nascidos vivos" value={totalAlive} />
+            <MiniStat label="desmamados" value={totalWeaned} />
+            <MiniStat label="mortes" value={totalDeaths} />
+          </dl>
+        </div>
       </section>
 
       <SowActions sow={sow} health={<><NewAnimalVaccine sow={sow} litters={countedLitters} onDone={() => void qc.invalidateQueries()} /><NewAnimalMedication sow={sow} litters={countedLitters} onDone={() => void qc.invalidateQueries()} /></>} />

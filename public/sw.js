@@ -3,7 +3,7 @@
 // - Arquivos do app (js, css, fontes, ícones): cache primeiro (nomes com hash).
 // - Dados do Supabase não passam por aqui (outro domínio): a cópia offline dos dados fica no
 //   IndexedDB do app, por usuário, e é apagada ao sair da conta.
-const VERSION = "v5";
+const VERSION = "v6";
 const PAGES = `fsa-pages-${VERSION}`;
 const ASSETS = `fsa-assets-${VERSION}`;
 const PRECACHE = ["/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/santo-antonio-agro.svg"];

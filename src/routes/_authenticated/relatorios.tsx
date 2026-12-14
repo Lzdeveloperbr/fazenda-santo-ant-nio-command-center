@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { FileSpreadsheet, FileText, Printer, Download } from "lucide-react";
+import { FileSpreadsheet, FileText, Printer, Download, Network } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { LogoMark } from "@/components/farm/Logo";
@@ -198,6 +198,21 @@ function Relatorios() {
             <span className="block text-sm text-muted-foreground">
               Tudo da granja num documento só, com texto e tabelas. Escolha de qual dia até qual
               dia e envie no WhatsApp.
+            </span>
+          </span>
+        </Link>
+        <Link
+          to="/produtividade"
+          className="panel flex min-h-16 items-center gap-3 p-4 transition hover:bg-muted/60"
+        >
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-primary">
+            <Network className="h-5 w-5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-bold">Produtividade da granja (DFA)</span>
+            <span className="block text-sm text-muted-foreground">
+              Desmamados por porca por ano e o que puxa esse número, com metas, semana a semana e
+              plantel por ordem de parto.
             </span>
           </span>
         </Link>

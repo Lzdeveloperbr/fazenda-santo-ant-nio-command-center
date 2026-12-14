@@ -57,6 +57,7 @@ import {
   Sparkles,
   Route as RouteIcon,
   Wind,
+  Network,
 } from "lucide-react";
 import { accessQuery, ROLE_INFO } from "@/lib/access";
 import { InstallAppButton } from "@/components/farm/InstallAppButton";
@@ -126,6 +127,8 @@ const MENU_KEYWORDS: Record<string, string> = {
   "/relatorios": "relatorio indicadores exportar excel planilha",
   "/relatorio-geral":
     "relatorio geral semana semanal mensal periodo pdf whatsapp enviar imprimir resumo completo",
+  "/produtividade":
+    "produtividade dfa desmamados femea ano partos arvore indicadores metas meta ordem de parto plantel mapa semana lpv idc retorno taxa de parto",
   "/baias": "baia setor caderno racao",
   "/cartoes-matriz": "cartao ficha gaiola imprimir porca matriz",
   "/calculadoras": "calculo conta formula",
@@ -294,6 +297,13 @@ const NAV = [
     label: "Central de relatórios",
     short: "Relatórios",
     icon: FileBarChart,
+    group: "Relatórios e análises",
+  },
+  {
+    to: "/produtividade",
+    label: "Produtividade (DFA)",
+    short: "Produtividade",
+    icon: Network,
     group: "Relatórios e análises",
   },
   {

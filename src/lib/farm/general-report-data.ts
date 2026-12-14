@@ -147,9 +147,13 @@ const read = <T>(label: string, name: string, columns: string, filter?: (q: Quer
     const q = table(name, columns);
     return (filter ? filter(q) : q).order("id").range(a, b);
   });
-const between = (column: string, a: string, b: string) => `and(${column}.gte.${a},${column}.lte.${b})`;
+const between = (column: string, a: string, b: string) =>
+  `and(${column}.gte.${a},${column}.lte.${b})`;
 const inWindow = (column: string, a: string, b: string) => (q: Query) =>
   q.gte(column, a).lte(column, b);
+
+/** Leitura paginada de uma tabela e filtro de datas, para outras telas de análise. */
+export { read as readRows, inWindow as dateWindow };
 
 /** Tudo o que o relatório usa, menos o financeiro (que tem consulta própria). */
 export async function loadReportInput(p: {
@@ -306,11 +310,7 @@ export async function loadReportInput(p: {
       "id, item_id, movement_type, movement_date, quantity",
       inWindow("movement_date", w.since, w.until),
     ),
-    read<RBatch>(
-      "os lotes",
-      "production_batches",
-      "id, name, phase, status, current_headcount",
-    ),
+    read<RBatch>("os lotes", "production_batches", "id, name, phase, status, current_headcount"),
     read<RBatchEvent>(
       "os lançamentos dos lotes",
       "batch_events",

@@ -31,7 +31,7 @@ type AutoTableFn = (doc: jsPDF, options: UserOptions) => void;
  */
 export function pdfText(s: string): string {
   return s
-    .replace(/[   ]/g, " ")
+    .replace(/[\u00a0\u2007\u202f]/g, " ")
     .replace(/−/g, "-")
     .replace(/[→➜]/g, "->")
     .replace(/≥/g, ">=")
@@ -50,11 +50,14 @@ export function pdfCell(v: Cell): string {
 // O PDF só é gerado no aparelho: no servidor a biblioteca nem entra no pacote.
 const loadLibs = import.meta.env.SSR
   ? null
-  : () => Promise.all([import("jspdf"), import("jspdf-autotable")]);
+  : () => Promise.all([import("jspdf"), import("jspdf-autotable"), import("./brand-logo")]);
+
+/** Logo da granja de cada documento (fica de fora se a imagem não carregar). */
+const logos = new WeakMap<jsPDF, string>();
 
 export async function createPdf(landscape = false) {
   if (!loadLibs) throw new Error("O PDF é gerado no aparelho.");
-  const [{ jsPDF }, mod] = await loadLibs();
+  const [{ jsPDF }, mod, brand] = await loadLibs();
   const autoTable = (mod.autoTable ?? mod.default) as AutoTableFn;
   const doc = new jsPDF({
     unit: "mm",
@@ -63,7 +66,21 @@ export async function createPdf(landscape = false) {
     compress: true,
   });
   doc.setLineHeightFactor(1.3);
+  logos.set(doc, brand.BRAND_LOGO_PNG);
   return { doc, autoTable };
+}
+
+/** Desenha a logo; devolve false (e segue sem ela) se a imagem falhar. */
+function drawLogo(doc: jsPDF, x: number, y: number, size: number) {
+  const png = logos.get(doc);
+  if (!png) return false;
+  try {
+    doc.addImage(png, "PNG", x, y, size, size, "marca-granja", "FAST");
+    return true;
+  } catch {
+    logos.delete(doc);
+    return false;
+  }
 }
 
 export const pageWidth = (doc: jsPDF) => doc.internal.pageSize.getWidth();
@@ -71,9 +88,15 @@ export const pageHeight = (doc: jsPDF) => doc.internal.pageSize.getHeight();
 /** Largura útil (entre as margens). */
 export const contentWidth = (doc: jsPDF) => pageWidth(doc) - 2 * PDF_MARGIN;
 /** Altura de uma linha de texto em mm, para o tamanho de letra dado (pt). */
-export const lineHeight = (doc: jsPDF, size: number) => (size * doc.getLineHeightFactor() * 25.4) / 72;
+export const lineHeight = (doc: jsPDF, size: number) =>
+  (size * doc.getLineHeightFactor() * 25.4) / 72;
 
-function font(doc: jsPDF, size: number, style: "normal" | "bold" | "italic" = "normal", color: RGB = PDF_INK) {
+function font(
+  doc: jsPDF,
+  size: number,
+  style: "normal" | "bold" | "italic" = "normal",
+  color: RGB = PDF_INK,
+) {
   doc.setFont("helvetica", style);
   doc.setFontSize(size);
   doc.setTextColor(...color);
@@ -85,24 +108,28 @@ export function drawTitle(
   o: { farmName: string; title: string; lines: string[] },
 ): number {
   const W = pageWidth(doc);
+  // Logo à esquerda do título; o texto começa depois dela.
+  const LOGO = 19;
+  const x = drawLogo(doc, PDF_MARGIN, 8, LOGO) ? PDF_MARGIN + LOGO + 5 : PDF_MARGIN;
+  const width = W - PDF_MARGIN - x;
   let y = 14;
   font(doc, 10.5, "bold", PDF_GREEN);
-  doc.text(pdfText(o.farmName.toUpperCase()), PDF_MARGIN, y);
+  doc.text(pdfText(o.farmName.toUpperCase()), x, y);
   y += 9;
   font(doc, 21, "bold");
-  for (const l of doc.splitTextToSize(pdfText(o.title), W - 2 * PDF_MARGIN) as string[]) {
-    doc.text(l, PDF_MARGIN, y);
+  for (const l of doc.splitTextToSize(pdfText(o.title), width) as string[]) {
+    doc.text(l, x, y);
     y += 8;
   }
   y -= 1.5;
   font(doc, 11.5, "normal", PDF_SOFT);
   for (const line of o.lines) {
-    for (const l of doc.splitTextToSize(pdfText(line), W - 2 * PDF_MARGIN) as string[]) {
-      doc.text(l, PDF_MARGIN, y);
+    for (const l of doc.splitTextToSize(pdfText(line), width) as string[]) {
+      doc.text(l, x, y);
       y += 5.4;
     }
   }
-  y += 0.5;
+  y = Math.max(y + 0.5, x > PDF_MARGIN ? 8 + LOGO + 3 : 0);
   doc.setDrawColor(...PDF_GREEN);
   doc.setLineWidth(0.7);
   doc.line(PDF_MARGIN, y, W - PDF_MARGIN, y);
@@ -110,10 +137,7 @@ export function drawTitle(
 }
 
 /** Faixa verde, cabeçalho (a partir da 2ª folha) e rodapé com "Página X de Y" em todas as folhas. */
-export function decoratePages(
-  doc: jsPDF,
-  o: { farmName: string; header: string; footer: string },
-) {
+export function decoratePages(doc: jsPDF, o: { farmName: string; header: string; footer: string }) {
   const W = pageWidth(doc);
   const H = pageHeight(doc);
   const n = doc.getNumberOfPages();
@@ -124,8 +148,9 @@ export function decoratePages(
     doc.setDrawColor(...PDF_LINE);
     doc.setLineWidth(0.3);
     if (i > 1) {
+      const x = drawLogo(doc, PDF_MARGIN, 5.4, 5.6) ? PDF_MARGIN + 7.4 : PDF_MARGIN;
       font(doc, 9, "bold", PDF_GREEN);
-      doc.text(pdfText(o.farmName.toUpperCase()), PDF_MARGIN, 10);
+      doc.text(pdfText(o.farmName.toUpperCase()), x, 10);
       font(doc, 9, "normal", PDF_SOFT);
       doc.text(pdfText(o.header), W - PDF_MARGIN, 10, { align: "right" });
       doc.line(PDF_MARGIN, 12.5, W - PDF_MARGIN, 12.5);
@@ -198,7 +223,9 @@ export function numberColumnStyles(
 
 /** Y onde a última tabela terminou. */
 export function lastTableEnd(doc: jsPDF, fallback: number) {
-  return (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? fallback;
+  return (
+    (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? fallback
+  );
 }
 
 export type TablePdfInput = {

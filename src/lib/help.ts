@@ -207,6 +207,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "produtividade",
+    area: "Gestão",
+    title: "Produtividade da granja (DFA, metas e semanas)",
+    link: "/produtividade",
+    steps: [
+      "Menu › Produtividade (DFA). No topo fica quantos leitões cada porca desmama por ano (DFA), que é partos por porca por ano × desmamados por leitegada.",
+      "Embaixo, cada número que puxa o DFA: intervalo entre partos, dias parados, desmame até a cobertura, retorno ao cio, nascidos vivos, natimortos e mortalidade. Toque num número para ver como é calculado.",
+      "Em “Definir metas” anote o que a granja quer alcançar: o número fica verde na meta e amarelo fora dela. As metas ficam salvas no aparelho.",
+      "“Semana a semana” mostra coberturas, partos, desmamados e mortes de cada semana e o que está previsto nas próximas; “Plantel” mostra as porcas por ordem de parto.",
+      "Os números por ano só aparecem com pelo menos 3 meses de partos e desmames lançados no app.",
+    ],
+  },
+  {
     id: "relatorios",
     area: "Gestão",
     title: "Relatórios e exportação",
