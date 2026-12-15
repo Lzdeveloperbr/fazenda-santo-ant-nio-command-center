@@ -45,19 +45,17 @@ function BibliotecaSuinos() {
 
   return (
     <div className="space-y-6">
-      <section className="relative isolate overflow-hidden rounded-[1.6rem] hero-premium px-5 py-6 text-white shadow-lg sm:px-7 sm:py-8">
-        <div className="absolute -right-12 -top-24 -z-10 h-64 w-64 rounded-full border border-white/10" />
-        <div className="absolute -right-1 -top-12 -z-10 h-44 w-44 rounded-full border border-white/10" />
+      <section className="panel px-5 py-6 sm:px-7 sm:py-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
-            <p className="text-[.65rem] font-bold uppercase tracking-[.18em] text-[#D7B66C]">Centro de conhecimento · Fazenda Santo Antônio</p>
+            <p className="eyebrow">Centro de conhecimento · Fazenda Santo Antônio</p>
             <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Biblioteca técnica de suinocultura</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-white/75">Conteúdo organizado para apoiar o manejo real da granja: da reprodução à terminação, com rotinas, sinais de atenção, indicadores e fontes técnicas para aprofundar.</p>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">Conteúdo organizado para apoiar o manejo real da granja: da reprodução à terminação, com rotinas, sinais de atenção, indicadores e fontes técnicas para aprofundar.</p>
           </div>
-          <div className="rounded-2xl border border-white/15 bg-white/[.08] p-4">
-            <BookOpen className="h-6 w-6 text-[#D7B66C]" />
+          <div className="rounded-2xl border border-border bg-muted/50 p-4">
+            <BookOpen className="h-6 w-6 text-primary" />
             <p className="mt-2 text-2xl font-bold tabular-nums">{SWINE_KNOWLEDGE.length}</p>
-            <p className="text-xs text-white/65">guias práticos</p>
+            <p className="text-xs text-muted-foreground">guias práticos</p>
           </div>
         </div>
         <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -67,9 +65,9 @@ function BibliotecaSuinos() {
             ["Produção", "Creche até terminação"],
             ["Gestão", "Indicadores e rotina"],
           ].map(([label, sub]) => (
-            <div key={label} className="rounded-xl border border-white/10 bg-white/[.06] p-3">
+            <div key={label} className="rounded-xl border border-border bg-muted/40 p-3">
               <p className="text-sm font-semibold">{label}</p>
-              <p className="mt-1 text-[.7rem] leading-4 text-white/60">{sub}</p>
+              <p className="mt-1 text-[.7rem] leading-4 text-muted-foreground">{sub}</p>
             </div>
           ))}
         </div>

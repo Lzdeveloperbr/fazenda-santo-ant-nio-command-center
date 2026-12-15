@@ -1,4 +1,5 @@
 import { isActiveSowStatus } from "./reproduction";
+import { isSuisengName } from "../../../supabase/functions/_shared/vaccine-series.ts";
 
 export const SUISENG_SOURCE = "https://www.bulario.vet.br/2016/06/bula-suiseng.html";
 export const SUISENG_MANUFACTURER = "https://www.hipra.com/pt/saude-animal/produtos/suiseng";
@@ -6,10 +7,8 @@ const addDays = (date: string, days: number) =>
   new Date(Date.parse(`${date}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 const validDate = (date: string | null | undefined): date is string =>
   !!date && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date));
-const normalize = (name: string) =>
-  name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 // SUISENG DIFF is a different product and must never count for this schedule.
-export const isSuiseng = (name: string) => /^suiseng(?:\s*®)?$/.test(normalize(name));
+export const isSuiseng = isSuisengName;
 
 type Sow = { id: string; ear_tag: string; status: string };
 type Cycle = {

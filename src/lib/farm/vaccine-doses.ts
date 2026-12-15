@@ -16,6 +16,7 @@ import { isSuiseng, suisengSteps, type SuisengRow, type SuisengShot } from "./su
 import type { AutoAction, AutoItem } from "./auto-schedule";
 import {
   anchorText,
+  animalKey,
   BOOSTER,
   findSeries,
   followingDose,
@@ -25,7 +26,9 @@ import {
   seriesDoseLabel,
   seriesInCycle,
   SINGLE_DOSE,
+  vaccineKey,
   vaccineSeries,
+  latestApplications,
   type SeriesDose,
   type SeriesProto,
   type VaccineSeries,
@@ -86,9 +89,6 @@ const GENERIC = [ordinalDose(1), ordinalDose(2), ordinalDose(3), BOOSTER, SINGLE
 const SUISENG_OPTIONS = [ordinalDose(1), ordinalDose(2), BOOSTER];
 const br = (iso: string) => iso.split("-").reverse().join("/");
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-
-/** Chave da vacina: SUISENG em qualquer grafia; o resto pelo nome normalizado. */
-export const vaccineKey = (name: string) => (isSuiseng(name) ? "suiseng" : normName(name));
 
 /** Uma aplicação por dia, antes da data informada, em ordem. */
 function earlier(prior: DosePlanInput["prior"], applied: string) {
@@ -446,32 +446,6 @@ export function doseCycleFor(
 }
 
 /** Animal do registro (matriz, leitegada, leitão ou grupo), para achar a última aplicação. */
-export function animalKey(r: DoseRecord): string | null {
-  if (r.animal_scope === "matriz") return r.sow_id ? `m:${r.sow_id}` : null;
-  if (r.animal_scope === "leitegada") return r.litter_id ? `l:${r.litter_id}` : null;
-  if (r.animal_scope === "leitao")
-    return r.litter_id ? `p:${r.litter_id}:${normName(r.piglet_identifier ?? "")}` : null;
-  return `g:${normName(r.target_group ?? "")}:${r.pen_id ?? ""}`;
-}
-
-/** Última aplicação de cada vacina em cada animal: a próxima dose anotada nela é a que vale. */
-export function latestApplications(records: DoseRecord[]) {
-  const last = new Map<string, DoseRecord>();
-  for (const r of records) {
-    const a = animalKey(r);
-    if (!a) continue;
-    const k = `${a}|${vaccineKey(r.vaccine_name)}`;
-    const cur = last.get(k);
-    if (
-      !cur ||
-      r.vaccination_date > cur.vaccination_date ||
-      (r.vaccination_date === cur.vaccination_date && !cur.next_due_date && !!r.next_due_date)
-    )
-      last.set(k, r);
-  }
-  return [...last.values()];
-}
-
 /**
  * Doses pendentes de todas as fontes, uma por animal e vacina:
  * protocolo/referência do calendário automático, cronograma SUISENG e próxima dose anotada.
@@ -561,10 +535,10 @@ export function dueDoses(i: DueInput): DueDose[] {
         label,
         title: `SUISENG · ${label}`,
         basis: first
-          ? `42 dias antes do parto (previsto ${br(r.farrowing)}) · bula.`
+          ? `42 dias antes do parto (previsto ${br(r.farrowing)}).`
           : second
-            ? `21 dias depois da 1ª dose, até 21 dias antes do parto · bula.`
-            : `21 dias antes do parto (previsto ${br(r.farrowing)}) · bula.`,
+            ? `21 dias depois da 1ª dose, até 21 dias antes do parto.`
+            : `21 dias antes do parto (previsto ${br(r.farrowing)}).`,
         source: "suiseng",
         href: "/vacinas",
         action: {

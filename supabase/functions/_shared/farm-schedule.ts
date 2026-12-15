@@ -2,6 +2,7 @@
 // Usado pelo bot do WhatsApp (resumo do dia) e pela agenda do celular. Recebe o cliente
 // do banco com a chave de serviço, então SEMPRE filtra pela granja informada.
 import { autoSchedule, isMaternityPen, type AutoItem } from "./auto-schedule.ts";
+import { recordedDoseItems, type RecordedDose } from "./recorded-doses.ts";
 
 export type ScheduleProtocol = {
   id: string;
@@ -29,6 +30,7 @@ type Query = PromiseLike<Result> & {
   eq(column: string, value: unknown): Query;
   is(column: string, value: null): Query;
   gte(column: string, value: string): Query;
+  order(column: string, options?: { ascending?: boolean }): Query;
   limit(count: number): Query;
   maybeSingle(): PromiseLike<{ data: unknown; error: unknown }>;
 };
@@ -76,11 +78,15 @@ export async function loadFarmSchedule(
         .eq("farm_id", farmId)
         .limit(500),
     ),
-    q(
+    // 400 dias: a última aplicação de cada vacina diz a próxima dose anotada (como no app).
+    q<RecordedDose>(
       table("vaccination_records")
-        .select("sow_id, litter_id, animal_scope, vaccine_name, vaccination_date")
+        .select(
+          "sow_id, litter_id, animal_scope, piglet_identifier, target_group, pen_id, vaccine_name, vaccination_date, next_due_date, notes",
+        )
         .eq("farm_id", farmId)
-        .gte("vaccination_date", since(200))
+        .gte("vaccination_date", since(400))
+        .order("vaccination_date", { ascending: false })
         .limit(5000),
     ),
     q(
@@ -105,7 +111,9 @@ export async function loadFarmSchedule(
   const c = (cfg.data ?? {}) as Record<string, unknown>;
   const num = (v: unknown) => (typeof v === "number" ? v : undefined);
   const rows = (list: unknown[]) => list as Record<string, unknown>[];
-  const items = autoSchedule(cycles as never, litters as never, tag, day, ahead, back, {
+  // O calendário automático continua olhando só os últimos 200 dias de vacinas.
+  const recent = vacs.filter((v) => v.vaccination_date >= since(200));
+  const auto = autoSchedule(cycles as never, litters as never, tag, day, ahead, back, {
     sows: sows as never,
     maternityPens: (pens as { id: string; sector: string }[])
       .filter(isMaternityPen)
@@ -113,11 +121,23 @@ export async function loadFarmSchedule(
     ...(num(c["gestation_days"]) ? { gestationDays: num(c["gestation_days"])! } : {}),
     ...(num(c["weaning_age_days"]) ? { weaningAgeDays: num(c["weaning_age_days"])! } : {}),
     protocols: protos as never,
-    sowVaccines: rows(vacs).filter((v) => v.animal_scope === "matriz") as never,
-    litterVaccines: rows(vacs).filter((v) => v.litter_id) as never,
-    sowMeds: rows(meds).filter((m) => m.animal_scope === "matriz") as never,
-    litterMeds: rows(meds).filter((m) => m.litter_id) as never,
+    sowVaccines: recent.filter((v) => v.animal_scope === "matriz") as never,
+    litterVaccines: recent.filter((v) => v.litter_id) as never,
+    sowMeds: rows(meds).filter((m) => m["animal_scope"] === "matriz") as never,
+    litterMeds: rows(meds).filter((m) => m["litter_id"]) as never,
     piglets: piglets as never,
   });
+  // Próximas doses anotadas nas vacinas (2ª dose, reforço…), sem repetir o que já está acima.
+  const doses = recordedDoseItems(vacs, auto, {
+    day,
+    ahead,
+    back,
+    sows: sows as never,
+    litters: litters as never,
+  });
+  const items = [...auto, ...doses].sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) || a.who.localeCompare(b.who, "pt-BR", { numeric: true }),
+  );
   return { items, protocols: protos, tag };
 }

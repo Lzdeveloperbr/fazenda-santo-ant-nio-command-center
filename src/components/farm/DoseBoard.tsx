@@ -27,6 +27,29 @@ const SOURCE: Record<DueDose["source"], string> = {
 const weekday = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
 
+/** De onde veio a data, sem repetir a origem ("Data anotada · Data anotada na…"). */
+const sourceLine = (d: DueDose) => {
+  const basis = d.basis.replace(/^Referência:\s*/i, "");
+  const source = SOURCE[d.source];
+  return basis.toLowerCase().startsWith(source.toLowerCase()) ? basis : `${source} · ${basis}`;
+};
+
+/**
+ * Dose de matriz abre a ficha dela. Se é de hoje ou está atrasada, o formulário de vacina
+ * já abre preenchido (mesmo atalho do "Registrar" da tela inicial; salvar confirma a aplicação).
+ * Leitegadas e grupos seguem para a tela onde são registrados.
+ */
+const linkFor = (d: DueDose) =>
+  d.target === "matriz" && d.sowId
+    ? ({
+        to: "/matrizes/$sowId",
+        params: { sowId: d.sowId },
+        search: (d.status === "hoje" || d.status === "atrasada"
+          ? { vacina: d.vaccine }
+          : {}) as never,
+      } as const)
+    : ({ to: d.href } as const);
+
 /** Vacinas organizadas por dose: atrasadas, hoje, próximos 7 dias e depois, e as últimas aplicadas. */
 export function DoseBoard() {
   const schedule = useFarmSchedule();
@@ -124,7 +147,7 @@ export function DoseBoard() {
                       {items.map((d) => (
                         <li key={d.id}>
                           <Link
-                            to={d.href}
+                            {...linkFor(d)}
                             className="flex items-center gap-3 px-3 py-2.5 hover:bg-muted/60"
                           >
                             <span className="w-12 shrink-0 text-center leading-tight">
@@ -146,7 +169,7 @@ export function DoseBoard() {
                               </span>
                               <span className="block text-xs text-foreground/80">{d.vaccine}</span>
                               <span className="block text-[11px] leading-snug text-muted-foreground">
-                                {SOURCE[d.source]} · {d.basis.replace(/^Referência:\s*/i, "")}
+                                {sourceLine(d)}
                               </span>
                               {d.review && (
                                 <span className="mt-0.5 block text-[11px] font-medium text-warn">

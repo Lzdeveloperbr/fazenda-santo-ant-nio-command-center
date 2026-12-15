@@ -231,3 +231,52 @@ export function stripDoseNote(notes: string | null | undefined) {
   if (!readDoseNote(notes)) return notes ?? null;
   return (notes ?? "").split("\n").slice(1).join("\n").trim() || null;
 }
+
+// ---- Última aplicação de cada vacina em cada animal -----------------------------------------
+
+/** SUISENG em qualquer grafia. SUISENG DIFF é outro produto e não conta. */
+export const isSuisengName = (name: string) =>
+  /^suiseng(?:\s*®)?$/.test(name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim());
+
+/** Chave da vacina: SUISENG em qualquer grafia; o resto pelo nome normalizado. */
+export const vaccineKey = (name: string) => (isSuisengName(name) ? "suiseng" : normName(name));
+
+/** O mínimo de uma aplicação para saber o animal, a vacina e a próxima dose anotada. */
+export type AppliedDose = {
+  sow_id: string | null;
+  litter_id: string | null;
+  animal_scope: string;
+  piglet_identifier?: string | null;
+  target_group?: string | null;
+  pen_id?: string | null;
+  vaccine_name: string;
+  vaccination_date: string;
+  next_due_date: string | null;
+};
+
+/** Quem recebeu: matriz, leitegada, leitão identificado ou grupo/baia. */
+export function animalKey(r: AppliedDose): string | null {
+  if (r.animal_scope === "matriz") return r.sow_id ? `m:${r.sow_id}` : null;
+  if (r.animal_scope === "leitegada") return r.litter_id ? `l:${r.litter_id}` : null;
+  if (r.animal_scope === "leitao")
+    return r.litter_id ? `p:${r.litter_id}:${normName(r.piglet_identifier ?? "")}` : null;
+  return `g:${normName(r.target_group ?? "")}:${r.pen_id ?? ""}`;
+}
+
+/** Última aplicação de cada vacina em cada animal: a próxima dose anotada nela é a que vale. */
+export function latestApplications<T extends AppliedDose>(records: T[]): T[] {
+  const last = new Map<string, T>();
+  for (const r of records) {
+    const a = animalKey(r);
+    if (!a) continue;
+    const k = `${a}|${vaccineKey(r.vaccine_name)}`;
+    const cur = last.get(k);
+    if (
+      !cur ||
+      r.vaccination_date > cur.vaccination_date ||
+      (r.vaccination_date === cur.vaccination_date && !cur.next_due_date && !!r.next_due_date)
+    )
+      last.set(k, r);
+  }
+  return [...last.values()];
+}
