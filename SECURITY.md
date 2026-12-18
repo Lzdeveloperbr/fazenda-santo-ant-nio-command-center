@@ -10,19 +10,20 @@
 
 ## Incidente: arquivo de ambiente versionado
 
-Foi identificado um arquivo `.env` no histórico versionado do repositório. A revisão do diff desse arquivo mostrou somente identificador do projeto, URL do Supabase e chave publicável (`publishable`), sem chave `service_role`, senha de banco ou segredo de API nesse conteúdo. Esses dados de configuração não são credenciais secretas; a chave publicável é projetada para uso no cliente. O arquivo foi removido do estado atual nesta branch e as regras do `.gitignore` foram reforçadas. Ainda assim, confira localmente se outros commits, arquivos ou ambientes continham segredos diferentes.
+Foi identificado um arquivo `.env` no histórico versionado do repositório. A revisão do conteúdo desse arquivo encontrou somente identificador do projeto, URL do Supabase e chave publicável (`publishable`); não foi identificada nele chave `service_role`, senha de banco ou segredo de API. A chave publicável é destinada ao uso no cliente e não é, por si só, um segredo. O arquivo foi removido do estado atual e as regras do `.gitignore` foram reforçadas.
 
-### Ações obrigatórias antes de publicar
+Essa análise cobre o arquivo revisado, não todos os commits, branches, ambientes de deploy ou outros arquivos do projeto. Antes de publicar, confira se outros locais continham credenciais privadas. Não rotacione uma chave publicável apenas por ela ter aparecido no Git; revogue/rotacione se for encontrado um segredo real exposto.
 
-1. Conferir localmente o histórico e os ambientes de deploy para garantir que nenhum outro arquivo continha segredos diferentes; não copiar valores para issues, commits ou mensagens.
-2. Rotacionar/revogar somente se for encontrado algum segredo real exposto, como chave `service_role`, senha de banco, token privado ou chave de API.
-3. Como a configuração identificada contém chave publicável, revisar RLS, grants e policies; a chave publicável não é um segredo, mas nunca substitui autorização no banco.
-4. Atualizar os secrets no ambiente de deploy e nas Edge Functions depois da rotação.
-5. Verificar logs de autenticação, API, banco e provedor de IA para uso não reconhecido.
-6. Fazer um novo commit sem o arquivo e confirmar que `.env` está ignorado.
-7. Avaliar com cuidado a limpeza do histórico Git. O projeto é conectado ao Lovable; não reescrever histórico publicado nem fazer force-push sem um plano explícito de migração e backup, pois isso pode quebrar a sincronização e apagar histórico útil.
+### Ações antes de publicar
 
-Apagar um arquivo no commit mais recente não remove cópias dos commits anteriores nem invalida credenciais. A rotação é a medida prioritária.
+1. Conferir o histórico e os ambientes de deploy para garantir que nenhum outro arquivo continha segredos diferentes; não copiar valores para issues, commits ou mensagens.
+2. Se for encontrado segredo real exposto (chave `service_role`, senha de banco, token privado ou chave de API), revogar/rotacionar no serviço emissor e atualizar os secrets do deploy e das Edge Functions.
+3. Como a configuração identificada contém chave publicável, revisar RLS, grants e policies; a chave publicável nunca substitui autorização no banco.
+4. Verificar logs de autenticação, API, banco e provedor de IA para uso não reconhecido.
+5. Confirmar que o CI rejeita novos arquivos locais de ambiente.
+6. Avaliar com cuidado a limpeza do histórico Git. O projeto é conectado ao Lovable; não reescrever histórico publicado nem fazer force-push sem um plano explícito de migração e backup, pois isso pode quebrar a sincronização e apagar histórico útil.
+
+Apagar um arquivo no commit mais recente não remove cópias dos commits anteriores. A remoção no estado atual evita que ele permaneça na versão publicada, mas não reescreve o histórico.
 
 ## Revisão Supabase antes de produção
 
@@ -32,7 +33,6 @@ Apagar um arquivo no commit mais recente não remove cópias dos commits anterio
   - Verificar as permissões após a migration: `select has_table_privilege('authenticated', 'public.farm_access_codes', 'SELECT') as authenticated_can_read;` deve retornar `false`. Confirmar também que a policy de leitura não existe. Não alterar o banco de produção sem backup e validação em homologação.
   - Os códigos devem ser gerados com alta entropia e tratados como segredo. Não usar códigos curtos previsíveis ou reutilizados.
 - A Edge Function `vet-assistant` agora verifica o papel `member` antes de consultar dados da granja ou chamar o provedor de IA. Manter teste explícito para usuário autenticado sem associação.
-
 - Habilitar RLS em todas as tabelas de schemas expostos.
 - Revisar cada policy com o modelo real de acesso compartilhado da granja; `TO authenticated` isoladamente não define autorização suficiente.
 - Revisar views, funções `SECURITY DEFINER`, triggers e Storage privado.
