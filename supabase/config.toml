@@ -8,3 +8,7 @@ verify_jwt = false
 # Agenda no celular: o Google Agenda busca sem login; protegida pelo código secreto do link.
 [functions.calendar-feed]
 verify_jwt = false
+
+# Webhook público do Mercado Pago; a própria função valida x-signature.
+[functions.mercadopago-webhook]
+verify_jwt = false
