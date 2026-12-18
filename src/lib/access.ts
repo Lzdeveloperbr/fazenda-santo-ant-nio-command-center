@@ -31,6 +31,11 @@ export function isRole(value: unknown): value is Role {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);
 }
 
+/** Converte somente perfis reconhecidos pelo banco; valores legados/desconhecidos negam acesso. */
+export function permissionsFromAccessRole(value: unknown): Permissions {
+  return permissionsFor(isRole(value) ? value : null);
+}
+
 export type Permissions = {
   role: Role | null;
   canWrite: boolean;
@@ -60,17 +65,17 @@ export const accessQuery = (userId: string) =>
     queryFn: async () => {
       const { data, error } = await supabase.rpc("access_role");
       if (error) {
-        // Banco ainda sem a migration 0015: mantém o comportamento anterior
-        // (membro = acesso completo), sem inventar restrições.
+        // Sem a função da migration 0015, não é possível determinar o perfil
+        // efetivo. Nunca converter o papel legado "member" em administrador.
         if (error.code === "PGRST202" || error.code === "42883") {
-          const roles = await supabase.from("user_roles").select("role").eq("user_id", userId);
-          if (roles.error) throw roles.error;
-          const member = (roles.data ?? []).some((r) => r.role === "member");
-          return permissionsFor(member ? "admin" : null);
+          throw new Error(
+            "Controle de acesso indisponível: aplique e valide a migration 0015 antes de liberar a área da fazenda.",
+            { cause: error },
+          );
         }
         throw error;
       }
-      return permissionsFor(isRole(data) ? data : null);
+      return permissionsFromAccessRole(data);
     },
   });
 
