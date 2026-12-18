@@ -34,7 +34,7 @@ drop policy if exists "active plans are visible" on public.subscription_plans;
 create policy "active plans are visible" on public.subscription_plans for select to authenticated using(active=true);
 drop policy if exists "farm admins view subscription" on public.farm_subscriptions;
 create policy "farm admins view subscription" on public.farm_subscriptions for select to authenticated
- using(public.is_farm_admin() and exists(select 1 from public.farms f where f.id=farm_subscriptions.farm_id));
+ using(public.is_farm_admin() and farm_id = (select public.current_farm_id()));
 comment on table public.subscription_plans is 'Catálogo comercial; configurar preços e ativação antes de vender.';
 comment on table public.farm_subscriptions is 'Estado sincronizado exclusivamente pelo backend e webhooks.';
 comment on table public.subscription_payment_events is 'Eventos Mercado Pago idempotentes.';
