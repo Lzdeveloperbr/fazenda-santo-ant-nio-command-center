@@ -2,11 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { DatabaseBackup, FileCheck2 } from "lucide-react";
+import { CreditCard, DatabaseBackup, FileCheck2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Field } from "@/components/farm/FormDialog";
 import { FarmSettingsForm } from "@/components/farm/FarmSettingsForm";
+import { SubscriptionSettings } from "@/components/farm/SubscriptionSettings";
 import { SystemStatus } from "@/components/farm/SystemStatus";
 import { WhatsAppSettings } from "@/components/farm/WhatsAppSettings";
 import { IntegrationsSettings } from "@/components/farm/IntegrationsSettings";
@@ -57,7 +58,8 @@ function Configuracoes() {
           {perms?.canViewAudit && <TabsTrigger value="backup">Cópia de segurança</TabsTrigger>}
           {perms?.canViewAudit && <TabsTrigger value="integracoes">Integrações</TabsTrigger>}
           {perms?.canViewAudit && <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>}
-          {perms?.canViewAudit && <TabsTrigger value="sistema">Sistema</TabsTrigger>}
+          {perms?.canViewAudit && <TabsTrigger value="sistema">Sistema</TabsTrigger>
+            <TabsTrigger value="assinatura">Assinatura</TabsTrigger>}
         </TabsList>
         <TabsContent value="granja" className="mt-4">
           <FarmData canEdit={!!perms?.canManageUsers} />
@@ -83,6 +85,11 @@ function Configuracoes() {
         {perms?.canViewAudit && (
           <TabsContent value="sistema" className="mt-4">
             <SystemStatus />
+          </TabsContent>
+        )}
+        {perms?.canManageUsers && (
+          <TabsContent value="assinatura" className="mt-4">
+            <SubscriptionSettings />
           </TabsContent>
         )}
       </Tabs>
