@@ -322,6 +322,59 @@ function Dashboard() {
 
       <ModuleGrid />
 
+      <section aria-label="Resumo executivo do dia" className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/25 px-4 py-3 sm:px-5">
+          <div>
+            <p className="eyebrow">Visão executiva</p>
+            <h2 className="mt-1 text-lg font-semibold">Sua granja em um olhar</h2>
+          </div>
+          <span className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground">
+            <span className="h-2 w-2 rounded-full bg-primary" />
+            Dados dos registros
+          </span>
+        </div>
+        <div className="grid grid-cols-2 divide-x divide-y sm:grid-cols-4 sm:divide-y-0">
+          <Link to="/matrizes" className="group p-4 transition-colors hover:bg-muted/40 sm:p-5">
+            <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <PiggyBank className="h-4 w-4 text-primary" /> Plantel ativo
+            </span>
+            <span className="mt-2 block text-3xl font-semibold tracking-tight tabular-nums">{data.activeSows}</span>
+            <span className="mt-1 block text-xs text-muted-foreground">matrizes cadastradas</span>
+          </Link>
+          <Link to="/gestacao" className="group p-4 transition-colors hover:bg-muted/40 sm:p-5">
+            <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <HeartHandshake className="h-4 w-4 text-info" /> Gestação
+            </span>
+            <span className="mt-2 block text-3xl font-semibold tracking-tight tabular-nums">{data.pregnant}</span>
+            <span className="mt-1 block text-xs text-muted-foreground">{data.dueSoon.length} parto(s) previstos em 7 dias</span>
+          </Link>
+          <Link to="/maternidade" className="group p-4 transition-colors hover:bg-muted/40 sm:p-5">
+            <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <Baby className="h-4 w-4 text-primary" /> Maternidade
+            </span>
+            <span className="mt-2 block text-3xl font-semibold tracking-tight tabular-nums">{data.liveInMaternity}</span>
+            <span className="mt-1 block text-xs text-muted-foreground">leitões vivos · {data.maternityCount} leitegada(s)</span>
+          </Link>
+          <Link to="/tarefas" className="group p-4 transition-colors hover:bg-muted/40 sm:p-5">
+            <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <ClipboardList className="h-4 w-4 text-warn" /> Pendências
+            </span>
+            <span className={`mt-2 block text-3xl font-semibold tracking-tight tabular-nums ${data.overdueTasks.length ? "text-destructive" : ""}`}>{data.overdueTasks.length}</span>
+            <span className="mt-1 block text-xs text-muted-foreground">atrasadas · {data.openTasks.length} em aberto</span>
+          </Link>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 sm:px-5">
+          <p className="text-xs text-muted-foreground">
+            {alerts.length
+              ? <><span className="font-semibold text-foreground">{alerts.length} ponto(s) de atenção</span> precisam de conferência.</>
+              : "Nenhum alerta de previsão de parto no momento."}
+          </p>
+          <Link to="/agenda" className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-primary hover:underline">
+            Abrir agenda <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      </section>
+
       <AutoSchedule home />
 
       <TodayCard />
