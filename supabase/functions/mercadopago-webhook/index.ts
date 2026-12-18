@@ -29,7 +29,7 @@ Deno.serve(async(req)=>{
  const {data:subscription}=preapprovalId?await admin.from("farm_subscriptions").select("id,farm_id").eq("provider_subscription_id",preapprovalId).maybeSingle():{data:null};
  if(subscription&&type==="subscription_preapproval"){
   const allowed=["pending","authorized","paused","cancelled"],safe=allowed.includes(status)?status:"pending";
-  await admin.from("farm_subscriptions").update({status:safe,cancelled_at:safe==="cancelled"?new Date().toISOString():null,updated_at:new Date().toISOString()}).eq("id",subscription.id);
+  await admin.from("farm_subscriptions").update({status:safe,current_period_end:resource.auto_recurring?.end_date??resource.next_payment_date??null,cancelled_at:safe==="cancelled"?new Date().toISOString():null,updated_at:new Date().toISOString()}).eq("id",subscription.id);
  }
  const eventId=String(notification.id??(type+":"+resourceId+":"+status));
  await admin.from("subscription_payment_events").upsert({provider_event_id:eventId,farm_subscription_id:subscription?.id??null,provider_payment_id:paymentId||null,status,amount_cents:amount,payload:{type,resource_id:resourceId,status},occurred_at:resource.date_created??resource.date_approved??null},{onConflict:"provider_event_id",ignoreDuplicates:true});
