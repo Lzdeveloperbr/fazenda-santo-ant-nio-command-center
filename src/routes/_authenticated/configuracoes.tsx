@@ -58,8 +58,8 @@ function Configuracoes() {
           {perms?.canViewAudit && <TabsTrigger value="backup">Cópia de segurança</TabsTrigger>}
           {perms?.canViewAudit && <TabsTrigger value="integracoes">Integrações</TabsTrigger>}
           {perms?.canViewAudit && <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>}
-          {perms?.canViewAudit && <TabsTrigger value="sistema">Sistema</TabsTrigger>
-            <TabsTrigger value="assinatura">Assinatura</TabsTrigger>}
+          {perms?.canViewAudit && <TabsTrigger value="sistema">Sistema</TabsTrigger>}
+          {perms?.canManageUsers && <TabsTrigger value="assinatura">Assinatura</TabsTrigger>}
         </TabsList>
         <TabsContent value="granja" className="mt-4">
           <FarmData canEdit={!!perms?.canManageUsers} />
