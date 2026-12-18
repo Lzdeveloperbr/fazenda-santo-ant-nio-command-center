@@ -38,3 +38,28 @@ create policy "farm admins view subscription" on public.farm_subscriptions for s
 comment on table public.subscription_plans is 'Catálogo comercial; configurar preços e ativação antes de vender.';
 comment on table public.farm_subscriptions is 'Estado sincronizado exclusivamente pelo backend e webhooks.';
 comment on table public.subscription_payment_events is 'Eventos Mercado Pago idempotentes.';
+
+-- Cadastro de planos restrito ao administrador; o frontend nunca recebe privilégios de escrita direta.
+drop policy if exists "active plans are visible" on public.subscription_plans;
+create policy "active plans are visible" on public.subscription_plans
+ for select to authenticated using(active=true or public.is_farm_admin());
+
+create or replace function public.create_subscription_plan(
+ p_code text,p_name text,p_description text,p_price_cents integer,p_billing_interval text,p_max_users integer default null
+) returns uuid language plpgsql security definer set search_path=public
+as $$
+declare new_id uuid;
+begin
+ if not public.is_farm_admin() then raise exception 'Apenas administrador pode cadastrar planos.'; end if;
+ if p_code is null or p_code !~ '^[a-z0-9][a-z0-9_-]{1,39}$' then raise exception 'Código do plano inválido.'; end if;
+ if p_name is null or length(trim(p_name))<3 or length(trim(p_name))>60 then raise exception 'Nome do plano inválido.'; end if;
+ if p_price_cents is null or p_price_cents<1 or p_price_cents>100000000 then raise exception 'Preço fora do limite permitido.'; end if;
+ if p_billing_interval not in ('month','year') then raise exception 'Periodicidade inválida.'; end if;
+ if p_max_users is not null and (p_max_users<1 or p_max_users>10000) then raise exception 'Limite de usuários inválido.'; end if;
+ insert into public.subscription_plans(code,name,description,price_cents,billing_interval,max_users,active)
+ values(lower(p_code),trim(p_name),left(trim(coalesce(p_description,'')),500),p_price_cents,p_billing_interval,p_max_users,true)
+ returning id into new_id;
+ return new_id;
+end $$;
+revoke all on function public.create_subscription_plan(text,text,text,integer,text,integer) from public,anon;
+grant execute on function public.create_subscription_plan(text,text,text,integer,text,integer) to authenticated;
