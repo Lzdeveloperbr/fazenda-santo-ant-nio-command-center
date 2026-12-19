@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { farmQuery, type Farm } from "@/lib/farm";
+import { farmQuery, todayISO, type Farm } from "@/lib/farm";
 import { usePermissions } from "@/lib/access";
 import { download } from "@/lib/export";
 import { BACKUP_TABLES, buildBackup, verifyBackup } from "@/lib/backup";
@@ -211,7 +211,7 @@ function Backup() {
       name: farm.data?.name ?? null,
     });
     download(
-      `copia-seguranca-${new Date().toISOString().slice(0, 10)}.json`,
+      `copia-seguranca-${todayISO()}.json`,
       JSON.stringify(b),
       "application/json",
     );

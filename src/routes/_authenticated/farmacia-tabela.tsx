@@ -16,7 +16,7 @@ import { Field, FormDialog, SubmitRow } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { fmtDate, medicationsQuery } from "@/lib/farm";
+import { fmtDate, medicationsQuery, todayISO } from "@/lib/farm";
 import {
   groupOf,
   MED_GROUPS,
@@ -180,7 +180,7 @@ function FarmaciaTabela() {
             <h1 className="text-xl font-bold">Farmácia da granja — Fazenda Santo Antônio</h1>
             <p className="text-sm text-muted-foreground">
               {list.length} produto(s) · dose registrada pelo veterinário em {withDose} · gerado em{" "}
-              {fmtDate(new Date().toISOString().slice(0, 10))}
+              {fmtDate(todayISO())}
             </p>
           </header>
           {groups.map(({ g, items }) => (

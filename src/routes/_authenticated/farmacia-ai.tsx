@@ -9,7 +9,7 @@ import {FormDialog,Field,SubmitRow,selectCls} from "@/components/farm/FormDialog
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Textarea} from "@/components/ui/textarea";
-import {todayISO,fmtDate} from "@/lib/farm";
+import {todayISO,fmtDate,addDaysISO} from "@/lib/farm";
 import { friendlyError, functionErrorMessage } from "@/lib/errors";
 import { readAll } from "@/lib/pages";
 export const Route=createFileRoute("/_authenticated/farmacia-ai")({head:()=>({meta:[{title:"Farmácia e Santo Antônio AI | Fazenda Santo Antônio"},{name:"description",content:"Medicamentos, lotes, tratamentos prescritos, movimentações e apoio à triagem sanitária."},{property:"og:title",content:"Farmácia e Santo Antônio AI | Fazenda Santo Antônio"},{property:"og:description",content:"Controle da farmácia e acompanhamento de tratamentos veterinários."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}]}),component:FarmaciaAI});
@@ -44,7 +44,7 @@ function FarmaciaAI(){
   if(linkError){toast.error("Ocorrência criada, mas não foi possível vincular a análise: "+linkError.message);setLinkedEventId(created.id);return;}
   setLinkedEventId(created.id);toast.success("Ocorrência salva no caderno sanitário");refresh();
  }
- const today=todayISO(),expiryLimit=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+ const today=todayISO(),expiryLimit=addDaysISO(today,30);
  const expiredLots=(lots.data??[]).filter((x:any)=>x.expiry_date&&x.expiry_date<today&&Number(x.quantity)>0);
  const expiringLots=(lots.data??[]).filter((x:any)=>x.expiry_date&&x.expiry_date>=today&&x.expiry_date<=expiryLimit&&Number(x.quantity)>0);
  const activeTreatments=(treatments.data??[]).filter((x:any)=>x.status==="prescrito"||x.status==="em_andamento");

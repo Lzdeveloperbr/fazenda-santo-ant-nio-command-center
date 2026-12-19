@@ -217,7 +217,7 @@ function Card({ c }: { c: SowCard }) {
         )}
       </section>
       <p className="text-[10px] text-black/50">
-        Impresso em {fmtDate(new Date().toISOString().slice(0, 10))}. Confira no sistema antes de
+        Impresso em {fmtDate(todayISO())}. Confira no sistema antes de
         decidir manejo.
       </p>
     </article>

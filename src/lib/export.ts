@@ -48,9 +48,15 @@ export function download(filename: string, content: BlobPart, type: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
 }
 
+/** Dia no relógio do aparelho (no Brasil, depois das 21h o UTC já é o dia seguinte). */
+function localDay() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
 export function downloadCsv(title: string, header: string[], rows: Cell[][]) {
   download(
-    `${slug(title)}-${new Date().toISOString().slice(0, 10)}.csv`,
+    `${slug(title)}-${localDay()}.csv`,
     "\ufeff" + buildCsv(title, header, rows),
     "text/csv;charset=utf-8",
   );
@@ -106,7 +112,7 @@ export async function buildXlsx(title: string, header: string[], rows: Cell[][],
 
 export async function downloadXlsx(title: string, header: string[], rows: Cell[][]) {
   const data = await buildXlsx(title, header, rows);
-  download(`${slug(title)}-${new Date().toISOString().slice(0, 10)}.xlsx`, data as BlobPart, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  download(`${slug(title)}-${localDay()}.xlsx`, data as BlobPart, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }
 
 // ---- Planilha com várias abas (relatório geral) ----

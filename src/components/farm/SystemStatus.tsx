@@ -3,13 +3,14 @@ import { useState } from "react";
 import { AlertTriangle, CheckCircle2, HelpCircle, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/lib/access";
+import { todayISO } from "@/lib/farm";
 import { pendingIds, schemaStatusQuery } from "@/lib/schema-check";
 
 /** Aviso no topo para administrador/gerente quando falta aplicar migration no banco. */
 export function SchemaBanner() {
   const perms = usePermissions();
   const q = useQuery({ ...schemaStatusQuery, enabled: !!perms?.canViewAudit });
-  const day = new Date().toISOString().slice(0, 10);
+  const day = todayISO();
   const [closed, setClosed] = useState(
     () => typeof window !== "undefined" && localStorage.getItem("fsa-aviso-banco") === day,
   );
