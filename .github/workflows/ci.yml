@@ -21,6 +21,16 @@ jobs:
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
+      - name: Impedir versionamento de arquivos locais de ambiente
+        shell: bash
+        run: |
+          set -euo pipefail
+          forbidden="$(git ls-files --cached --others --exclude-standard | grep -E '(^|/)\.env($|\.)|(^|/)\.dev\.vars$' | grep -vE '(^|/)\.env\.example$' || true)"
+          if [ -n "$forbidden" ]; then
+            echo "::error::Arquivos locais de ambiente não podem ser versionados:"
+            printf '%s\n' "$forbidden"
+            exit 1
+          fi
       - name: Instalar Bun
         uses: oven-sh/setup-bun@v2
         with:

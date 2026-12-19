@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditDiff, isRole, permissionsFor } from "./access";
+import { auditDiff, isRole, permissionsFor, permissionsFromAccessRole } from "./access";
 
 describe("permissionsFor", () => {
   it("espelha as regras do banco", () => {
@@ -41,6 +41,16 @@ describe("permissionsFor", () => {
     expect(isRole("gerente")).toBe(true);
     expect(isRole("member")).toBe(false);
     expect(isRole(null)).toBe(false);
+  });
+  it("nega permissões para papéis legados ou desconhecidos", () => {
+    expect(permissionsFromAccessRole("member")).toMatchObject({
+      role: null,
+      canWrite: false,
+      canDelete: false,
+      canManageUsers: false,
+    });
+    expect(permissionsFromAccessRole("superadmin").canWrite).toBe(false);
+    expect(permissionsFromAccessRole("admin").canManageUsers).toBe(true);
   });
 });
 

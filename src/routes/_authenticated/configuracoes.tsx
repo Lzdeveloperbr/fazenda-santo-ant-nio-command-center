@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Field } from "@/components/farm/FormDialog";
 import { FarmSettingsForm } from "@/components/farm/FarmSettingsForm";
+import { SubscriptionSettings } from "@/components/farm/SubscriptionSettings";
 import { SystemStatus } from "@/components/farm/SystemStatus";
 import { WhatsAppSettings } from "@/components/farm/WhatsAppSettings";
 import { IntegrationsSettings } from "@/components/farm/IntegrationsSettings";
@@ -58,6 +59,7 @@ function Configuracoes() {
           {perms?.canViewAudit && <TabsTrigger value="integracoes">Integrações</TabsTrigger>}
           {perms?.canViewAudit && <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>}
           {perms?.canViewAudit && <TabsTrigger value="sistema">Sistema</TabsTrigger>}
+          {perms?.canManageUsers && <TabsTrigger value="assinatura">Assinatura</TabsTrigger>}
         </TabsList>
         <TabsContent value="granja" className="mt-4">
           <FarmData canEdit={!!perms?.canManageUsers} />
@@ -83,6 +85,11 @@ function Configuracoes() {
         {perms?.canViewAudit && (
           <TabsContent value="sistema" className="mt-4">
             <SystemStatus />
+          </TabsContent>
+        )}
+        {perms?.canManageUsers && (
+          <TabsContent value="assinatura" className="mt-4">
+            <SubscriptionSettings />
           </TabsContent>
         )}
       </Tabs>

@@ -253,6 +253,13 @@
       "when": 1796900000007,
       "tag": "0035_agenda_no_celular",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796900000008,
+      "tag": "0037_assinaturas_mercado_pago",
+      "breakpoints": true
     }
   ]
 }
