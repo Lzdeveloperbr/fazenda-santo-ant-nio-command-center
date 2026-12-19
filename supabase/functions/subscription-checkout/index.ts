@@ -11,7 +11,7 @@ Deno.serve(async(req)=>{
  const {data:userData,error:userError}=await userClient.auth.getUser();
  if(userError||!userData.user?.email) return Response.json({error:"Sessão inválida ou e-mail ausente."},{status:401,headers:cors});
  const {data:role,error:roleError}=await userClient.rpc("access_role");
- if(roleError||role !== "admin") return Response.json({error:"Somente administrador ou gerente pode contratar."},{status:403,headers:cors});
+ if(roleError||role !== "admin") return Response.json({error:"Somente o administrador da granja pode contratar."},{status:403,headers:cors});
  let body:{plan_id?:string}; try{body=await req.json();}catch{return Response.json({error:"Requisição inválida."},{status:400,headers:cors});}
  if(!body.plan_id||!/^[0-9a-f-]{36}$/i.test(body.plan_id)) return Response.json({error:"Plano inválido."},{status:400,headers:cors});
  const admin=createClient(url,service,{auth:{persistSession:false}});

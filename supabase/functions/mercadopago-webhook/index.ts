@@ -18,7 +18,10 @@ Deno.serve(async(req)=>{
  if(!token||!sb||!service)return new Response("Not configured",{status:503});
  const notification=await req.json().catch(()=>({})),type=String(notification.type??url.searchParams.get("type")??"");
  if(!["subscription_preapproval","subscription_authorized_payment","payment"].includes(type))return new Response(null,{status:200});
- const resourceId=String(notification.data?.id??dataId);
+ // Só o id assinado (data.id da URL) vale: o corpo não entra na assinatura do Mercado Pago.
+ const bodyId=notification.data?.id!=null?String(notification.data.id):"";
+ if(bodyId&&bodyId.toLowerCase()!==dataId.toLowerCase())return new Response("Resource mismatch",{status:400});
+ const resourceId=dataId;
  const endpoint=type==="subscription_preapproval"?"https://api.mercadopago.com/preapproval/":type==="subscription_authorized_payment"?"https://api.mercadopago.com/authorized_payments/":"https://api.mercadopago.com/v1/payments/";
  const response=await fetch(endpoint+encodeURIComponent(resourceId),{headers:{Authorization:"Bearer "+token}});
  if(!response.ok)return new Response("Unable to verify resource",{status:502});
