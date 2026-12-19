@@ -9,7 +9,7 @@ import {FormDialog,Field,SubmitRow,selectCls} from "@/components/farm/FormDialog
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Textarea} from "@/components/ui/textarea";
-import {todayISO,fmtDate,addDaysISO} from "@/lib/farm";
+import {todayISO,fmtDate,addDaysISO,pensQuery} from "@/lib/farm";
 import { friendlyError, functionErrorMessage } from "@/lib/errors";
 import { readAll } from "@/lib/pages";
 export const Route=createFileRoute("/_authenticated/farmacia-ai")({head:()=>({meta:[{title:"Farmácia e Santo Antônio AI | Fazenda Santo Antônio"},{name:"description",content:"Medicamentos, lotes, tratamentos prescritos, movimentações e apoio à triagem sanitária."},{property:"og:title",content:"Farmácia e Santo Antônio AI | Fazenda Santo Antônio"},{property:"og:description",content:"Controle da farmácia e acompanhamento de tratamentos veterinários."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}]}),component:FarmaciaAI});
@@ -18,13 +18,12 @@ const db=supabase as any;
 const analysesCountQ={queryKey:["ai_health_analyses","total"],queryFn:async()=>{const{count,error}=await db.from("ai_health_analyses").select("id",{count:"exact",head:true});if(error)throw error;return count??0;}};
 const medsQ={queryKey:["farm_medications"],queryFn:async()=>{const{data,error}=await db.from("farm_medications").select("*").order("name");if(error)throw error;return data??[];}};
 const lotsQ={queryKey:["farm_medication_lots"],queryFn:async()=>{const{data,error}=await db.from("farm_medication_lots").select("*").order("expiry_date");if(error)throw error;return data??[];}};
-const pensQ={queryKey:["farm_pens"],queryFn:async()=>{const{data,error}=await db.from("farm_pens").select("id,code,sector").order("sector").order("code");if(error)throw error;return data??[];}};
 const analysesQ={queryKey:["ai_health_analyses"],queryFn:async()=>{const{data,error}=await db.from("ai_health_analyses").select("*").order("created_at",{ascending:false}).limit(30);if(error)throw error;return data??[];}};
 // Em páginas: "prescrições em acompanhamento" conta todas, não só as 100 mais recentes.
 const treatmentsQ={queryKey:["veterinary_treatment_records"],queryFn:()=>readAll((a,b)=>db.from("veterinary_treatment_records").select("*,farm_medications(name),farm_medication_lots(lot_number)").order("start_date",{ascending:false}).order("id").range(a,b),5000)};
 const movementsQ={queryKey:["farm_medication_movements"],queryFn:async()=>{const{data,error}=await db.from("farm_medication_movements").select("*,farm_medications(name),farm_medication_lots(lot_number)").order("movement_date",{ascending:false}).limit(100);if(error)throw error;return data??[];}};
 function FarmaciaAI(){
- const qc=useQueryClient(),meds=useQuery(medsQ),lots=useQuery(lotsQ),analyses=useQuery(analysesQ),analysesTotal=useQuery(analysesCountQ),treatments=useQuery(treatmentsQ),movements=useQuery(movementsQ),pens=useQuery(pensQ);
+ const qc=useQueryClient(),meds=useQuery(medsQ),lots=useQuery(lotsQ),analyses=useQuery(analysesQ),analysesTotal=useQuery(analysesCountQ),treatments=useQuery(treatmentsQ),movements=useQuery(movementsQ),pens=useQuery(pensQuery);
  const[tab,setTab]=useState("ia"),[description,setDescription]=useState(""),[sector,setSector]=useState("Maternidade"),[phase,setPhase]=useState("Maternidade"),[category,setCategory]=useState("Leitões em amamentação"),[affected,setAffected]=useState(""),[total,setTotal]=useState(""),[onset,setOnset]=useState(""),[severity,setSeverity]=useState(""),[selectedPen,setSelectedPen]=useState(""),[file,setFile]=useState<File|null>(null),[busy,setBusy]=useState(false),[result,setResult]=useState<any>(null),[analysisId,setAnalysisId]=useState<string|null>(null),[linkedEventId,setLinkedEventId]=useState<string|null>(null),[savingEvent,setSavingEvent]=useState(false);
  const refresh=()=>{void qc.invalidateQueries({queryKey:["farm_medications"]});void qc.invalidateQueries({queryKey:["farm_medication_lots"]});void qc.invalidateQueries({queryKey:["farm_medication_movements"]});void qc.invalidateQueries({queryKey:["veterinary_treatment_records"]});void qc.invalidateQueries({queryKey:["ai_health_analyses"]});};
  async function saveHealthEvent(){

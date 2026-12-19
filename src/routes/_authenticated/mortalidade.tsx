@@ -3,13 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { Download, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { readAll } from "@/lib/pages";
-import type { Database } from "@/integrations/supabase/types";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Button } from "@/components/ui/button";
 import { CountBars, PeriodFilter, usePeriod } from "@/components/farm/PeriodFilter";
 import {
   allSowsQuery,
+  batchEventsQuery,
   fmtDate,
   litterEventsQuery,
   littersQuery,
@@ -41,21 +40,9 @@ export const Route = createFileRoute("/_authenticated/mortalidade")({
   component: Mortalidade,
 });
 
-const batchEventsQuery = {
-  queryKey: ["batch_events"],
-  // De 1000 em 1000: a mortalidade dos lotes não pode perder eventos antigos.
-  queryFn: () =>
-    readAll<Database["public"]["Tables"]["batch_events"]["Row"]>((a, b) =>
-      supabase
-        .from("batch_events")
-        .select("*")
-        .order("event_date", { ascending: false })
-        .order("id")
-        .range(a, b),
-    ),
-};
 const batchesQuery = {
-  queryKey: ["production_batches"],
+  // Chave própria: aqui só vêm id, nome e fase; a tela de lotes guarda o lote inteiro.
+  queryKey: ["production_batches", "nomes"],
   queryFn: async () => {
     const { data, error } = await supabase.from("production_batches").select("id,name,phase");
     if (error) throw error;

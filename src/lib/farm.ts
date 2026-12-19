@@ -269,6 +269,19 @@ export const inventoryQuery = queryOptions({
         .range(a, b),
     ),
 });
+/** Eventos dos lotes (entradas, saídas, mortes), todos em páginas: lotes e mortalidade usam os mesmos. */
+export const batchEventsQuery = queryOptions({
+  queryKey: ["batch_events"],
+  queryFn: () =>
+    readAll<Database["public"]["Tables"]["batch_events"]["Row"]>((a, b) =>
+      supabase
+        .from("batch_events")
+        .select("*")
+        .order("event_date", { ascending: false })
+        .order("id")
+        .range(a, b),
+    ),
+});
 export const pensQuery = queryOptions({
   queryKey: ["farm_pens"],
   queryFn: () =>

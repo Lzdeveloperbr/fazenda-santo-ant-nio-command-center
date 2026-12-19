@@ -5,14 +5,13 @@ import { toast } from "sonner";
 import { Plus, Users, Archive, Search, Activity, Filter } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SectionTitle, Empty } from "@/components/farm/Kpi";
-import { todayISO } from "@/lib/farm";
+import { batchEventsQuery, todayISO } from "@/lib/farm";
 import { FormDialog, SubmitRow, Field, selectCls } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { friendlyError } from "@/lib/errors";
 
 const db = supabase as any;
-const eventsQuery = { queryKey: ["batch_events"], queryFn: async () => { const { data, error } = await db.from("batch_events").select("*").order("event_date", { ascending: false }).limit(50); if (error) throw error; return data ?? []; } };
 const batchesQuery = { queryKey: ["production_batches"], queryFn: async () => {
   const { data, error } = await db.from("production_batches").select("*").order("entry_date", { ascending: false });
   if (error) throw error;
@@ -35,7 +34,7 @@ export const Route = createFileRoute("/_authenticated/lotes")({
 
 function Lotes() {
   const qc = useQueryClient();
-  const q = useQuery(batchesQuery); const events = useQuery(eventsQuery);
+  const q = useQuery(batchesQuery); const events = useQuery(batchEventsQuery);
   const [search, setSearch] = useState("");
   const [phaseFilter, setPhaseFilter] = useState("todas");
   const [statusFilter, setStatusFilter] = useState("todos");

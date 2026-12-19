@@ -9,7 +9,7 @@ import { FormDialog, SubmitRow, Field, selectCls } from "@/components/farm/FormD
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { todayISO, fmtDate, addDaysISO } from "@/lib/farm";
+import { todayISO, fmtDate, addDaysISO, pensQuery } from "@/lib/farm";
 import { BOOK_SOURCE, DISEASE_DOMAINS, MONITORING_TYPES, CLINICAL_INDICATORS, HERD_VISIT_AREAS, SAMPLE_WORKFLOW, BOOK_REFERENCES } from "@/lib/farm/manual-sanitario";
 import { friendlyError } from "@/lib/errors";
 import { readAll } from "@/lib/pages";
@@ -46,7 +46,6 @@ const medicationsQuery = { queryKey: ["medication_records"], queryFn: () => read
 const monitoringQuery = { queryKey: ["monitoring_records"], queryFn: async () => { const {data,error}=await db.from("monitoring_records").select("*,farm_pens(code)").order("monitoring_date",{ascending:false}).limit(200); if(error)throw error; return data??[]; } };
 const checksQuery = { queryKey: ["biosecurity_checks"], queryFn: async () => { const {data,error}=await db.from("biosecurity_checks").select("*").order("check_date",{ascending:false}).limit(120); if(error)throw error; return data??[]; } };
 const visitsQuery = { queryKey: ["farm_visit_reports"], queryFn: async () => { const {data,error}=await db.from("farm_visit_reports").select("*").order("visit_date",{ascending:false}).limit(80); if(error)throw error; return data??[]; } };
-const pensQuery = { queryKey: ["farm_pens"], queryFn: async () => { const {data,error}=await db.from("farm_pens").select("id,code,sector").order("sector").order("code"); if(error)throw error; return data??[]; } };
 
 async function insertRow(table: string, payload: Record<string, unknown>, close: () => void, onDone: () => void, setBusy: (v:boolean)=>void) {
   setBusy(true);
