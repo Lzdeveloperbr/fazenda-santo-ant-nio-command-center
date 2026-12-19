@@ -42,10 +42,10 @@ export function QuickDiagnosis({
       trigger={
         <button
           type="button"
-          className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
+          className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 min-h-10 px-3 py-2 text-sm font-bold text-primary hover:bg-primary/10"
           aria-label={`Registrar diagnóstico: ${who}`}
         >
-          <Stethoscope className="h-3.5 w-3.5" />
+          <Stethoscope className="h-4 w-4" />
           Diagnóstico
         </button>
       }
@@ -197,10 +197,10 @@ export function QuickHeatCheck({
       trigger={
         <button
           type="button"
-          className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
+          className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 min-h-10 px-3 py-2 text-sm font-bold text-primary hover:bg-primary/10"
           aria-label={`Observar cio: ${who}`}
         >
-          <Eye className="h-3.5 w-3.5" />
+          <Eye className="h-4 w-4" />
           Cio?
         </button>
       }
@@ -260,10 +260,10 @@ export function QuickMaternityMove({ sowId, who }: { sowId: string; who: string 
       trigger={
         <button
           type="button"
-          className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
+          className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/40 min-h-10 px-3 py-2 text-sm font-bold text-primary hover:bg-primary/10"
           aria-label={`Levar para a maternidade: ${who}`}
         >
-          <MoveRight className="h-3.5 w-3.5" />
+          <MoveRight className="h-4 w-4" />
           Levar
         </button>
       }

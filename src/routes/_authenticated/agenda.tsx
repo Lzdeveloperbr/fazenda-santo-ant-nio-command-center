@@ -141,8 +141,12 @@ function Agenda() {
         }
       >
         <TabsList>
-          <TabsTrigger value="agenda">Agenda</TabsTrigger>
-          <TabsTrigger value="protocolos">Protocolos sanitários</TabsTrigger>
+          <TabsTrigger value="agenda" className="py-2">
+            Agenda
+          </TabsTrigger>
+          <TabsTrigger value="protocolos" className="py-2">
+            Protocolos sanitários
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="agenda" className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -153,7 +157,7 @@ function Agenda() {
                   type="button"
                   onClick={() => setView(v)}
                   aria-pressed={view === v}
-                  className={`rounded-md px-3 py-1.5 text-sm ${view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+                  className={`min-h-9 rounded-md px-3 py-1.5 text-sm ${view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
                 >
                   {v === "dia" ? "Dia" : v === "semana" ? "Semana" : "Mês"}
                 </button>
@@ -185,7 +189,7 @@ function Agenda() {
                       return n;
                     })
                   }
-                  className={`rounded-full border px-2.5 py-1 text-xs ${kinds.has(k) ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
+                  className={`min-h-9 rounded-full border px-3 py-1 text-xs ${kinds.has(k) ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
                 >
                   {AGENDA_KIND_LABEL[k]}
                 </button>
@@ -369,7 +373,7 @@ function AgendaRow({ item, today }: { item: AgendaItem; today: string }) {
           type="button"
           onClick={toggle}
           aria-label={item.done ? "Reabrir tarefa" : "Concluir tarefa"}
-          className="mt-0.5 text-primary"
+          className="-mx-2.5 -mb-2.5 -mt-2 shrink-0 rounded-full p-2.5 text-primary"
         >
           {item.done ? <CheckCircle2 className="h-5 w-5" /> : <Circle className="h-5 w-5" />}
         </button>
@@ -407,12 +411,15 @@ function AgendaRow({ item, today }: { item: AgendaItem; today: string }) {
         <Link
           to="/matrizes/$sowId"
           params={{ sowId: item.sowId }}
-          className="shrink-0 text-xs font-semibold text-primary underline"
+          className="-my-2.5 inline-flex min-h-10 shrink-0 items-center px-1 text-sm font-semibold text-primary underline"
         >
           Ficha
         </Link>
       ) : (
-        <Link to={item.href} className="shrink-0 text-xs font-semibold text-primary underline">
+        <Link
+          to={item.href}
+          className="-my-2.5 inline-flex min-h-10 shrink-0 items-center px-1 text-sm font-semibold text-primary underline"
+        >
           Abrir
         </Link>
       )}
