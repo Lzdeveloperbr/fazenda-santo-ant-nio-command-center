@@ -213,7 +213,7 @@ function Matrizes() {
             onClick={() => setStatus(c.key)}
             className={`shrink-0 rounded-full border px-3 py-1.5 text-sm font-semibold transition ${status === c.key ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}
           >
-            {c.label} <span className="opacity-70">{c.count}</span>
+            {c.label} <span className="opacity-90">{c.count}</span>
           </button>
         ))}
       </div>

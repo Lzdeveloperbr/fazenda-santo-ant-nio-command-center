@@ -74,7 +74,7 @@ function Inteligencia() {
       </section>
       <section className="panel p-4 sm:p-5">
         <SectionTitle kicker="Mortalidade" title="Mapa de calor — mortes por mês" />
-        {Object.keys(deaths).length === 0 ? <Empty>Nenhuma morte de leitão registrada.</Empty> : <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-12">{months.map((m) => { const v = deaths[m] ?? 0; return <div key={m} className="rounded-lg border p-2 text-center" style={{ background: v ? `color-mix(in oklab, var(--destructive) ${15 + (v / maxDeaths) * 60}%, transparent)` : undefined }}><p className="text-[10px] text-muted-foreground">{m.slice(5)}/{m.slice(2, 4)}</p><p className="font-mono font-bold">{v}</p></div>; })}</div>}
+        {Object.keys(deaths).length === 0 ? <Empty>Nenhuma morte de leitão registrada.</Empty> : <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-12">{months.map((m) => { const v = deaths[m] ?? 0; return <div key={m} className="rounded-lg border p-2 text-center" style={{ background: v ? `color-mix(in oklab, var(--destructive) ${15 + (v / maxDeaths) * 45}%, transparent)` : undefined }}><p className={`text-[10px] ${v ? "font-medium text-foreground" : "text-muted-foreground"}`}>{m.slice(5)}/{m.slice(2, 4)}</p><p className="font-mono font-bold">{v}</p></div>; })}</div>}
       </section>
       <section className="panel p-4 sm:p-5">
         <SectionTitle kicker="Comparação" title="Leitegadas lado a lado" action={<select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="h-9 rounded-md border bg-card px-2 text-xs"><option value="mortalidade">Maior mortalidade</option><option value="vivos">Mais nascidos vivos</option></select>} />

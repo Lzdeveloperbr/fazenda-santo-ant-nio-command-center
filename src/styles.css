@@ -16,8 +16,9 @@
  --muted:oklch(.965 .005 150);--muted-foreground:oklch(.5 .012 150);
  --primary:oklch(.48 .13 150);--primary-foreground:oklch(.99 .003 150);
  --olive:oklch(.55 .09 120);--petrol:oklch(.45 .07 215);--gold:oklch(.78 .1 85);
- --ok:oklch(.52 .13 150);--ok-glow:oklch(.6 .14 150);--info:oklch(.5 .09 230);--cyan:oklch(.56 .07 200);--warn:oklch(.64 .14 65);
- --destructive:oklch(.56 .19 27);--destructive-foreground:oklch(.99 0 0);
+ /* Tons de texto com contraste de pelo menos 4,5:1 no branco e nos fundos claros (leitura no sol). */
+ --ok:oklch(.52 .13 150);--ok-glow:oklch(.5 .14 150);--info:oklch(.5 .09 230);--cyan:oklch(.56 .07 200);--warn:oklch(.52 .14 65);
+ --destructive:oklch(.52 .19 27);--destructive-foreground:oklch(.99 0 0);
  --secondary:oklch(.965 .005 150);--secondary-foreground:oklch(.24 .01 150);--accent:oklch(.955 .024 150);--accent-foreground:oklch(.36 .1 150);
  --border:oklch(.915 .006 150);--input:oklch(.885 .008 150);--ring:oklch(.55 .13 150);
  --chart-1:oklch(.5 .13 150);--chart-2:oklch(.5 .08 220);--chart-3:oklch(.62 .1 125);--chart-4:oklch(.74 .12 80);--chart-5:oklch(.56 .17 27);

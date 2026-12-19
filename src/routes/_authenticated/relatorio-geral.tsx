@@ -296,7 +296,7 @@ function RelatorioGeral() {
               {busy === "pdf" ? "Gerando…" : "Baixar PDF"}
             </Button>
             <Button
-              className="col-span-2 min-h-12 bg-[#1f8a4c] text-base text-white hover:bg-[#1a7541]"
+              className="col-span-2 min-h-12 bg-[#1a7541] text-base text-white hover:bg-[#17683a]"
               onClick={() => void sharePdf()}
               disabled={!ready || !!busy}
             >

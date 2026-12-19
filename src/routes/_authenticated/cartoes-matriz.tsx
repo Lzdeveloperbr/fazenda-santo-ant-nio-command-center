@@ -216,7 +216,7 @@ function Card({ c }: { c: SowCard }) {
           </p>
         )}
       </section>
-      <p className="text-[10px] text-black/50">
+      <p className="text-[10px] text-black/70">
         Impresso em {fmtDate(todayISO())}. Confira no sistema antes de
         decidir manejo.
       </p>
