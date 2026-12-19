@@ -32,7 +32,7 @@
  --primary:oklch(.74 .13 150);--primary-foreground:oklch(.18 .03 155);
  --olive:oklch(.72 .1 120);--petrol:oklch(.7 .07 205);--gold:oklch(.8 .1 85);
  --ok:oklch(.74 .13 155);--ok-glow:oklch(.8 .14 155);--info:oklch(.74 .08 215);--cyan:oklch(.76 .07 200);--warn:oklch(.8 .12 75);
- --destructive:oklch(.68 .17 25);
+ --destructive:oklch(.68 .17 25);--destructive-foreground:oklch(.18 .03 25);
  --secondary:oklch(.27 .018 170);--secondary-foreground:oklch(.92 .01 100);--accent:oklch(.29 .03 160);--accent-foreground:oklch(.92 .02 150);
  --border:oklch(.31 .015 175);--input:oklch(.34 .015 175);--ring:oklch(.72 .1 155);
  --chart-1:oklch(.72 .11 155);--chart-2:oklch(.72 .08 210);--chart-3:oklch(.76 .1 120);--chart-4:oklch(.8 .1 85);--chart-5:oklch(.68 .16 27);
