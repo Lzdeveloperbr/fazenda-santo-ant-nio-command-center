@@ -361,13 +361,16 @@ export const stockItemsQuery = queryOptions({
 export const stockMovementsQuery = queryOptions({
   queryKey: ["stock_movements"],
   queryFn: () =>
-    unwrap<StockMovement[]>(
-      supabase
-        .from("stock_movements")
-        .select("*")
-        .order("movement_date", { ascending: false })
-        .order("created_at", { ascending: false })
-        .limit(1000),
+    readAll<StockMovement>(
+      (a, b) =>
+        supabase
+          .from("stock_movements")
+          .select("*")
+          .order("movement_date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(a, b),
+      10000,
     ),
 });
 /** Mesmas chaves usadas nas telas de ração e farmácia. */
@@ -426,12 +429,15 @@ export const semenBatchesQuery = queryOptions({
 export const heatDetectionsQuery = queryOptions({
   queryKey: ["heat_detections"],
   queryFn: () =>
-    unwrap<HeatDetection[]>(
-      supabase
-        .from("heat_detections")
-        .select("*")
-        .order("started_at", { ascending: false })
-        .limit(1000),
+    readAll<HeatDetection>(
+      (a, b) =>
+        supabase
+          .from("heat_detections")
+          .select("*")
+          .order("started_at", { ascending: false })
+          .order("id")
+          .range(a, b),
+      10000,
     ),
 });
 export const sowConditionQuery = queryOptions({

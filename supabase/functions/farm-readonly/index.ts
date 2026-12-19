@@ -5,6 +5,7 @@
 // a função fica desligada. Só lê tabelas de manejo da granja (nada de usuários,
 // contatos ou auditoria) e nunca grava. Para cortar o acesso: apague o secret.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { readAll } from "../_shared/pages.ts";
 
 const env = (k: string) => Deno.env.get(k) ?? "";
 
@@ -51,8 +52,15 @@ Deno.serve(async (req) => {
   });
   const out: Record<string, unknown> = { today: new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date()) };
   for (const n of names) {
-    const { data, error } = await db.from(TABLES[n]!).select("*").limit(MAX_ROWS);
-    out[n] = error ? { error: error.message } : data;
+    // Em páginas: o servidor devolve no máximo 1000 linhas por pedido, mesmo com .limit(5000).
+    try {
+      out[n] = await readAll(
+        (a, b) => db.from(TABLES[n]!).select("*").order("id").range(a, b),
+        MAX_ROWS,
+      );
+    } catch (e) {
+      out[n] = { error: e instanceof Error ? e.message : String(e) };
+    }
   }
   return Response.json(out, { headers: { "Cache-Control": "no-store" } });
 });
