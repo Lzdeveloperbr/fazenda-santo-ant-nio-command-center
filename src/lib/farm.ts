@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { readAll } from "@/lib/pages";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { isCountedLitter, livePiglets } from "@/lib/farm/litter-status";
@@ -88,7 +89,10 @@ async function unwrap<T>(p: PromiseLike<{ data: T | null; error: { message: stri
 /** Todas as matrizes, inclusive cadastros arquivados (exclusão lógica). */
 export const allSowsQuery = queryOptions({
   queryKey: ["sows", "all"],
-  queryFn: () => unwrap<Sow[]>(supabase.from("sows").select("*").order("ear_tag")),
+  queryFn: () =>
+    readAll<Sow>((a, b) =>
+      supabase.from("sows").select("*").order("ear_tag").order("id").range(a, b),
+    ),
 });
 
 /**
@@ -99,66 +103,81 @@ export const allSowsQuery = queryOptions({
 export const sowsQuery = queryOptions({
   queryKey: ["sows"],
   queryFn: async () =>
-    (await unwrap<Sow[]>(supabase.from("sows").select("*").order("ear_tag"))).filter(
-      (s) => !s.archived_at,
-    ),
+    (
+      await readAll<Sow>((a, b) =>
+        supabase.from("sows").select("*").order("ear_tag").order("id").range(a, b),
+      )
+    ).filter((s) => !s.archived_at),
 });
 export const breedingsQuery = queryOptions({
   queryKey: ["breedings"],
   queryFn: () =>
-    unwrap<Breeding[]>(
+    readAll<Breeding>((a, b) =>
       supabase
         .from("breedings")
         .select("*")
         .order("breeding_date", { ascending: false })
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(a, b),
     ),
 });
 export const littersQuery = queryOptions({
   queryKey: ["litters"],
   queryFn: () =>
-    unwrap<Litter[]>(
+    readAll<Litter>((a, b) =>
       supabase
         .from("litters")
         .select("*")
         .order("farrowing_date", { ascending: false })
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(a, b),
     ),
 });
 export const litterEventsQuery = queryOptions({
   queryKey: ["litter_events"],
   queryFn: () =>
-    unwrap<LitterEvent[]>(
+    readAll<LitterEvent>((a, b) =>
       supabase
         .from("litter_events")
         .select("*")
         .order("event_date", { ascending: false })
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(a, b),
     ),
 });
 export const sowEventsQuery = queryOptions({
   queryKey: ["sow_events"],
   queryFn: () =>
-    unwrap<SowEvent[]>(
+    readAll<SowEvent>((a, b) =>
       supabase
         .from("sow_events")
         .select("*")
         .order("event_date", { ascending: false })
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(a, b),
     ),
 });
 export const tasksQuery = queryOptions({
   queryKey: ["tasks"],
   queryFn: () =>
-    unwrap<Task[]>(
-      supabase.from("tasks").select("*").order("due_date", { ascending: true, nullsFirst: false }),
+    readAll<Task>((a, b) =>
+      supabase
+        .from("tasks")
+        .select("*")
+        .order("due_date", { ascending: true, nullsFirst: false })
+        .order("id")
+        .range(a, b),
     ),
 });
 export const profilesQuery = queryOptions({
   queryKey: ["profiles"],
   queryFn: () =>
-    unwrap<{ id: string; display_name: string }[]>(
-      supabase.from("profiles").select("id, display_name"),
+    readAll<{ id: string; display_name: string }>((a, b) =>
+      supabase.from("profiles").select("id, display_name").order("id").range(a, b),
     ),
 });
 
@@ -167,20 +186,22 @@ export const profilesQuery = queryOptions({
 // mortalidade, fase Maternidade. Assim o lançamento funciona sem migração nova.
 /** Mortes no geral a partir de uma data (sem data: todas), mais novas primeiro. */
 export async function fetchGeneralDeaths(since?: string): Promise<GeneralDeath[]> {
-  let q = supabase
-    .from("monitoring_records")
-    .select("id, monitoring_date, deaths, notes, created_by, created_at")
-    .eq("monitoring_type", GENERAL_DEATH_RECORD.monitoring_type)
-    .eq("indicator", GENERAL_DEATH_RECORD.indicator)
-    .eq("production_phase", GENERAL_DEATH_RECORD.production_phase)
-    .gt("deaths", 0);
-  if (since) q = q.gte("monitoring_date", since);
-  const { data, error } = await q
-    .order("monitoring_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(5000);
-  if (error) throw error;
-  return (data ?? []).map(fromMonitoring);
+  const rows = await readAll<Parameters<typeof fromMonitoring>[0]>((a, b) => {
+    let q = supabase
+      .from("monitoring_records")
+      .select("id, monitoring_date, deaths, notes, created_by, created_at")
+      .eq("monitoring_type", GENERAL_DEATH_RECORD.monitoring_type)
+      .eq("indicator", GENERAL_DEATH_RECORD.indicator)
+      .eq("production_phase", GENERAL_DEATH_RECORD.production_phase)
+      .gt("deaths", 0);
+    if (since) q = q.gte("monitoring_date", since);
+    return q
+      .order("monitoring_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(a, b);
+  });
+  return rows.map(fromMonitoring);
 }
 
 /**
@@ -225,39 +246,47 @@ export type PenRecord = Database["public"]["Tables"]["pen_records"]["Row"];
 export const financeQuery = queryOptions({
   queryKey: ["finance_entries"],
   queryFn: () =>
-    unwrap<FinanceEntry[]>(
+    readAll<FinanceEntry>((a, b) =>
       supabase
         .from("finance_entries")
         .select("*")
         .order("entry_date", { ascending: false })
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(a, b),
     ),
 });
 export const inventoryQuery = queryOptions({
   queryKey: ["inventory_checks"],
   queryFn: () =>
-    unwrap<InventoryCheck[]>(
+    readAll<InventoryCheck>((a, b) =>
       supabase
         .from("inventory_checks")
         .select("*")
         .order("check_date", { ascending: false })
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(a, b),
     ),
 });
 export const pensQuery = queryOptions({
   queryKey: ["farm_pens"],
   queryFn: () =>
-    unwrap<Pen[]>(supabase.from("farm_pens").select("*").order("sector").order("code")),
+    readAll<Pen>((a, b) =>
+      supabase.from("farm_pens").select("*").order("sector").order("code").order("id").range(a, b),
+    ),
 });
 export const penRecordsQuery = queryOptions({
   queryKey: ["pen_records", "plain"],
   queryFn: () =>
-    unwrap<PenRecord[]>(
+    readAll<PenRecord>((a, b) =>
       supabase
         .from("pen_records")
         .select("*")
         .order("event_date", { ascending: false })
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(a, b),
     ),
 });
 
@@ -266,24 +295,34 @@ export type PregnancyDiagnosis = Database["public"]["Tables"]["pregnancy_diagnos
 export type GestationEvent = Database["public"]["Tables"]["gestation_events"]["Row"];
 export const boarsQuery = queryOptions({
   queryKey: ["boars"],
-  queryFn: () => unwrap<Boar[]>(supabase.from("boars").select("*").order("code")),
+  queryFn: () =>
+    readAll<Boar>((a, b) =>
+      supabase.from("boars").select("*").order("code").order("id").range(a, b),
+    ),
 });
 export const diagnosesQuery = queryOptions({
   queryKey: ["pregnancy_diagnoses"],
   queryFn: () =>
-    unwrap<PregnancyDiagnosis[]>(
+    readAll<PregnancyDiagnosis>((a, b) =>
       supabase
         .from("pregnancy_diagnoses")
         .select("*")
         .order("diagnosis_date", { ascending: false })
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(a, b),
     ),
 });
 export const gestationEventsQuery = queryOptions({
   queryKey: ["gestation_events"],
   queryFn: () =>
-    unwrap<GestationEvent[]>(
-      supabase.from("gestation_events").select("*").order("event_date", { ascending: false }),
+    readAll<GestationEvent>((a, b) =>
+      supabase
+        .from("gestation_events")
+        .select("*")
+        .order("event_date", { ascending: false })
+        .order("id")
+        .range(a, b),
     ),
 });
 
@@ -292,11 +331,13 @@ export type Piglet = Database["public"]["Tables"]["piglet_identifications"]["Row
 export const pigletsQuery = queryOptions({
   queryKey: ["piglet_identifications"],
   queryFn: () =>
-    unwrap<Piglet[]>(
+    readAll<Piglet>((a, b) =>
       supabase
         .from("piglet_identifications")
         .select("*")
-        .order("australian_number", { ascending: false }),
+        .order("australian_number", { ascending: false })
+        .order("id")
+        .range(a, b),
     ),
 });
 
@@ -305,11 +346,17 @@ export type StockItem = Database["public"]["Tables"]["stock_items"]["Row"];
 export type StockMovement = Database["public"]["Tables"]["stock_movements"]["Row"];
 export const suppliersQuery = queryOptions({
   queryKey: ["suppliers"],
-  queryFn: () => unwrap<Supplier[]>(supabase.from("suppliers").select("*").order("name")),
+  queryFn: () =>
+    readAll<Supplier>((a, b) =>
+      supabase.from("suppliers").select("*").order("name").order("id").range(a, b),
+    ),
 });
 export const stockItemsQuery = queryOptions({
   queryKey: ["stock_items"],
-  queryFn: () => unwrap<StockItem[]>(supabase.from("stock_items").select("*").order("name")),
+  queryFn: () =>
+    readAll<StockItem>((a, b) =>
+      supabase.from("stock_items").select("*").order("name").order("id").range(a, b),
+    ),
 });
 export const stockMovementsQuery = queryOptions({
   queryKey: ["stock_movements"],
@@ -327,22 +374,27 @@ export const stockMovementsQuery = queryOptions({
 export const feedProductsQuery = queryOptions({
   queryKey: ["feed_products"],
   queryFn: () =>
-    unwrap<Database["public"]["Tables"]["feed_products"]["Row"][]>(
-      supabase.from("feed_products").select("*").order("name"),
+    readAll<Database["public"]["Tables"]["feed_products"]["Row"]>((a, b) =>
+      supabase.from("feed_products").select("*").order("name").order("id").range(a, b),
     ),
 });
 export const medicationsQuery = queryOptions({
   queryKey: ["farm_medications"],
   queryFn: () =>
-    unwrap<Database["public"]["Tables"]["farm_medications"]["Row"][]>(
-      supabase.from("farm_medications").select("*").order("name"),
+    readAll<Database["public"]["Tables"]["farm_medications"]["Row"]>((a, b) =>
+      supabase.from("farm_medications").select("*").order("name").order("id").range(a, b),
     ),
 });
 export const medicationLotsQuery = queryOptions({
   queryKey: ["farm_medication_lots"],
   queryFn: () =>
-    unwrap<Database["public"]["Tables"]["farm_medication_lots"]["Row"][]>(
-      supabase.from("farm_medication_lots").select("*").order("expiry_date"),
+    readAll<Database["public"]["Tables"]["farm_medication_lots"]["Row"]>((a, b) =>
+      supabase
+        .from("farm_medication_lots")
+        .select("*")
+        .order("expiry_date")
+        .order("id")
+        .range(a, b),
     ),
 });
 
@@ -350,7 +402,9 @@ export type HealthProtocol = Database["public"]["Tables"]["health_protocols"]["R
 export const healthProtocolsQuery = queryOptions({
   queryKey: ["health_protocols"],
   queryFn: () =>
-    unwrap<HealthProtocol[]>(supabase.from("health_protocols").select("*").order("name")),
+    readAll<HealthProtocol>((a, b) =>
+      supabase.from("health_protocols").select("*").order("name").order("id").range(a, b),
+    ),
 });
 
 export type SemenBatch = Database["public"]["Tables"]["semen_batches"]["Row"];
@@ -360,8 +414,13 @@ export type FeedPlan = Database["public"]["Tables"]["feed_plans"]["Row"];
 export const semenBatchesQuery = queryOptions({
   queryKey: ["semen_batches"],
   queryFn: () =>
-    unwrap<SemenBatch[]>(
-      supabase.from("semen_batches").select("*").order("received_date", { ascending: false }),
+    readAll<SemenBatch>((a, b) =>
+      supabase
+        .from("semen_batches")
+        .select("*")
+        .order("received_date", { ascending: false })
+        .order("id")
+        .range(a, b),
     ),
 });
 export const heatDetectionsQuery = queryOptions({
@@ -378,14 +437,27 @@ export const heatDetectionsQuery = queryOptions({
 export const sowConditionQuery = queryOptions({
   queryKey: ["sow_condition_records"],
   queryFn: () =>
-    unwrap<SowCondition[]>(
-      supabase.from("sow_condition_records").select("*").order("record_date", { ascending: false }),
+    readAll<SowCondition>((a, b) =>
+      supabase
+        .from("sow_condition_records")
+        .select("*")
+        .order("record_date", { ascending: false })
+        .order("id")
+        .range(a, b),
     ),
 });
 export const feedPlansQuery = queryOptions({
   queryKey: ["feed_plans"],
   queryFn: () =>
-    unwrap<FeedPlan[]>(supabase.from("feed_plans").select("*").order("category").order("day_from")),
+    readAll<FeedPlan>((a, b) =>
+      supabase
+        .from("feed_plans")
+        .select("*")
+        .order("category")
+        .order("day_from")
+        .order("id")
+        .range(a, b),
+    ),
 });
 
 export type IssueReport = Database["public"]["Tables"]["issue_reports"]["Row"];
@@ -419,16 +491,22 @@ export const dailyActivityQuery = (day: string) =>
     queryFn: () => {
       const start = new Date(`${day}T00:00:00`);
       const end = new Date(start.getTime() + 86_400_000);
-      return unwrap<
-        { actor_id: string | null; table_name: string; action: string; occurred_at: string }[]
-      >(
-        supabase
-          .from("audit_logs")
-          .select("actor_id, table_name, action, occurred_at")
-          .gte("occurred_at", start.toISOString())
-          .lt("occurred_at", end.toISOString())
-          .order("occurred_at")
-          .limit(5000),
+      return readAll<{
+        actor_id: string | null;
+        table_name: string;
+        action: string;
+        occurred_at: string;
+      }>(
+        (a, b) =>
+          supabase
+            .from("audit_logs")
+            .select("actor_id, table_name, action, occurred_at")
+            .gte("occurred_at", start.toISOString())
+            .lt("occurred_at", end.toISOString())
+            .order("occurred_at")
+            .order("id")
+            .range(a, b),
+        5000,
       );
     },
   });
@@ -437,14 +515,18 @@ export type Farm = Database["public"]["Tables"]["farms"]["Row"];
 /** A granja do usuário (RLS devolve só a própria). */
 export const farmQuery = queryOptions({
   queryKey: ["farm"],
-  queryFn: async () => (await unwrap<Farm[]>(supabase.from("farms").select("*").limit(1)))[0] ?? null,
+  queryFn: async () =>
+    (await unwrap<Farm[]>(supabase.from("farms").select("*").limit(1)))[0] ?? null,
 });
 
 export type Favorite = Database["public"]["Tables"]["user_favorites"]["Row"];
 /** Favoritos do próprio usuário (RLS: cada um vê só os seus). */
 export const favoritesQuery = queryOptions({
   queryKey: ["user_favorites"],
-  queryFn: () => unwrap<Favorite[]>(supabase.from("user_favorites").select("*").order("created_at")),
+  queryFn: () =>
+    readAll<Favorite>((a, b) =>
+      supabase.from("user_favorites").select("*").order("created_at").order("id").range(a, b),
+    ),
 });
 
 export type VaccinationRecord = Database["public"]["Tables"]["vaccination_records"]["Row"];
@@ -452,8 +534,16 @@ export type VaccinationRecord = Database["public"]["Tables"]["vaccination_record
 export const sowVaccinationsQuery = queryOptions({
   queryKey: ["vaccination_records", "matrizes"],
   queryFn: () =>
-    unwrap<VaccinationRecord[]>(
-      supabase.from("vaccination_records").select("*").eq("animal_scope", "matriz").order("vaccination_date", { ascending: false }).limit(5000),
+    readAll<VaccinationRecord>(
+      (a, b) =>
+        supabase
+          .from("vaccination_records")
+          .select("*")
+          .eq("animal_scope", "matriz")
+          .order("vaccination_date", { ascending: false })
+          .order("id")
+          .range(a, b),
+      5000,
     ),
 });
 
@@ -462,20 +552,32 @@ export type SowWeighing = Database["public"]["Tables"]["sow_weighings"]["Row"];
 export const sowWeighingsQuery = queryOptions({
   queryKey: ["sow_weighings"],
   queryFn: () =>
-    unwrap<SowWeighing[]>(supabase.from("sow_weighings").select("*").order("weighed_on", { ascending: false }).limit(10000)),
+    readAll<SowWeighing>(
+      (a, b) =>
+        supabase
+          .from("sow_weighings")
+          .select("*")
+          .order("weighed_on", { ascending: false })
+          .order("id")
+          .range(a, b),
+      10000,
+    ),
 });
 
 /** Tratamentos das matrizes (vermífugo etc.), para o calendário automático. */
 export const sowMedicationsQuery = queryOptions({
   queryKey: ["medication_records", "matrizes"],
   queryFn: () =>
-    unwrap<{ sow_id: string | null; product_name: string; administration_start: string }[]>(
-      supabase
-        .from("medication_records")
-        .select("sow_id, product_name, administration_start")
-        .eq("animal_scope", "matriz")
-        .order("administration_start", { ascending: false })
-        .limit(5000),
+    readAll<{ sow_id: string | null; product_name: string; administration_start: string }>(
+      (a, b) =>
+        supabase
+          .from("medication_records")
+          .select("sow_id, product_name, administration_start")
+          .eq("animal_scope", "matriz")
+          .order("administration_start", { ascending: false })
+          .order("id")
+          .range(a, b),
+      5000,
     ),
 });
 
@@ -484,11 +586,29 @@ export const litterHealthQuery = queryOptions({
   queryKey: ["vaccination_records", "leitegadas"],
   queryFn: async () => {
     const [v, m] = await Promise.all([
-      unwrap<Pick<VaccinationRecord, "litter_id" | "vaccine_name" | "vaccination_date" | "next_due_date">[]>(
-        supabase.from("vaccination_records").select("litter_id, vaccine_name, vaccination_date, next_due_date").not("litter_id", "is", null).limit(5000),
+      readAll<
+        Pick<VaccinationRecord, "litter_id" | "vaccine_name" | "vaccination_date" | "next_due_date">
+      >(
+        (a, b) =>
+          supabase
+            .from("vaccination_records")
+            .select("litter_id, vaccine_name, vaccination_date, next_due_date")
+            .not("litter_id", "is", null)
+            .order("vaccination_date", { ascending: false })
+            .order("id")
+            .range(a, b),
+        5000,
       ),
-      unwrap<{ litter_id: string | null; product_name: string; administration_start: string }[]>(
-        supabase.from("medication_records").select("litter_id, product_name, administration_start").not("litter_id", "is", null).limit(5000),
+      readAll<{ litter_id: string | null; product_name: string; administration_start: string }>(
+        (a, b) =>
+          supabase
+            .from("medication_records")
+            .select("litter_id, product_name, administration_start")
+            .not("litter_id", "is", null)
+            .order("administration_start", { ascending: false })
+            .order("id")
+            .range(a, b),
+        5000,
       ),
     ]);
     return { vacs: v, meds: m };

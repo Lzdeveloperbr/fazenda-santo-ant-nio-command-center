@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { readAll } from "@/lib/pages";
 import { functionErrorMessage } from "@/lib/errors";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Button } from "@/components/ui/button";
@@ -75,13 +76,15 @@ const SUGGESTIONS = [
 ];
 const feedQuery = {
   queryKey: ["assistant", "feed"],
-  queryFn: async () => {
-    const { data, error } = await supabase
-      .from("feed_movements")
-      .select("movement_type,quantity_kg,movement_date");
-    if (error) throw error;
-    return data ?? [];
-  },
+  // De 1000 em 1000: o consumo de ração não pode perder movimentos.
+  queryFn: () =>
+    readAll<{ movement_type: string; quantity_kg: number; movement_date: string }>((a, b) =>
+      supabase
+        .from("feed_movements")
+        .select("movement_type,quantity_kg,movement_date")
+        .order("id")
+        .range(a, b),
+    ),
 };
 
 type Msg = {

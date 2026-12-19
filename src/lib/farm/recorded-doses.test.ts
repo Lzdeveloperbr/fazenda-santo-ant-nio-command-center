@@ -94,7 +94,10 @@ describe("próximas doses anotadas no resumo e na agenda", () => {
   });
 });
 
-/** Banco de mentira: guarda o que foi pedido e devolve as linhas de cada tabela. */
+/**
+ * Banco de mentira: guarda o que foi pedido e devolve as linhas de cada tabela.
+ * Como o servidor de verdade, nunca entrega mais de 1000 linhas por pedido.
+ */
 function fakeDb(tables: Record<string, unknown[]>) {
   const calls: { table: string; select: string; eq: [string, unknown][] }[] = [];
   return {
@@ -102,8 +105,14 @@ function fakeDb(tables: Record<string, unknown[]>) {
     from(table: string) {
       const call = { table, select: "", eq: [] as [string, unknown][] };
       calls.push(call);
-      const result = { data: tables[table] ?? [], error: null };
+      const rows = tables[table] ?? [];
+      const result = { data: rows.slice(0, 1000), error: null };
       const q = {
+        range: (from: number, to: number) =>
+          Promise.resolve({
+            data: rows.slice(from, Math.min(to + 1, from + 1000)),
+            error: null,
+          }),
         select(c: string) {
           call.select = c;
           return q;
@@ -138,5 +147,22 @@ describe("calendário do WhatsApp e da agenda com as doses anotadas", () => {
     expect(db.calls.every((c) => c.eq.some(([k, v]) => k === "farm_id" && v === "farm-1"))).toBe(
       true,
     );
+  });
+
+  it("granja com mais de 1000 matrizes: lê todas as páginas e não perde a porca", async () => {
+    const many = Array.from({ length: 1200 }, (_, i) => ({
+      id: `m${i + 1}`,
+      ear_tag: String(i + 1),
+      status: "gestante",
+      archived_at: null,
+      category: "matriz",
+      birth_date: null,
+      weight_kg: null,
+    }));
+    const db = fakeDb({ sows: many, vaccination_records: [rec({ sow_id: "m1150" })] });
+    const { items, tag } = await loadFarmSchedule(db, "farm-1", day, 0, 30);
+    expect(tag("m1150")).toBe("1150");
+    expect(items.map((i) => `${i.title} — ${i.who}`)).toContain("SUISENG · 2ª dose — Matriz 1150");
+    expect(db.calls.filter((c) => c.table === "sows")).toHaveLength(2);
   });
 });

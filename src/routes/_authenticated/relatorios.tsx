@@ -3,6 +3,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { FileSpreadsheet, FileText, Printer, Download, Network } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { readAllOrEmpty } from "@/lib/pages";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { LogoMark } from "@/components/farm/Logo";
 import { selectCls } from "@/components/farm/FormDialog";
@@ -73,14 +74,16 @@ function tableQuery(key: keyof typeof TABLES, enabled: boolean) {
     staleTime: 60_000,
     queryFn: async () => {
       if (key === "pigletDeaths") return (await fetchGeneralDeaths()) as unknown[];
-      const q = supabase.from(table as never).select(cols);
-      const { data, error } =
-        key === "audit" ? await q.order("occurred_at", { ascending: false }).limit(5000) : await q;
-      if (error) {
-        if (error.code === "42P01" || error.code === "PGRST205") return [];
-        throw error;
-      }
-      return (data ?? []) as unknown[];
+      // De 1000 em 1000 (o teto do servidor): a planilha não pode sair cortada sem aviso.
+      return readAllOrEmpty<unknown>(
+        (a, b) => {
+          const q = supabase.from(table as never).select(cols);
+          return (key === "audit" ? q.order("occurred_at", { ascending: false }) : q)
+            .order("id")
+            .range(a, b);
+        },
+        key === "audit" ? 5000 : undefined,
+      );
     },
   };
 }

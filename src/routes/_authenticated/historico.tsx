@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { History } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { readAll } from "@/lib/pages";
+import type { Database } from "@/integrations/supabase/types";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,21 +70,20 @@ function Historico() {
   const logs = useQuery({
     queryKey: ["audit-logs", from, to, table, action, actor, limit],
     enabled: !!access.data?.canViewAudit,
-    queryFn: async () => {
-      let q = supabase
-        .from("audit_logs")
-        .select("*")
-        .gte("occurred_at", `${from}T00:00:00`)
-        .lt("occurred_at", `${addDaysISO(to, 1)}T00:00:00`)
-        .order("occurred_at", { ascending: false })
-        .limit(limit + 1);
-      if (table) q = q.eq("table_name", table);
-      if (action) q = q.eq("action", action);
-      if (actor) q = q.eq("actor_id", actor);
-      const { data, error } = await q;
-      if (error) throw error;
-      return data ?? [];
-    },
+    // Até `limit + 1` linhas (a sobra diz se há mais), de 1000 em 1000: o servidor não
+    // entrega mais que isso por vez e o "carregar mais" pararia em 1000 sem avisar.
+    queryFn: () =>
+      readAll<Database["public"]["Tables"]["audit_logs"]["Row"]>((a, b) => {
+        let q = supabase
+          .from("audit_logs")
+          .select("*")
+          .gte("occurred_at", `${from}T00:00:00`)
+          .lt("occurred_at", `${addDaysISO(to, 1)}T00:00:00`);
+        if (table) q = q.eq("table_name", table);
+        if (action) q = q.eq("action", action);
+        if (actor) q = q.eq("actor_id", actor);
+        return q.order("occurred_at", { ascending: false }).order("id").range(a, b);
+      }, limit + 1),
   });
 
   if (access.isLoading)

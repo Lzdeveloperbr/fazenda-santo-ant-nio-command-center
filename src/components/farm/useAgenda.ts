@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { readAllOrEmpty } from "@/lib/pages";
 import {
   allSowsQuery,
   breedingsQuery,
@@ -17,15 +18,15 @@ import { buildAgenda } from "@/lib/farm/agenda";
 const q = <T>(key: string, table: string, cols: string) => ({
   queryKey: ["agenda", key],
   staleTime: 60_000,
-  queryFn: async (): Promise<T[]> => {
-    const { data, error } = await supabase.from(table as never).select(cols);
-    // Tabela ainda inexistente (migration pendente) não derruba a agenda.
-    if (error) {
-      if (error.code === "42P01" || error.code === "PGRST205") return [];
-      throw error;
-    }
-    return (data ?? []) as T[];
-  },
+  // De 1000 em 1000; tabela ainda inexistente (migration pendente) não derruba a agenda.
+  queryFn: (): Promise<T[]> =>
+    readAllOrEmpty<T>((a, b) =>
+      supabase
+        .from(table as never)
+        .select(cols)
+        .order("id")
+        .range(a, b),
+    ),
 });
 
 /** Carrega todas as fontes da agenda e monta os itens do intervalo. */

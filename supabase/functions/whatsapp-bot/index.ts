@@ -17,6 +17,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { askedThursday, weaningAnswer } from "../_shared/weaning-answer.ts";
 import { loadFarmSchedule } from "../_shared/farm-schedule.ts";
+import { readAll } from "../_shared/pages.ts";
 import {
   confirmation, correctIntent, EXTRA_TYPES, filterByAge, generalDeathRecord, hasTag, HELP_TEXT, INTENT_TYPES, intentFromJson, isCorrection, isGeneralDeath, normalize, parseLookup,
   parseMessage, parseQuestion, phoneVariants, resolveTag, resolveTags, similarTags, summarize, usesLancar, validateIntent, type Intent,
@@ -427,10 +428,14 @@ async function handle(msg: Record<string, any>, ch: Channel) {
   }
 
   // Brincos da granja: acha nomes como "CAIPIRA" ou "MOSA 300" no meio da frase.
-  const { data: sowTags } = farmId
-    ? await db.from("sows").select("ear_tag").eq("farm_id", farmId).is("archived_at", null).limit(5000)
-    : { data: [] as { ear_tag: string }[] };
-  const known = (sowTags ?? []).map((r: { ear_tag: string }) => r.ear_tag);
+  // De 1000 em 1000 (o teto do servidor), para nenhuma porca ficar de fora.
+  const sowTags = farmId
+    ? await readAll<{ ear_tag: string }>(
+        (a, b) => db.from("sows").select("ear_tag").eq("farm_id", farmId).is("archived_at", null).order("id").range(a, b),
+        5000,
+      ).catch(() => [] as { ear_tag: string }[])
+    : [];
+  const known = sowTags.map((r) => r.ear_tag);
 
   /** Confere no banco, guarda como pendente e mostra o resumo. Só grava depois do SIM. */
   const propose = async (raw: Intent, head: string, extra = "", fromCorrection = false) => {

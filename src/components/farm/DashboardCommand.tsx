@@ -15,6 +15,7 @@ import {
 } from "recharts";
 import { AlertTriangle, BellRing } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { readAllOrEmpty } from "@/lib/pages";
 import {
   breedingsQuery,
   diagnosesQuery,
@@ -46,14 +47,15 @@ import { overdue, AGENDA_KIND_LABEL } from "@/lib/farm/agenda";
 const generic = <T,>(key: string, table: string, cols: string) => ({
   queryKey: ["dashboard", key],
   staleTime: 60_000,
-  queryFn: async (): Promise<T[]> => {
-    const { data, error } = await supabase.from(table as never).select(cols);
-    if (error) {
-      if (error.code === "42P01" || error.code === "PGRST205") return [];
-      throw error;
-    }
-    return (data ?? []) as T[];
-  },
+  // De 1000 em 1000; tabela que ainda não existe no banco vira lista vazia.
+  queryFn: (): Promise<T[]> =>
+    readAllOrEmpty<T>((a, b) =>
+      supabase
+        .from(table as never)
+        .select(cols)
+        .order("id")
+        .range(a, b),
+    ),
 });
 const fmt = (i: Ind, digits = 1, unit = "") =>
   i.value === null

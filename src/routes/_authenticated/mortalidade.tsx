@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { Download, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { readAll } from "@/lib/pages";
+import type { Database } from "@/integrations/supabase/types";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Button } from "@/components/ui/button";
 import { CountBars, PeriodFilter, usePeriod } from "@/components/farm/PeriodFilter";
@@ -41,14 +43,16 @@ export const Route = createFileRoute("/_authenticated/mortalidade")({
 
 const batchEventsQuery = {
   queryKey: ["batch_events"],
-  queryFn: async () => {
-    const { data, error } = await supabase
-      .from("batch_events")
-      .select("*")
-      .order("event_date", { ascending: false });
-    if (error) throw error;
-    return data ?? [];
-  },
+  // De 1000 em 1000: a mortalidade dos lotes não pode perder eventos antigos.
+  queryFn: () =>
+    readAll<Database["public"]["Tables"]["batch_events"]["Row"]>((a, b) =>
+      supabase
+        .from("batch_events")
+        .select("*")
+        .order("event_date", { ascending: false })
+        .order("id")
+        .range(a, b),
+    ),
 };
 const batchesQuery = {
   queryKey: ["production_batches"],

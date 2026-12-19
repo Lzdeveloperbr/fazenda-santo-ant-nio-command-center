@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Activity, Plus, Scale, TrendingUp, Wheat, Table2, Download } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
+import { readAll } from "@/lib/pages";
+import type { Database } from "@/integrations/supabase/types";
 import { SectionTitle, Empty } from "@/components/farm/Kpi";
 import { FormDialog, SubmitRow, Field } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
@@ -14,9 +16,10 @@ import { friendlyError } from "@/lib/errors";
 
 const db = supabase as any;
 const batchesQuery = { queryKey: ["production_batches"], queryFn: async () => { const {data,error}=await db.from("production_batches").select("*").order("entry_date",{ascending:false}); if(error)throw error; return data??[]; } };
-const weightsQuery = { queryKey: ["batch_weights"], queryFn: async () => { const {data,error}=await db.from("batch_weights").select("*").order("weigh_date",{ascending:false}); if(error)throw error; return data??[]; } };
+// Pesagens e ração de 1000 em 1000 (o teto do servidor), para o GPD e a conversão não perderem registros.
+const weightsQuery = { queryKey: ["batch_weights"], queryFn: () => readAll<Database["public"]["Tables"]["batch_weights"]["Row"]>((a,b)=>db.from("batch_weights").select("*").order("weigh_date",{ascending:false}).order("id").range(a,b)) };
 // Ração dada aos lotes fica em batch_feed_movements (feed_movements é o estoque das baias e não tem lote).
-const feedQuery = { queryKey: ["batch_feed_consumption"], queryFn: async () => { const {data,error}=await db.from("batch_feed_movements").select("batch_id,quantity,movement_date,batch_feed_products(unit)").eq("movement_type","saida").not("batch_id","is",null); if(error)throw error; return data??[]; } };
+const feedQuery = { queryKey: ["batch_feed_consumption"], queryFn: () => readAll<{ batch_id: string; quantity: number; movement_date: string; batch_feed_products: { unit: string } | null }>((a,b)=>db.from("batch_feed_movements").select("batch_id,quantity,movement_date,batch_feed_products(unit)").eq("movement_type","saida").not("batch_id","is",null).order("id").range(a,b)) };
 const PHASES:Record<string,string>={creche:"Creche",crescimento:"Crescimento",terminacao:"Terminação",reprodutores:"Reprodutores",quarentena:"Quarentena"};
 
 export const Route=createFileRoute("/_authenticated/desempenho")({head:()=>({meta:[{title:"Desempenho dos lotes | Fazenda Santo Antônio"},{name:"description",content:"Pesagens, evolução do peso médio e ganho médio diário por lote."},{property:"og:title",content:"Desempenho dos lotes | Fazenda Santo Antônio"},{property:"og:description",content:"Indicadores zootécnicos calculados a partir das pesagens registradas."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}]}),component:Desempenho});
@@ -44,8 +47,8 @@ function Desempenho(){
    <div className="grid gap-4 xl:grid-cols-2">{active.map((b:any)=>{
     const history=rows.filter((w:any)=>w.batch_id===b.id).sort((a:any,c:any)=>a.weigh_date.localeCompare(c.weigh_date));
     const last=history.at(-1); const prev=history.length>1?history.at(-2):null;
-    const days=prev?Math.round((new Date(last.weigh_date+"T12:00:00").getTime()-new Date(prev.weigh_date+"T12:00:00").getTime())/86400000):0;
-    const gmd=prev&&days>0?(Number(last.average_weight_kg)-Number(prev.average_weight_kg))/days*1000:null;
+    const days=prev&&last?Math.round((new Date(last.weigh_date+"T12:00:00").getTime()-new Date(prev.weigh_date+"T12:00:00").getTime())/86400000):0;
+    const gmd=prev&&last&&days>0?(Number(last.average_weight_kg)-Number(prev.average_weight_kg))/days*1000:null;
     const first=history[0]?.weigh_date;
     const feedKg=first&&last?(feed.data??[]).filter((m:any)=>m.batch_id===b.id&&m.movement_date>=first&&m.movement_date<=last.weigh_date&&m.batch_feed_products?.unit==="kg").reduce((n:number,m:any)=>n+Number(m.quantity),0):null;
     return <article key={b.id} className="farm-surface space-y-4 p-4 md:p-5">

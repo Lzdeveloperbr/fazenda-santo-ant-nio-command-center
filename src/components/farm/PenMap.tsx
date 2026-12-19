@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { readAll } from "@/lib/pages";
 import { Empty } from "@/components/farm/Kpi";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtDate, littersQuery, livePiglets, pensQuery, sowsQuery, todayISO } from "@/lib/farm";
@@ -8,15 +9,24 @@ import { groupPens, PEN_STATE, penCells, type PenCell, type PenState } from "@/l
 
 const recordsQuery = {
   queryKey: ["pen_records", "map"],
-  queryFn: async () => {
-    const { data, error } = await supabase
-      .from("pen_records")
-      .select("pen_id,event_date,animal_count,record_type,notes")
-      .order("event_date", { ascending: false })
-      .limit(3000);
-    if (error) throw error;
-    return data ?? [];
-  },
+  // As 3000 mais recentes, de 1000 em 1000 (o servidor não entrega mais que isso por vez).
+  queryFn: () =>
+    readAll<{
+      pen_id: string;
+      event_date: string;
+      animal_count: number | null;
+      record_type: string;
+      notes: string | null;
+    }>(
+      (a, b) =>
+        supabase
+          .from("pen_records")
+          .select("pen_id,event_date,animal_count,record_type,notes")
+          .order("event_date", { ascending: false })
+          .order("id")
+          .range(a, b),
+      3000,
+    ),
 };
 const batchesQuery = {
   queryKey: ["production_batches", "map"],
