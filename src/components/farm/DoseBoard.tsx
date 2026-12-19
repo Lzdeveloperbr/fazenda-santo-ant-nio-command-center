@@ -37,18 +37,26 @@ const sourceLine = (d: DueDose) => {
 /**
  * Dose de matriz abre a ficha dela. Se é de hoje ou está atrasada, o formulário de vacina
  * já abre preenchido (mesmo atalho do "Registrar" da tela inicial; salvar confirma a aplicação).
- * Leitegadas e grupos seguem para a tela onde são registrados.
+ * Vacina da leitegada inteira (hoje ou atrasada) abre a ficha da mãe com a leitegada marcada.
+ * O resto segue para a tela onde é registrado.
  */
-const linkFor = (d: DueDose) =>
-  d.target === "matriz" && d.sowId
-    ? ({
-        to: "/matrizes/$sowId",
-        params: { sowId: d.sowId },
-        search: (d.status === "hoje" || d.status === "atrasada"
-          ? { vacina: d.vaccine }
-          : {}) as never,
-      } as const)
-    : ({ to: d.href } as const);
+const linkFor = (d: DueDose) => {
+  const now = d.status === "hoje" || d.status === "atrasada";
+  if (d.target === "matriz" && d.sowId)
+    return {
+      to: "/matrizes/$sowId",
+      params: { sowId: d.sowId },
+      search: (now ? { vacina: d.vaccine } : {}) as never,
+    } as const;
+  const a = d.action;
+  if (now && a?.type === "litter" && a.kind === "vacina")
+    return {
+      to: "/matrizes/$sowId",
+      params: { sowId: a.sowId },
+      search: { vacina: d.vaccine, leitegada: a.litterId } as never,
+    } as const;
+  return { to: d.href } as const;
+};
 
 /** Vacinas organizadas por dose: atrasadas, hoje, próximos 7 dias e depois, e as últimas aplicadas. */
 export function DoseBoard() {

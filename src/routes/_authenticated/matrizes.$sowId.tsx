@@ -143,7 +143,7 @@ function SowRecord() {
         </div>
       </section>
 
-      <SowActions sow={sow} health={<><NewAnimalVaccine sow={sow} litters={countedLitters} initial={askedVaccine()} onDone={() => void qc.invalidateQueries()} /><NewAnimalMedication sow={sow} litters={countedLitters} onDone={() => void qc.invalidateQueries()} /></>} />
+      <SowActions sow={sow} health={<><NewAnimalVaccine sow={sow} litters={countedLitters} initial={askedVaccine()} initialLitter={askedLitter(countedLitters)} onDone={() => void qc.invalidateQueries()} /><NewAnimalMedication sow={sow} litters={countedLitters} onDone={() => void qc.invalidateQueries()} /></>} />
 
       <Tabs value={current} onValueChange={(v) => setTab(v as RecordTab)}>
         <TabsList className="no-print grid h-auto w-full grid-cols-5">
@@ -278,8 +278,8 @@ function AnimalHealthSection({sow,litters}:{sow:Sow;litters:Litter[]}) {
  </section>;
 }
 
-function HealthTargetFields({sow,litters,scope,setScope}:{sow:Sow;litters:Litter[];scope:HealthScope;setScope:(v:HealthScope)=>void}) {
- const [litterId,setLitterId]=useState("");
+function HealthTargetFields({sow,litters,scope,setScope,initialLitter=""}:{sow:Sow;litters:Litter[];scope:HealthScope;setScope:(v:HealthScope)=>void;initialLitter?:string}) {
+ const [litterId,setLitterId]=useState(initialLitter);
  return <>
   <Field label="Aplicação destinada a"><select className={selectCls} value={scope} onChange={e=>setScope(e.target.value as HealthScope)}><option value="matriz">Somente a matriz</option><option value="leitegada">Leitegada inteira</option><option value="leitao">Um leitão identificado</option></select></Field>
   {scope!=="matriz"&&<Field label="Leitegada"><select name="litter_id" className={selectCls} required value={litterId} onChange={e=>setLitterId(e.target.value)}><option value="">Selecione a leitegada</option>{litters.map(l=><option key={l.id} value={l.id}>{fmtDate(l.farrowing_date)} · {l.status==="maternidade"?"Em maternidade":"Desmamada"} · {l.born_alive} nascidos vivos</option>)}</select></Field>}
@@ -289,10 +289,10 @@ function HealthTargetFields({sow,litters,scope,setScope}:{sow:Sow;litters:Litter
  </>;
 }
 
-/** Vacina pedida pelo atalho "Registrar" da tela inicial (?vacina=NOME). */
-function askedVaccine(): string | null {
+/** Valor pedido na URL pelos atalhos "Registrar" (o roteador grava texto entre aspas). */
+function askedParam(name: string): string | null {
   if (typeof window === "undefined") return null;
-  const raw = new URLSearchParams(window.location.search).get("vacina");
+  const raw = new URLSearchParams(window.location.search).get(name);
   if (!raw) return null;
   try {
     const v: unknown = JSON.parse(raw);
@@ -302,14 +302,38 @@ function askedVaccine(): string | null {
   }
 }
 
-function NewAnimalVaccine({ sow, litters, onDone, initial = null }: { sow: Sow; litters: Litter[]; onDone: () => void; initial?: string | null }) {
+/** Vacina pedida pelo atalho "Registrar" da tela inicial ou das próximas doses (?vacina=NOME). */
+function askedVaccine(): string | null {
+  return askedParam("vacina");
+}
+
+/** Leitegada pedida pelo atalho (?leitegada=ID), só se for desta porca. */
+function askedLitter(litters: Litter[]): string | null {
+  const id = askedParam("leitegada");
+  return id && litters.some((l) => l.id === id) ? id : null;
+}
+
+function NewAnimalVaccine({
+  sow,
+  litters,
+  onDone,
+  initial = null,
+  initialLitter = null,
+}: {
+  sow: Sow;
+  litters: Litter[];
+  onDone: () => void;
+  initial?: string | null;
+  /** Atalho de dose da leitegada: abre em "Leitegada inteira" com esta leitegada marcada. */
+  initialLitter?: string | null;
+}) {
   const [busy, setBusy] = useState(false),
-    [scope, setScope] = useState<HealthScope>("matriz");
+    [scope, setScope] = useState<HealthScope>(initialLitter ? "leitegada" : "matriz");
   const doses = useDosePlanner();
   const [vaccine, setVaccine] = useState(initial ?? "");
   const [applied, setApplied] = useState(todayISO());
   const [chosen, setChosen] = useState<string | null>(null);
-  const [litterId, setLitterId] = useState("");
+  const [litterId, setLitterId] = useState(initialLitter ?? "");
   const [piglet, setPiglet] = useState("");
   const plan = doses.plan({
     target: scope === "matriz" ? "matriz" : "leitegada",
@@ -400,7 +424,13 @@ function NewAnimalVaccine({ sow, litters, onDone, initial = null }: { sow: Sow; 
             Registre somente uma aplicação realizada. Confira produto, lote, validade e protocolo com o
             médico-veterinário.
           </p>
-          <HealthTargetFields sow={sow} litters={litters} scope={scope} setScope={setScope} />
+          <HealthTargetFields
+            sow={sow}
+            litters={litters}
+            scope={scope}
+            setScope={setScope}
+            initialLitter={initialLitter ?? ""}
+          />
           <Field label="Vacina / produto">
             <Input
               name="vaccine_name"

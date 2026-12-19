@@ -202,11 +202,16 @@ export function AutoSchedule({
     ]);
   };
 
-  // Vacina da porca sem protocolo validado: abre a ficha com o formulário já preenchido.
-  const registerAt = (i: AutoItem) =>
-    canWrite && i.action?.type === "sow_vaccine" && !canRecord(i) && i.status !== "proximo"
-      ? i.action
-      : null;
+  // Vacina sem protocolo validado: abre a ficha da porca com o formulário já preenchido
+  // (vacina da leitegada inteira: com a leitegada marcada).
+  const registerAt = (i: AutoItem) => {
+    const a = i.action;
+    if (!canWrite || !a || canRecord(i) || i.status === "proximo") return null;
+    if (a.type === "sow_vaccine") return { sowId: a.sowId, search: { vacina: a.name } };
+    if (a.type === "litter" && a.kind === "vacina")
+      return { sowId: a.sowId, search: { vacina: a.name, leitegada: a.litterId } };
+    return null;
+  };
   const hasButton = (i: AutoItem) =>
     canWrite &&
     (!!registerAt(i) ||
@@ -242,7 +247,7 @@ export function AutoSchedule({
           <Link
             to="/matrizes/$sowId"
             params={{ sowId: registerAt(i)!.sowId }}
-            search={{ vacina: registerAt(i)!.name } as never}
+            search={registerAt(i)!.search as never}
             className="flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-primary/40 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
             aria-label={`Registrar vacina: ${i.title}, ${i.who}`}
           >
