@@ -95,19 +95,17 @@ export const allSowsQuery = queryOptions({
     ),
 });
 
+/** Tira os cadastros arquivados (duplicados/errados). */
+const activeSows = (rows: Sow[]) => rows.filter((s) => !s.archived_at);
 /**
  * Matrizes do plantel: sem cadastros arquivados (duplicados/errados), que
  * ficam fora de listas e indicadores mas continuam acessíveis na ficha.
- * Filtro no cliente para funcionar também antes da migration 0016.
+ * Filtro no cliente para funcionar também antes da migration 0016. Usa a mesma
+ * leitura (e a mesma chave) da lista completa, para não baixar as porcas duas vezes.
  */
 export const sowsQuery = queryOptions({
-  queryKey: ["sows"],
-  queryFn: async () =>
-    (
-      await readAll<Sow>((a, b) =>
-        supabase.from("sows").select("*").order("ear_tag").order("id").range(a, b),
-      )
-    ).filter((s) => !s.archived_at),
+  ...allSowsQuery,
+  select: activeSows,
 });
 export const breedingsQuery = queryOptions({
   queryKey: ["breedings"],
