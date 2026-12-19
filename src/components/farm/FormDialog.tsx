@@ -10,7 +10,12 @@ export function FormDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      {/* Toque fora da janela não fecha: no celular isso apagava o que já tinha sido digitado.
+          Fecha pelo X (ou Esc no computador). */}
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto"
+        onInteractOutside={(e) => e.preventDefault()}
+      >
         <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
         {children(() => setOpen(false))}
       </DialogContent>
