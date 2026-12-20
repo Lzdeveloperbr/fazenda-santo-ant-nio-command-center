@@ -167,7 +167,7 @@ function NewSemenBatch() {
               toast.error(
                 error.message.includes("unique")
                   ? "Já existe lote com esse código."
-                  : error.message,
+                  : friendlyError(error),
               );
               return;
             }

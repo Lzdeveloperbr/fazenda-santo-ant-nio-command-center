@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PackageCheck } from "lucide-react";
 import { Field, FormDialog, SubmitRow, selectCls } from "@/components/farm/FormDialog";
+import { useOfflineSave } from "@/components/farm/OfflineSync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,6 +41,7 @@ export function BulkWeaning({
   const [busy, setBusy] = useState(false);
   const [skip, setSkip] = useState<Set<string>>(new Set());
   const [counts, setCounts] = useState<Record<string, string>>({});
+  const saveOffline = useOfflineSave();
   if (!perms?.canWrite || !litters.length) return null;
   const chosen = litters.filter((x) => !skip.has(x.litter.id) && livePiglets(x.litter) > 0);
   // Quantos saíram de cada porca: vazio = a conta da porca.
@@ -76,6 +78,8 @@ export function BulkWeaning({
     const opt = (k: string) => String(f.get(k) ?? "").trim() || null;
     setBusy(true);
     const done: string[] = [];
+    const statusLater: string[] = [];
+    const statusFailed: string[] = [];
     let fail: string | null = null;
     // Uma por vez: se uma falhar, as anteriores ficam gravadas e a tela diz qual parou.
     for (const { litter } of chosen) {
@@ -110,11 +114,18 @@ export function BulkWeaning({
         fail = `${tag(litter.sow_id)}: ${friendlyError(error)}${n < live ? ` A diferença (${live - n}) já ficou lançada; desmame essa porca de novo.` : ""}`;
         break;
       }
-      await supabase
-        .from("sows")
-        .update({ status: "vazia" })
-        .eq("id", litter.sow_id)
-        .eq("status", "lactante"); // não desfaz cobertura já registrada
+      // A porca fica vazia só se ainda estiver lactante (não desfaz cobertura já registrada).
+      // Se a internet cair aqui, o ajuste fica guardado no aparelho e vai sozinho depois.
+      const st = await saveOffline(
+        "sows",
+        { status: "vazia" },
+        `Matriz ${tag(litter.sow_id)} vazia após o desmame`,
+        "update",
+        litter.sow_id,
+        { refresh: false, onlyIf: { status: "lactante" } },
+      );
+      if (st.state === "na_fila") statusLater.push(tag(litter.sow_id));
+      else if (st.state === "erro") statusFailed.push(`${tag(litter.sow_id)} (${st.message})`);
       done.push(tag(litter.sow_id));
     }
     setBusy(false);
@@ -124,6 +135,14 @@ export function BulkWeaning({
       qc.invalidateQueries({ queryKey: ["sows"] }),
     ]);
     if (done.length) toast.success(`Desmame salvo: ${done.join(", ")}.`);
+    if (statusLater.length)
+      toast.warning(
+        `A situação de ${statusLater.join(", ")} passa para "vazia" sozinha quando a internet melhorar.`,
+      );
+    if (statusFailed.length)
+      toast.error(
+        `Desmame salvo, mas a situação não mudou para "vazia": ${statusFailed.join("; ")}.`,
+      );
     if (fail) {
       toast.error(`Parou em ${fail}`);
       return;

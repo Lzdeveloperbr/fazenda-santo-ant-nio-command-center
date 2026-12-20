@@ -15,6 +15,7 @@ import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { LoadProblem } from "@/components/farm/LoadProblem";
 import { loadFailed } from "@/lib/load-state";
 import { FormDialog, Field, SubmitRow, selectCls } from "@/components/farm/FormDialog";
+import { useOfflineSave } from "@/components/farm/OfflineSync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -250,6 +251,7 @@ function Diagnosis({ cycles, tag, onDone }: { cycles: Breeding[]; tag: (id: stri
 }
 
 function Farrowing({ cycles, tag, onDone, preset }: { cycles: Breeding[]; tag: (id: string) => string; onDone: () => void; preset?: string }) {
+  const saveOffline = useOfflineSave();
   const [busy, setBusy] = useState(false); const [n, setN] = useState({ total: 0, alive: 0, still: 0, mum: 0 }); const [ack, setAck] = useState(false);
   const pens = useQuery(pensQuery);
   const warn = farrowingWarning(n.total, n.alive, n.still, n.mum);
@@ -262,9 +264,22 @@ function Farrowing({ cycles, tag, onDone, preset }: { cycles: Breeding[]; tag: (
     if (runts !== null && (!Number.isInteger(runts) || runts < 0 || runts > n.alive)) return void toast.error("Refugos deve ser entre 0 e o número de nascidos vivos.");
     setBusy(true); const notes = [String(f.get("notes") || ""), Number(f.get("followup") || 0) ? `Leitões encaminhados para acompanhamento: ${f.get("followup")}` : ""].filter(Boolean).join(" · ") || null;
     const { data, error } = await supabase.from("litters").insert({ sow_id: b.sow_id, breeding_id: b.id, farrowing_date: date, born_total: n.total, born_alive: n.alive, stillborn: n.still, mummified: n.mum, start_time: String(f.get("start") || "") || null, end_time: String(f.get("end") || "") || null, responsible: String(f.get("responsible") || "") || null, complications: f.getAll("comp").map(String), farrowing_notes: notes, runts, pen_id: String(f.get("pen_id") || "") || null }).select("id").single();
-    if (!error) { await supabase.from("sows").update({ status: "lactante" }).eq("id", b.sow_id); if (deadAfter > 0 && data) await supabase.from("litter_events").insert({ litter_id: data.id, event_type: "morte", quantity: deadAfter, event_date: date, note: "Morte após nascimento (registro do parto)" }); }
-    setBusy(false); if (error) return void toast.error(error.message.includes("litters_breeding_unique") ? "Este ciclo já tem parto registrado." : error.message);
-    toast.success(`Parto registrado · gestação de ${daysBetween(b.breeding_date, date)} dias. Leitegada enviada à Maternidade.`); onDone(); close();
+    // Depois do parto salvo: porca lactante e mortes após o nascimento. Se a internet cair aqui, essas
+    // partes ficam guardadas no aparelho e vão sozinhas (antes, falhavam caladas e as mortes se perdiam).
+    const later: string[] = [], failed: string[] = [];
+    if (!error) {
+      const st = await saveOffline("sows", { status: "lactante" }, `Matriz ${tag(b.sow_id)} lactante`, "update", b.sow_id, { refresh: false });
+      if (st.state === "na_fila") later.push("a situação da porca"); else if (st.state === "erro") failed.push(`situação da porca (${st.message})`);
+      if (deadAfter > 0 && data) {
+        const d = await saveOffline("litter_events", { litter_id: data.id, event_type: "morte", quantity: deadAfter, event_date: date, note: "Morte após nascimento (registro do parto)" }, `${deadAfter} morte(s) após o parto da ${tag(b.sow_id)}`, "insert", undefined, { refresh: false });
+        if (d.state === "na_fila") later.push("as mortes após o nascimento"); else if (d.state === "erro") failed.push(`mortes após o nascimento (${d.message}); lance de novo na Maternidade`);
+      }
+    }
+    setBusy(false); if (error) return void toast.error(error.message.includes("litters_breeding_unique") ? "Este ciclo já tem parto registrado." : friendlyError(error));
+    toast.success(`Parto registrado · gestação de ${daysBetween(b.breeding_date, date)} dias. Leitegada enviada à Maternidade.`);
+    if (later.length) toast.warning(`Sem conexão boa: ficou guardado neste aparelho (${later.join(" e ")}) e vai sozinho quando a internet melhorar.`);
+    if (failed.length) toast.error(`Parto salvo, mas não foi gravado: ${failed.join("; ")}.`);
+    onDone(); close();
   }}>
     <Field label="Matriz / ciclo *"><select name="cycle" defaultValue={preset} className={selectCls} required><option value="">Selecione…</option>{cycles.map((c) => <option key={c.id} value={c.id}>{tag(c.sow_id)} · cobertura {fmtDate(c.breeding_date)}</option>)}</select></Field>
     <div className="grid grid-cols-3 gap-3"><Field label="Data *"><Input name="date" type="date" defaultValue={todayISO()} max={todayISO()} required className="h-11" /></Field><Field label="Início"><Input name="start" type="time" className="h-11" /></Field><Field label="Término"><Input name="end" type="time" className="h-11" /></Field></div>

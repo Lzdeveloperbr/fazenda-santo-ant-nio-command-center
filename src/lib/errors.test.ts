@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { friendlyError, functionErrorMessage, isMissingSchema, isNetworkError } from "./errors";
+import {
+  friendlyError,
+  functionErrorMessage,
+  isMissingSchema,
+  isNetworkError,
+  NETWORK_MESSAGE,
+} from "./errors";
 
 describe("mensagens de erro", () => {
   it("regras do banco passam como estão", () => {
@@ -53,6 +59,19 @@ describe("functionErrorMessage", () => {
       "padrão",
     );
     expect(await functionErrorMessage(new Error("x"), "padrão")).toBe("padrão");
+  });
+  it("sem sinal o pedido nem chega à função: diz que falta internet", async () => {
+    const error = Object.assign(new Error("Failed to send a request to the Edge Function"), {
+      name: "FunctionsFetchError",
+      context: new TypeError("Failed to fetch"),
+    });
+    expect(await functionErrorMessage(error, "padrão")).toBe(NETWORK_MESSAGE);
+    // Tempo esgotado (não é falta de sinal) continua com o texto da tela.
+    const timeout = Object.assign(new Error("Failed to send a request to the Edge Function"), {
+      name: "FunctionsFetchError",
+      context: new DOMException("The operation was aborted.", "AbortError"),
+    });
+    expect(await functionErrorMessage(timeout, "padrão")).toBe("padrão");
   });
 });
 

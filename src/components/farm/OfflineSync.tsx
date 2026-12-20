@@ -10,28 +10,37 @@ import { friendlyError } from "@/lib/errors";
 import {
   discard,
   enqueueMany,
+  isAlreadySaved,
   isNetworkError,
   QUEUE_EVENT,
   readQueue,
   retry,
   saveOrQueue,
+  sendWithin,
+  SLOW,
+  SLOW_SAVE_MS,
   syncQueue,
   type OfflineTable,
   type QueuedOp,
   type Remote,
+  type RemoteError,
   type SaveOutcome,
 } from "@/lib/offline/queue";
 
-type R = Promise<{ error: { code?: string; message: string } | null }>;
+type R = Promise<{ error: RemoteError | null }>;
+type Filtered = R & { eq: (c: string, v: string) => Filtered };
 const remote: Remote = async (op) => {
   const table = supabase.from(op.table as never) as unknown as {
     insert: (v: unknown) => R;
     upsert: (v: unknown, o: { onConflict?: string }) => R;
-    update: (v: unknown) => { eq: (c: string, v: string) => R };
+    update: (v: unknown) => Filtered;
   };
   if (op.kind === "upsert")
     return table.upsert(op.payload, op.onConflict ? { onConflict: op.onConflict } : {});
-  return op.kind === "insert" ? table.insert(op.payload) : table.update(op.payload).eq("id", op.id);
+  if (op.kind === "insert") return table.insert(op.payload);
+  let q = table.update(op.payload).eq("id", op.id);
+  for (const [k, v] of Object.entries(op.onlyIf ?? {})) q = q.eq(k, v);
+  return q;
 };
 
 export type BatchOp = Pick<QueuedOp, "kind" | "table" | "payload" | "label"> & {
@@ -41,8 +50,9 @@ export type BatchOp = Pick<QueuedOp, "kind" | "table" | "payload" | "label"> & {
 
 /**
  * Grava uma ação (um ou vários registros, em ordem) com suporte a falta de conexão.
- * Com internet: envia na hora. Sem internet (ou se cair no meio): o que faltou vai para a fila,
- * ligado pelo mesmo grupo, e é enviado sozinho depois. Recusa do banco volta como erro.
+ * Com internet: envia na hora. Sem internet, se cair no meio ou se uma inclusão ficar sem
+ * resposta por muito tempo (sinal fraco): o que faltou vai para a fila, ligado pelo mesmo
+ * grupo, e é enviado sozinho depois. Recusa do banco volta como erro.
  */
 export function useOfflineBatch() {
   const { user } = useRouteContext({ from: "/_authenticated" });
@@ -66,20 +76,28 @@ export function useOfflineBatch() {
       }
       for (let i = 0; i < full.length; i++) {
         const op = full[i]!;
-        let error: { code?: string; message: string } | null;
+        let error: RemoteError | null;
         try {
-          ({ error } = await remote({
-            ...op,
-            createdAt: new Date().toISOString(),
-            attempts: 0,
-            status: "pendente",
-          }));
+          const res = await sendWithin(
+            remote,
+            { ...op, createdAt: new Date().toISOString(), attempts: 0, status: "pendente" },
+            SLOW_SAVE_MS,
+          );
+          if (res === SLOW) {
+            enqueueMany(localStorage, full.slice(i));
+            if (i > 0) void qc.invalidateQueries();
+            return { state: "na_fila", slow: true };
+          }
+          ({ error } = res);
         } catch (e) {
           error = { message: e instanceof Error ? e.message : String(e) };
         }
-        if (!error || (op.kind === "insert" && error.code === "23505")) continue;
+        // "Já existe" só conta como salvo quando é o próprio registro (mesmo id); brinco ou
+        // ciclo repetido é recusa e precisa aparecer para a pessoa.
+        if (!error || (op.kind === "insert" && isAlreadySaved(error))) continue;
         if (isNetworkError(error)) {
           enqueueMany(localStorage, full.slice(i));
+          if (i > 0) void qc.invalidateQueries();
           return { state: "na_fila" };
         }
         if (i > 0) await qc.invalidateQueries();
@@ -143,6 +161,8 @@ export function useOfflineSave() {
       label: string,
       kind: "insert" | "update" = "insert",
       targetId?: string,
+      /** refresh: false não recarrega as telas (para passos de uma ação maior, que recarrega no fim). */
+      opts: { refresh?: boolean; onlyIf?: Record<string, string> } = {},
     ): Promise<SaveOutcome> => {
       const id = kind === "update" ? targetId! : String(payload["id"] ?? crypto.randomUUID());
       const outcome = await saveOrQueue(
@@ -154,11 +174,14 @@ export function useOfflineSave() {
           payload: kind === "insert" ? { ...payload, id } : payload,
           label,
           userId: user.id,
+          ...(opts.onlyIf ? { onlyIf: opts.onlyIf } : {}),
         },
         remote,
         navigator.onLine,
       );
-      if (outcome.state === "salvo") await qc.invalidateQueries();
+      if (outcome.state === "salvo" && opts.refresh !== false) await qc.invalidateQueries();
+      // Recusa do banco em texto claro (as regras da granja já vêm em português e passam direto).
+      if (outcome.state === "erro") return { ...outcome, message: friendlyError(outcome) };
       return outcome;
     },
     [user.id, qc],
@@ -168,7 +191,7 @@ export function useOfflineSave() {
 export const OUTCOME_MESSAGE = {
   salvo: "Salvo no servidor.",
   na_fila:
-    "Sem conexão: salvo só neste aparelho. Será enviado automaticamente quando a internet voltar.",
+    "Sem conexão boa: guardado neste aparelho. Será enviado sozinho quando a internet melhorar, sem repetir o registro.",
 } as const;
 
 /** Indicador no topo: conexão, itens aguardando envio, erros e envio manual. */
@@ -239,9 +262,9 @@ export function SyncStatus() {
           {list.length === 0 && (
             <li className="p-2 text-muted-foreground">Nada aguardando envio.</li>
           )}
-          {list.map((o) => (
+          {list.map((o, i) => (
             <li
-              key={`${o.kind}-${o.id}`}
+              key={`${o.kind}-${o.id}-${o.createdAt}-${i}`}
               className={`rounded-lg p-2 ${o.status === "erro" ? "bg-destructive/5" : "bg-muted/50"}`}
             >
               <p className="font-semibold">{o.label}</p>

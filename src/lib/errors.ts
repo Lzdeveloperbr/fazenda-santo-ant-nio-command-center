@@ -34,6 +34,9 @@ export function isNetworkError(e: unknown): boolean {
   return /failed to fetch|networkerror|load failed|network request failed/i.test(msg);
 }
 
+/** Texto para quando o pedido não chegou ao servidor (sem sinal ou a conexão caiu). */
+export const NETWORK_MESSAGE = "Sem conexão com a internet. Confira o sinal e tente de novo.";
+
 export function friendlyError(
   e: unknown,
   fallback = "Não foi possível salvar. Tente de novo.",
@@ -55,7 +58,7 @@ export function friendlyError(
   if (code === "23502") return "Falta preencher um campo obrigatório.";
   if (code === "22P02" || code === "22007" || code === "22008")
     return "Algum campo está em formato inválido (número ou data).";
-  if (isNetworkError(msg)) return "Sem conexão com a internet. Confira o sinal e tente de novo.";
+  if (isNetworkError(msg)) return NETWORK_MESSAGE;
   if (/invalid login credentials/i.test(msg)) return "E-mail ou senha incorretos.";
   if (/email not confirmed/i.test(msg))
     return "Confirme o e-mail pelo link enviado antes de entrar.";
@@ -79,6 +82,10 @@ export function friendlyError(
  * informa "non-2xx status code"; o texto útil (limite de uso, IA não ligada…) vem no JSON.
  */
 export async function functionErrorMessage(error: unknown, fallback: string): Promise<string> {
+  // O pedido nem chegou à função (sem sinal): diz isso, em vez de "tente mais tarde".
+  const fetchFailed = error as { name?: unknown; context?: unknown } | null;
+  if (fetchFailed?.name === "FunctionsFetchError" && isNetworkError(fetchFailed.context))
+    return NETWORK_MESSAGE;
   try {
     const context = (error as { context?: unknown } | null)?.context;
     if (context instanceof Response) {

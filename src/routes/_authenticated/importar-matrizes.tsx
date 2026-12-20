@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { allSowsQuery, todayISO } from "@/lib/farm";
 import { download } from "@/lib/export";
+import { friendlyError } from "@/lib/errors";
 import {
   parseCsv,
   SOW_IMPORT_TEMPLATE,
@@ -88,7 +89,7 @@ function ImportarMatrizes() {
       toast.error(
         error.message.includes("brinco") || error.code === "23505"
           ? "Algum brinco já existe. Nada foi gravado; atualize a página e confira."
-          : error.message,
+          : friendlyError(error),
       );
       return;
     }

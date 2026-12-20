@@ -17,6 +17,7 @@ const flow = <
 ) => supabase.rpc(fn, args as Fns[F]["Args"]);
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Field, selectCls } from "@/components/farm/FormDialog";
+import { useOfflineSave } from "@/components/farm/OfflineSync";
 import { Wizard } from "@/components/farm/Wizard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -177,6 +178,7 @@ function BreedingFlow({ onDone }: { onDone: DoneFn }) {
     litters = useQuery(littersQuery);
   const cfg = settings.data ?? DEFAULT_FARM_SETTINGS;
   const [weanFirst, setWeanFirst] = useState(true);
+  const saveOffline = useOfflineSave();
   const [f, setF] = useState({
     sowId: param("matriz"),
     date: today,
@@ -245,11 +247,26 @@ function BreedingFlow({ onDone }: { onDone: DoneFn }) {
         setError(`Não consegui tirar os leitões: ${errMsg(w.error)}`);
         return;
       }
-      await supabase
-        .from("sows")
-        .update({ status: "vazia" })
-        .eq("id", nursing.sow_id)
-        .eq("status", "lactante");
+      // Porca vazia só se ainda estiver lactante. Se a internet cair aqui, o ajuste fica no
+      // aparelho e vai sozinho; a cobertura espera, porque o banco só cobre porca vazia.
+      const st = await saveOffline(
+        "sows",
+        { status: "vazia" },
+        `Matriz ${sow?.ear_tag ?? ""} vazia após o desmame`,
+        "update",
+        nursing.sow_id,
+        { refresh: false, onlyIf: { status: "lactante" } },
+      );
+      if (st.state !== "salvo") {
+        setBusy(false);
+        void qc.invalidateQueries();
+        setError(
+          st.state === "erro"
+            ? `Os leitões saíram (desmame salvo), mas a porca não ficou vazia: ${st.message}`
+            : "Os leitões saíram (desmame salvo), mas a internet caiu antes da cobertura. A porca passa para vazia sozinha quando o sinal voltar; depois registre a cobertura de novo.",
+        );
+        return;
+      }
     }
     const { error: e } = await flow("flow_register_breeding", {
       p_sow_id: f.sowId,

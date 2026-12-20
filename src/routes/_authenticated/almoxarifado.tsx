@@ -467,7 +467,7 @@ function NewItem() {
               toast.error(
                 error.message.includes("unique")
                   ? "Já existe material com esse nome e unidade."
-                  : error.message,
+                  : friendlyError(error),
               );
               return;
             }
@@ -759,7 +759,9 @@ function SupplierForm({ close }: { close: () => void }) {
         });
         setBusy(false);
         if (error) {
-          toast.error(error.message.includes("unique") ? "Fornecedor já cadastrado." : error.message);
+          toast.error(
+            error.message.includes("unique") ? "Fornecedor já cadastrado." : friendlyError(error),
+          );
           return;
         }
         toast.success("Fornecedor cadastrado.");

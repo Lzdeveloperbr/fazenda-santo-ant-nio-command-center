@@ -8,10 +8,13 @@ import {
 import {
   discard,
   enqueue,
+  isAlreadySaved,
   isNetworkError,
   readQueue,
   retry,
   saveOrQueue,
+  sendWithin,
+  SLOW,
   syncQueue,
   type QueuedOp,
   type Remote,
@@ -57,6 +60,7 @@ describe("fila offline", () => {
     expect(await saveOrQueue(s, op("d"), refused, true)).toEqual({
       state: "erro",
       message: "Quantidade maior que os leitões vivos",
+      code: "P0001",
     });
     expect(readQueue(s, "u1").map((o) => o.id)).toEqual(["a", "c"]);
   });
@@ -68,7 +72,14 @@ describe("fila offline", () => {
     const seen: string[] = [];
     const remote: Remote = async (o) => {
       seen.push(o.id);
-      if (o.id === "a") return { error: { code: "23505", message: "duplicate key" } };
+      if (o.id === "a")
+        return {
+          error: {
+            code: "23505",
+            message: 'duplicate key value violates unique constraint "litter_events_pkey"',
+            details: "Key (id)=(a) already exists.",
+          },
+        };
       if (o.id === "b") return { error: { message: "Saldo insuficiente" } };
       return { error: null };
     };
@@ -168,11 +179,113 @@ describe("fila offline: lançamentos em sequência (matriz → parto → mortes)
       ["l1", "erro"],
       ["e1", "erro"],
     ]);
+    expect(left[0]!.error).toBe(
+      "Algum valor está fora do permitido. Confira os números e as datas.",
+    );
     expect(left[1]!.error).toMatch(/anterior/);
     retryG(st, "u", "l1");
     expect(readQ(st, "u").every((o) => o.status === "pendente")).toBe(true);
     const r2 = await syncQ(st, "u", async () => ({ error: null }));
     expect(r2).toMatchObject({ sent: 2, remaining: 0 });
+  });
+});
+
+describe("fila offline: registro igual e sinal fraco", () => {
+  const dupId = {
+    code: "23505",
+    message: 'duplicate key value violates unique constraint "sows_pkey"',
+    details: "Key (id)=(s1) already exists.",
+  };
+  const dupTag = {
+    code: "23505",
+    message: 'duplicate key value violates unique constraint "sows_farm_id_ear_tag_key"',
+    details: "Key (farm_id, ear_tag)=(f1, 150) already exists.",
+  };
+  it("só o mesmo id conta como já salvo; brinco repetido é recusa", () => {
+    expect(isAlreadySaved(dupId)).toBe(true);
+    expect(isAlreadySaved({ code: "23505", message: dupId.message })).toBe(true);
+    expect(isAlreadySaved(dupTag)).toBe(false);
+    expect(isAlreadySaved({ code: "23514", message: "x" })).toBe(false);
+    expect(isAlreadySaved(null)).toBe(false);
+  });
+  it("na fila, brinco repetido fica recusado (em texto claro) para a pessoa revisar", async () => {
+    const s = mem();
+    enqueue(s, op("s1", { table: "sows", payload: { id: "s1", ear_tag: "150" } }));
+    const r = await syncQueue(s, "u1", async () => ({ error: dupTag }));
+    expect(r).toMatchObject({ sent: 0, failed: 1, remaining: 1 });
+    expect(readQueue(s, "u1")[0]).toMatchObject({
+      status: "erro",
+      error: "Já existe um registro igual (por exemplo, o mesmo brinco ou a mesma data).",
+    });
+  });
+  it("inclusão sem resposta a tempo vai para a fila em vez de prender a tela", async () => {
+    const s = mem();
+    const hang: Remote = () => new Promise(() => {});
+    expect(await saveOrQueue(s, op("lenta"), hang, true, 20)).toEqual({
+      state: "na_fila",
+      slow: true,
+    });
+    expect(readQueue(s, "u1").map((o) => o.id)).toEqual(["lenta"]);
+  });
+  it("resposta a tempo não muda nada; alteração sempre espera a resposta", async () => {
+    const quick: Remote = async () => ({ error: null });
+    const full = { ...op("a"), createdAt: "", attempts: 0, status: "pendente" as const };
+    expect(await sendWithin(quick, full, 1000)).toEqual({ error: null });
+    let answer: (v: { error: null }) => void = () => {};
+    const slowAnswer: Remote = () => new Promise((resolve) => (answer = resolve));
+    const update = sendWithin(slowAnswer, { ...full, kind: "update" }, 10);
+    await new Promise((r) => setTimeout(r, 40));
+    answer({ error: null });
+    expect(await update).toEqual({ error: null });
+    const insert = sendWithin(() => new Promise(() => {}), full, 10);
+    expect(await insert).toBe(SLOW);
+  });
+});
+
+describe("fila offline: alterações da situação da porca", () => {
+  const upd = (status: string, onlyIf?: Record<string, string>) =>
+    op("sow1", {
+      kind: "update",
+      table: "sows",
+      payload: { status },
+      label: `Matriz ${status}`,
+      ...(onlyIf ? { onlyIf } : {}),
+    });
+  it("alteração igual não entra duas vezes; diferente entra depois, na ordem", async () => {
+    const s = mem();
+    enqueue(s, upd("lactante"));
+    enqueue(s, upd("lactante"));
+    enqueue(s, upd("vazia", { status: "lactante" }));
+    expect(readQueue(s, "u1").map((o) => o.payload["status"])).toEqual(["lactante", "vazia"]);
+    const sent: unknown[] = [];
+    const r = await syncQueue(s, "u1", async (o) => {
+      sent.push([o.payload["status"], o.onlyIf ?? null]);
+      return { error: null };
+    });
+    // A condição vai junto: "vazia" só se a porca ainda estiver lactante.
+    expect(sent).toEqual([
+      ["lactante", null],
+      ["vazia", { status: "lactante" }],
+    ]);
+    expect(r).toMatchObject({ sent: 2, remaining: 0 });
+  });
+  it("recusa da primeira alteração não apaga a segunda do mesmo alvo", async () => {
+    const s = mem();
+    enqueue(s, upd("lactante"));
+    enqueue(s, upd("vazia", { status: "lactante" }));
+    const r = await syncQueue(s, "u1", async (o) =>
+      o.payload["status"] === "lactante"
+        ? { error: { code: "42501", message: "permission denied" } }
+        : { error: null },
+    );
+    expect(r).toMatchObject({ sent: 1, failed: 1, remaining: 1 });
+    expect(readQueue(s, "u1")).toMatchObject([
+      {
+        payload: { status: "lactante" },
+        status: "erro",
+        error: "Seu perfil não tem permissão para esta ação.",
+      },
+    ]);
   });
 });
 

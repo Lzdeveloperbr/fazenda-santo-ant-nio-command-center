@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { farmQuery } from "@/lib/farm";
+import { functionErrorMessage } from "@/lib/errors";
 import { Button } from "@/components/ui/button";
 
 type Plan = {
@@ -51,7 +52,10 @@ export function SubscriptionSettings() {
     const { data, error } = await supabase.functions.invoke("subscription-checkout", { body: { plan_id: plan.id } });
     setBusyPlan(null);
     if (error || !data?.checkout_url) {
-      toast.error(data?.error ?? error?.message ?? "Não foi possível iniciar o pagamento.");
+      toast.error(
+        data?.error ??
+          (await functionErrorMessage(error, "Não foi possível iniciar o pagamento.")),
+      );
       return;
     }
     window.location.assign(data.checkout_url);

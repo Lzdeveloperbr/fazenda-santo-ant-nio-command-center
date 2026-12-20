@@ -471,13 +471,13 @@ Esta ação só será permitida porque não existem registros de reprodução, p
         return;
       const { error } = await db.from("sows").delete().eq("id", sow.id);
       if (error) {
-        toast.error(error.message || "Não foi possível excluir a matriz.");
+        toast.error(friendlyError(error, "Não foi possível excluir a matriz."));
         return;
       }
       toast.success(`Matriz ${sow.ear_tag} excluída.`);
       onDone();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Falha ao verificar a matriz.");
+      toast.error(friendlyError(error, "Falha ao verificar a matriz."));
     } finally {
       setBusy(false);
     }
@@ -556,7 +556,7 @@ function SowEventDialog({ sow, onDone }: { sow: Sow; onDone: () => void }) {
                 counterpart: destination,
                 cost_center: "reproducao",
               });
-              financeError = r.error?.message ?? null;
+              financeError = r.error ? friendlyError(r.error) : null;
             }
             setBusy(false);
             if (error) {

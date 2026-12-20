@@ -102,7 +102,7 @@ export function SowPhoto({ sow }: { sow: Sow }) {
     if (up.error) {
       setBusy(false);
       {
-        toast.error(`Foto não enviada: ${up.error.message}`);
+        toast.error(`Foto não enviada: ${friendlyError(up.error)}`);
         return;
       }
     }

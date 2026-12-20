@@ -95,7 +95,7 @@ function Usuarios() {
       {team.isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando equipe…</p>
       ) : team.isError ? (
-        <Empty>Não foi possível carregar a equipe: {(team.error as Error).message}</Empty>
+        <Empty>Não foi possível carregar a equipe: {friendlyError(team.error)}</Empty>
       ) : (
         <div className="panel overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
