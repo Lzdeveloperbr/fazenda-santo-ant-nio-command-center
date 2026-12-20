@@ -6,6 +6,7 @@ import { breedingsQuery, fmtDate, healthProtocolsQuery, littersQuery, todayISO }
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { addDays, daysBetween } from "@/lib/farm/gestation";
 import { doseRecordsQuery } from "@/lib/farm/vaccine-doses-data";
+import { loadFailed } from "@/lib/load-state";
 import {
   doseCycleFor,
   normName,
@@ -35,9 +36,11 @@ export function useDosePlanner() {
   const breedings = useQuery(breedingsQuery);
   const litters = useQuery(littersQuery);
   const settings = useQuery({ ...farmSettingsQuery, retry: false });
-  const records = useQuery({ ...doseRecordsQuery(today), retry: 1 });
+  const records = useQuery({ ...doseRecordsQuery, retry: 1 });
   const gest = settings.data?.gestation.gestationDays ?? 114;
-  const loading = breedings.isPending || litters.isPending || records.isPending;
+  // Sem as vacinas já registradas (sem internet e sem cópia), a conta não sabe qual dose é.
+  const failed = loadFailed(breedings, litters, records);
+  const loading = !failed && (breedings.isPending || litters.isPending || records.isPending);
 
   const plan = useCallback(
     (s: DoseSubject & { vaccine: string; applied: string; chosen?: string | null }): DosePlan => {
@@ -96,7 +99,7 @@ export function useDosePlanner() {
     }
     return [...seen.values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [protos.data, records.data]);
-  return { plan, loading, failed: records.isError, names };
+  return { plan, loading, failed, names };
 }
 
 /** Observação gravada com a dose na 1ª linha ("Dose: 1ª dose · próxima: 2ª dose"). */
@@ -130,6 +133,7 @@ export function NextDoseFields({
   onDate,
   name = "next_due_date",
   loading = false,
+  failed = false,
 }: {
   plan: DosePlan;
   applied: string;
@@ -138,6 +142,8 @@ export function NextDoseFields({
   onDate?: (date: string) => void;
   name?: string;
   loading?: boolean;
+  /** As vacinas já registradas não carregaram: a dose sugerida pode estar errada. */
+  failed?: boolean;
 }) {
   const auto = plan.next?.date ?? "";
   const [date, setDate] = useState(auto);
@@ -152,6 +158,13 @@ export function NextDoseFields({
   return (
     <fieldset className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3">
       <legend className="sr-only">Dose e próxima dose</legend>
+      {failed && (
+        <p role="alert" className="flex items-start gap-1.5 rounded-lg bg-warn/10 p-2 text-xs">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
+          Sem internet, não deu para conferir as vacinas já registradas deste animal. Confira qual
+          dose é esta e a data da próxima antes de salvar.
+        </p>
+      )}
       <div>
         <p className="text-xs font-bold">Qual dose é esta?</p>
         <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Dose aplicada">

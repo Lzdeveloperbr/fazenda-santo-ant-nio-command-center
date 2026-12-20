@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import { FormDialog, Field, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -90,7 +91,7 @@ function Agenda() {
   const [anchor, setAnchor] = useState(today);
   const [kinds, setKinds] = useState<Set<AgendaKind>>(new Set());
   const [from, to] = rangeFor(view, anchor);
-  const { items, loading, error } = useAgenda(from, to, today);
+  const { items, loading, failed, queries } = useAgenda(from, to, today);
   const shown = items.filter((i) => kinds.size === 0 || kinds.has(i.kind));
   const step = (dir: 1 | -1) => {
     if (view === "dia") setAnchor(addDays(anchor, dir));
@@ -213,8 +214,8 @@ function Agenda() {
               . Feriados da cidade não entram.
             </p>
           )}
-          {error ? (
-            <Empty>Não foi possível carregar a agenda: {error.message}</Empty>
+          {failed ? (
+            <LoadProblem queries={queries} what="a agenda" />
           ) : loading ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
           ) : view === "mes" ? (

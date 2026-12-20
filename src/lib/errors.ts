@@ -23,6 +23,17 @@ export function isMissingSchema(e: Err): boolean {
   );
 }
 
+/** Falha de rede (sem sinal ou a conexão caiu), e não uma recusa do banco. */
+export function isNetworkError(e: unknown): boolean {
+  const msg =
+    typeof e === "string"
+      ? e
+      : typeof (e as Err & object)?.message === "string"
+        ? (e as { message: string }).message
+        : "";
+  return /failed to fetch|networkerror|load failed|network request failed/i.test(msg);
+}
+
 export function friendlyError(
   e: unknown,
   fallback = "Não foi possível salvar. Tente de novo.",
@@ -44,8 +55,7 @@ export function friendlyError(
   if (code === "23502") return "Falta preencher um campo obrigatório.";
   if (code === "22P02" || code === "22007" || code === "22008")
     return "Algum campo está em formato inválido (número ou data).";
-  if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg))
-    return "Sem conexão com a internet. Confira o sinal e tente de novo.";
+  if (isNetworkError(msg)) return "Sem conexão com a internet. Confira o sinal e tente de novo.";
   if (/invalid login credentials/i.test(msg)) return "E-mail ou senha incorretos.";
   if (/email not confirmed/i.test(msg))
     return "Confirme o e-mail pelo link enviado antes de entrar.";

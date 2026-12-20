@@ -6,6 +6,8 @@ import { Plus, Check, Archive, ClipboardCheck, Droplets, Wheat, HeartPulse, Clip
 import { supabase } from "@/integrations/supabase/client";
 import { tasksQuery, profilesQuery, sowsQuery, PRIORITY, fmtDate, todayISO, type Task } from "@/lib/farm";
 import { SectionTitle, Empty } from "@/components/farm/Kpi";
+import { LoadProblem } from "@/components/farm/LoadProblem";
+import { loadFailed } from "@/lib/load-state";
 import { FormDialog, SubmitRow, Field, selectCls } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,15 +64,19 @@ function Tarefas() {
     refresh();
   }
 
+  // Sem as tarefas, os números diriam 0 e a lista "nenhuma tarefa aberta".
+  if (loadFailed(tasks))
+    return <div className="space-y-5"><SectionTitle kicker="Rotina da granja" title="Tarefas" /><LoadProblem queries={[tasks]} what="as tarefas" /></div>;
+
   return (
     <div className="space-y-5">
       <SectionTitle kicker="Rotina da granja" title="Tarefas" action={<div className="flex gap-2"><QuickRoutine onDone={refresh}/><NewTask profiles={profiles.data ?? []} onDone={refresh} /></div>} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <div className="panel p-3"><p className="text-xs text-muted-foreground">Abertas</p><p className="mt-1 text-2xl font-bold tabular-nums">{(tasks.data??[]).filter(t=>!["concluida","cancelada"].includes(t.status)).length}</p></div>
-        <div className="panel p-3"><p className="text-xs text-muted-foreground">Para hoje</p><p className="mt-1 text-2xl font-bold tabular-nums">{(tasks.data??[]).filter(t=>!["concluida","cancelada"].includes(t.status)&&t.due_date===today).length}</p></div>
-        <div className="panel p-3"><p className="text-xs text-muted-foreground">Atrasadas</p><p className="mt-1 text-2xl font-bold tabular-nums text-destructive">{(tasks.data??[]).filter(t=>!["concluida","cancelada"].includes(t.status)&&t.due_date&&t.due_date<today).length}</p></div>
-        <div className="panel p-3"><p className="text-xs text-muted-foreground">Concluídas</p><p className="mt-1 text-2xl font-bold tabular-nums">{(tasks.data??[]).filter(t=>t.status==="concluida").length}</p></div>
-        <div className="panel p-3"><p className="text-xs text-muted-foreground">Canceladas</p><p className="mt-1 text-2xl font-bold tabular-nums">{(tasks.data??[]).filter(t=>t.status==="cancelada").length}</p></div>
+        <div className="panel p-3"><p className="text-xs text-muted-foreground">Abertas</p><p className="mt-1 text-2xl font-bold tabular-nums">{tasks.isLoading ? "…" : (tasks.data??[]).filter(t=>!["concluida","cancelada"].includes(t.status)).length}</p></div>
+        <div className="panel p-3"><p className="text-xs text-muted-foreground">Para hoje</p><p className="mt-1 text-2xl font-bold tabular-nums">{tasks.isLoading ? "…" : (tasks.data??[]).filter(t=>!["concluida","cancelada"].includes(t.status)&&t.due_date===today).length}</p></div>
+        <div className="panel p-3"><p className="text-xs text-muted-foreground">Atrasadas</p><p className="mt-1 text-2xl font-bold tabular-nums text-destructive">{tasks.isLoading ? "…" : (tasks.data??[]).filter(t=>!["concluida","cancelada"].includes(t.status)&&t.due_date&&t.due_date<today).length}</p></div>
+        <div className="panel p-3"><p className="text-xs text-muted-foreground">Concluídas</p><p className="mt-1 text-2xl font-bold tabular-nums">{tasks.isLoading ? "…" : (tasks.data??[]).filter(t=>t.status==="concluida").length}</p></div>
+        <div className="panel p-3"><p className="text-xs text-muted-foreground">Canceladas</p><p className="mt-1 text-2xl font-bold tabular-nums">{tasks.isLoading ? "…" : (tasks.data??[]).filter(t=>t.status==="cancelada").length}</p></div>
       </div>
       <div className="flex flex-wrap gap-2">
         <div className="inline-flex rounded-md border p-1">

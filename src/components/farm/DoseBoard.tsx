@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { AlertTriangle, CalendarClock, ChevronRight, History, Syringe } from "lucide-react";
+import { CalendarClock, ChevronRight, History, Syringe } from "lucide-react";
 import { fmtDate } from "@/lib/farm";
 import { addDays } from "@/lib/farm/gestation";
 import { readDoseNote, type DueDose } from "@/lib/farm/vaccine-doses";
 import { useFarmSchedule } from "@/components/farm/useFarmSchedule";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 
 /** Doses atrasadas há mais que isso saem da lista (confira no histórico do animal). */
 const LATE_LIMIT = 90;
@@ -81,15 +82,11 @@ export function DoseBoard() {
     [doseRecs.data],
   );
 
-  if (schedule.loading || doseRecs.isPending)
+  // Com a cópia do aparelho, as doses aparecem mesmo se a atualização falhar; sem cópia e sem
+  // as vacinas já registradas, a lista diria "nenhuma dose" ou pediria doses já aplicadas.
+  if (schedule.failed) return <LoadProblem queries={schedule.queries} what="as vacinas" />;
+  if (schedule.loading || !doses)
     return <p className="panel p-5 text-sm text-muted-foreground">Carregando as doses…</p>;
-  if (schedule.error || doseRecs.isError)
-    return (
-      <p className="panel flex items-start gap-2 p-5 text-sm">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
-        Não foi possível carregar as vacinas. Confira a internet e abra a tela de novo.
-      </p>
-    );
 
   return (
     <div className="space-y-5">

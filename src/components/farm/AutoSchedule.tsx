@@ -21,6 +21,7 @@ import { friendlyError } from "@/lib/errors";
 import { downloadCsv } from "@/lib/export";
 import { fmtDate } from "@/lib/farm";
 import { useFarmSchedule } from "@/components/farm/useFarmSchedule";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import {
   QuickDiagnosis,
   QuickHeatCheck,
@@ -131,7 +132,7 @@ export function AutoSchedule({
   const qc = useQueryClient();
   const perms = usePermissions();
   const schedule = useFarmSchedule();
-  const { sows, cycles, litters, protos, doseRecs, today } = schedule;
+  const { sows, cycles, litters, protos, today } = schedule;
   const [busy, setBusy] = useState<string | null>(null);
   const [showNext, setShowNext] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -271,35 +272,55 @@ export function AutoSchedule({
       </>
     );
 
-  return (
-    <section
-      aria-label={home ? "O que fazer hoje" : "Manejos do dia"}
-      className={home ? "panel p-4 sm:p-5" : "border-y border-border py-4"}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <CalendarCheck2 className="mt-1 h-5 w-5 shrink-0 text-primary" strokeWidth={1.8} />
-          <div className="min-w-0">
-            <h2 className={home ? "text-xl font-semibold" : "text-base font-bold"}>
-              {home ? "O que fazer hoje" : "Manejos do dia"}
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {home
-                ? "Vacinas e doses, coberturas, partos e protocolos da granja."
-                : "Datas estimadas pelas coberturas e partos. Vacinas: protocolo validado pelo veterinário."}
-            </p>
-          </div>
+  const header = (
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start gap-2.5">
+        <CalendarCheck2 className="mt-1 h-5 w-5 shrink-0 text-primary" strokeWidth={1.8} />
+        <div className="min-w-0">
+          <h2 className={home ? "text-xl font-semibold" : "text-base font-bold"}>
+            {home ? "O que fazer hoje" : "Manejos do dia"}
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {home
+              ? "Vacinas e doses, coberturas, partos e protocolos da granja."
+              : "Datas estimadas pelas coberturas e partos. Vacinas: protocolo validado pelo veterinário."}
+          </p>
         </div>
-        {home && (
-          <Link
-            to="/agenda"
-            className="inline-flex min-h-9 shrink-0 items-center gap-1 text-sm font-medium text-primary"
-          >
-            Agenda <ChevronRight className="h-4 w-4" />
-          </Link>
-        )}
       </div>
-      {!sows.isLoading && !cycles.isLoading && !litters.isLoading && !sows.error && !cycles.error && !litters.error && (
+      {home && (
+        <Link
+          to="/agenda"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1 text-sm font-medium text-primary"
+        >
+          Agenda <ChevronRight className="h-4 w-4" />
+        </Link>
+      )}
+    </div>
+  );
+  const sectionProps = {
+    "aria-label": home ? "O que fazer hoje" : "Manejos do dia",
+    className: home ? "panel p-4 sm:p-5" : "border-y border-border py-4",
+  };
+  // Sem os dados (carregando, ou falhou sem cópia no aparelho) não dá para dizer
+  // "nenhum manejo previsto": pareceria que não há nada a fazer na granja.
+  if (schedule.failed || schedule.loading)
+    return (
+      <section {...sectionProps}>
+        {header}
+        {schedule.failed ? (
+          <div className="mt-3">
+            <LoadProblem queries={schedule.queries} what="os manejos do dia" />
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">Carregando os manejos…</p>
+        )}
+      </section>
+    );
+
+  return (
+    <section {...sectionProps}>
+      {header}
+      {sows.data && cycles.data && litters.data && (
         <div className="mt-3 grid grid-cols-3 gap-2" aria-label="Resumo dos manejos nesta janela">
           {[
             { label: "Atrasados", count: due.filter((i) => i.status === "atrasado").length, tone: "text-destructive" },
@@ -317,12 +338,6 @@ export function AutoSchedule({
         Mostra até 14 dias à frente; vacina atrasada fica aqui por 30 dias. Só conta como feito
         depois de registrar.
       </p>
-      {doseRecs.isError && (
-        <p className="mt-2 rounded-lg bg-warn/10 p-2 text-xs">
-          Não foi possível carregar as vacinas registradas: as próximas doses anotadas podem não
-          aparecer aqui. Confira a internet.
-        </p>
-      )}
       {only !== "/gestacao" && (
         <div className="mt-3 empty:hidden">
           <BulkIron compact />

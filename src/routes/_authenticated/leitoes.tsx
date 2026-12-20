@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Download, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
+import { LoadProblem } from "@/components/farm/LoadProblem";
+import { loadFailed } from "@/lib/load-state";
 import { FormDialog, Field, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -159,6 +161,15 @@ function Leitoes() {
       ]),
     );
   }
+
+  // Sem os leitões e as leitegadas, as listas diriam "nenhum leitão" e "nenhuma leitegada".
+  if (loadFailed(piglets, litters, sows, events))
+    return (
+      <div className="space-y-6">
+        <SectionTitle kicker="Rebanho" title="Leitões" />
+        <LoadProblem queries={[piglets, litters, sows, events]} what="os leitões" />
+      </div>
+    );
 
   return (
     <div className="space-y-6">

@@ -68,6 +68,8 @@ import { deathsBetween, generalSince } from "@/lib/farm/mortality";
 import { RegisterGeneralDeath } from "@/components/farm/GeneralDeaths";
 import { isActiveSowStatus } from "@/lib/farm/reproduction";
 import { usePermissions } from "@/lib/access";
+import { LoadProblem } from "@/components/farm/LoadProblem";
+import { loadFailed } from "@/lib/load-state";
 
 export const Route = createFileRoute("/_authenticated/painel")({
   head: () => ({
@@ -149,7 +151,6 @@ function Dashboard() {
   );
   const nextWeek = addDaysISO(today, 7);
   const loading = sows.isLoading || breedings.isLoading || litters.isLoading || tasks.isLoading;
-  const error = sows.error || breedings.error || litters.error || tasks.error;
 
   const data = useMemo(() => {
     const sowRows = sows.data ?? [];
@@ -263,14 +264,11 @@ function Dashboard() {
         Carregando dados registrados da granja…
       </div>
     );
-  if (error)
+  // Só bloqueia sem dados nenhum: com a cópia do aparelho, o painel continua aparecendo mesmo
+  // que a atualização falhe (sinal fraco no campo).
+  if (loadFailed(sows, breedings, litters, tasks, events, general))
     return (
-      <div className="rounded-2xl border border-destructive/30 bg-card p-6">
-        <p className="font-semibold">Não foi possível carregar o painel.</p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {error instanceof Error ? error.message : "Verifique a conexão e tente novamente."}
-        </p>
-      </div>
+      <LoadProblem queries={[sows, breedings, litters, tasks, events, general]} what="o painel" />
     );
 
   // Tarefas vencidas já aparecem em "Outras tarefas"; aqui ficam as previsões de parto.

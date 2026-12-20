@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { friendlyError, functionErrorMessage, isMissingSchema } from "./errors";
+import { friendlyError, functionErrorMessage, isMissingSchema, isNetworkError } from "./errors";
 
 describe("mensagens de erro", () => {
   it("regras do banco passam como estão", () => {
@@ -53,5 +53,18 @@ describe("functionErrorMessage", () => {
       "padrão",
     );
     expect(await functionErrorMessage(new Error("x"), "padrão")).toBe("padrão");
+  });
+});
+
+describe("isNetworkError", () => {
+  it("reconhece falha de rede do navegador e do supabase", () => {
+    expect(isNetworkError(new TypeError("Failed to fetch"))).toBe(true);
+    expect(isNetworkError({ message: "TypeError: Failed to fetch", code: "" })).toBe(true);
+    expect(isNetworkError({ message: "Load failed" })).toBe(true);
+    expect(isNetworkError("NetworkError when attempting to fetch resource.")).toBe(true);
+  });
+  it("não confunde recusa do banco com falta de internet", () => {
+    expect(isNetworkError({ code: "42501", message: "permission denied" })).toBe(false);
+    expect(isNetworkError(null)).toBe(false);
   });
 });

@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { HeartHandshake, Plus, Search, Smartphone } from "lucide-react";
 import { SectionTitle } from "@/components/farm/Kpi";
+import { LoadProblem } from "@/components/farm/LoadProblem";
+import { loadFailed, shownNumber } from "@/lib/load-state";
 import {
   QuickDiagnosis,
   QuickHeatCheck,
@@ -61,6 +63,16 @@ function Reproducao() {
   const shown = term ? cards.filter((c) => c.tag.toLowerCase().includes(term)) : cards;
   const count = (k: ReproStage) => cards.filter((c) => c.stage === k).length;
 
+  // Sem as porcas ou os ciclos, cada etapa diria 0 e "nenhuma porca cadastrada".
+  if (loadFailed(sows, cycles, litters))
+    return (
+      <div className="mx-auto max-w-3xl space-y-5">
+        <SectionTitle kicker="Área da reprodução" title="Reprodução" />
+        <LoadProblem queries={[sows, cycles, litters]} what="as porcas da reprodução" />
+        <MyArea />
+      </div>
+    );
+
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <SectionTitle kicker="Área da reprodução" title="Reprodução" />
@@ -94,7 +106,7 @@ function Reproducao() {
             onClick={() => setOpen(open === s.key ? "todas" : s.key)}
             className={`rounded-xl border p-2 text-left transition ${open === s.key ? "border-primary bg-primary/10" : "bg-card hover:bg-muted/50"}`}
           >
-            <span className="block text-2xl font-bold">{count(s.key)}</span>
+            <span className="block text-2xl font-bold">{shownNumber(loading, count(s.key))}</span>
             <span className="block text-[11px] leading-tight text-muted-foreground">{s.title}</span>
           </button>
         ))}

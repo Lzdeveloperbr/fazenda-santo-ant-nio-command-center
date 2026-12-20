@@ -16,6 +16,7 @@ import { autoSchedule, isMaternityPen } from "@/lib/farm/auto-schedule";
 import { suisengSchedule } from "@/lib/farm/suiseng";
 import { dueDoses } from "@/lib/farm/vaccine-doses";
 import { doseRecordsQuery } from "@/lib/farm/vaccine-doses-data";
+import { loadFailed } from "@/lib/load-state";
 
 /**
  * Dados do calendário automático e das doses de vacina, carregados uma vez e usados pelo
@@ -33,7 +34,20 @@ export function useFarmSchedule() {
   const piglets = useQuery({ ...pigletsQuery, retry: false });
   const settings = useQuery({ ...farmSettingsQuery, retry: false });
   const pens = useQuery({ ...pensQuery, retry: false });
-  const doseRecs = useQuery({ ...doseRecordsQuery(today), retry: 1 });
+  const doseRecs = useQuery({ ...doseRecordsQuery, retry: 1 });
+  const queries = [
+    sows,
+    cycles,
+    litters,
+    protos,
+    sowVacs,
+    sowMeds,
+    health,
+    piglets,
+    settings,
+    pens,
+    doseRecs,
+  ];
   const gest = settings.data?.gestation.gestationDays ?? 114;
   const tag = (id: string) => sows.data?.find((s) => s.id === id)?.ear_tag ?? "?";
 
@@ -82,7 +96,10 @@ export function useFarmSchedule() {
     protos,
     doseRecs,
     build,
-    loading: sows.isPending || cycles.isPending || litters.isPending,
-    error: sows.error || cycles.error || litters.error,
+    /** Todas as leituras do calendário, para o aviso com "Tentar de novo". */
+    queries,
+    /** Alguma leitura falhou e não há cópia no aparelho: lembretes ficariam incompletos. */
+    failed: loadFailed(...queries),
+    loading: queries.some((q) => q.isLoading),
   };
 }

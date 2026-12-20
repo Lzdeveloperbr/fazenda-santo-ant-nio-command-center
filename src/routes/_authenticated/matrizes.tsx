@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import { SowFormDialog } from "@/components/farm/SowForm";
 import {
   allSowsQuery,
@@ -177,6 +179,19 @@ function Matrizes() {
       </button>
     </th>
   );
+
+  // Sem as porcas (ou sem coberturas/partos para a situação), a lista diria "nenhuma matriz".
+  if (loadFailed(allSows, breedings, litters))
+    return (
+      <div className="space-y-5">
+        <SectionTitle
+          kicker="Rebanho reprodutivo"
+          title="Matrizes"
+          action={<NewSow onDone={refresh} />}
+        />
+        <LoadProblem queries={[allSows, breedings, litters]} what="as matrizes" />
+      </div>
+    );
 
   return (
     <div className="space-y-5">

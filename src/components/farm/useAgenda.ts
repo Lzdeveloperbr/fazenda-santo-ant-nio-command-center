@@ -14,6 +14,7 @@ import {
 } from "@/lib/farm";
 import { farmSettingsQuery, DEFAULT_FARM_SETTINGS } from "@/lib/farm/farm-settings";
 import { buildAgenda } from "@/lib/farm/agenda";
+import { loadFailed } from "@/lib/load-state";
 
 const q = <T>(key: string, table: string, cols: string) => ({
   queryKey: ["agenda", key],
@@ -155,6 +156,8 @@ export function useAgenda(from: string, to: string, today: string, enabled = tru
   return {
     items,
     loading: all.some((x) => x.isLoading),
-    error: all.find((x) => x.isError)?.error as Error | undefined,
+    // Só sem dados nenhum: com a cópia do aparelho, a agenda continua aparecendo.
+    failed: loadFailed(...all),
+    queries: all,
   };
 }

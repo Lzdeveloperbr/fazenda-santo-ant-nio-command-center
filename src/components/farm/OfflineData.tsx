@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import {
   allSowsQuery,
@@ -28,12 +28,16 @@ import {
 } from "@/lib/farm";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { restoreCache, saveCache } from "@/lib/offline/persist";
+import { isNetworkError } from "@/lib/errors";
 
 const WARM_KEY = "fsa-offline-warm";
 const WARM_EVERY = 30 * 60_000;
 
-/** Baixa os dados principais para estarem no aparelho mesmo nas telas ainda não abertas. */
-async function warmData(qc: QueryClient) {
+/**
+ * Baixa os dados principais para estarem no aparelho mesmo nas telas ainda não abertas.
+ * Devolve false se parou por falta de rede.
+ */
+async function warmData(qc: QueryClient): Promise<boolean> {
   const list = [
     sowsQuery,
     allSowsQuery,
@@ -61,20 +65,26 @@ async function warmData(qc: QueryClient) {
     farmSettingsQuery,
   ];
   // Uma por vez, para não pesar no celular; tabela que ainda não existe no banco é só pulada.
+  // Na primeira falha de rede para: com sinal fraco, insistir em todas as leituras só gasta
+  // dados e faz as telas abertas voltarem para "Carregando" a cada nova tentativa.
   for (const q of list) {
-    if (!navigator.onLine) return;
+    if (!navigator.onLine) return false;
     try {
       await qc.prefetchQuery(q as never);
     } catch {
       /* segue */
     }
+    const state = qc.getQueryState((q as { queryKey: QueryKey }).queryKey);
+    if (state?.status === "error" && isNetworkError(state.error)) return false;
   }
+  return true;
 }
 
 /**
  * Funcionamento sem internet:
  * - ao abrir, recoloca na tela a última cópia dos dados deste usuário;
- * - a cada mudança, guarda a cópia de novo (sem dados de gestão sensíveis);
+ * - a cada mudança, guarda a cópia de novo (sem dados de gestão sensíveis), também quando o
+ *   app vai para o fundo ou é fechado;
  * - com internet, de tempos em tempos, baixa os dados e as telas principais para o aparelho.
  */
 export function OfflineData({ userId, paths }: { userId: string; paths: string[] }) {
@@ -85,16 +95,38 @@ export function OfflineData({ userId, paths }: { userId: string; paths: string[]
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let firstChange = 0;
+    const save = () => {
+      clearTimeout(timer);
+      timer = undefined;
+      firstChange = 0;
+      void saveCache(qc, userId);
+    };
     void restoreCache(qc, userId).finally(() => {
       if (cancelled) return;
       restored.current = true;
       const unsub = qc.getQueryCache().subscribe(() => {
+        // Grava quando as leituras param (2,5 s), mas nunca espera mais de 10 s: com dados
+        // chegando sem parar, a cópia ficava sem ser gravada.
+        const now = Date.now();
+        if (!firstChange) firstChange = now;
         clearTimeout(timer);
-        timer = setTimeout(() => void saveCache(qc, userId), 2500);
+        timer = setTimeout(save, Math.max(0, Math.min(2500, firstChange + 10_000 - now)));
       });
+      // Celular trocou de app ou fechou logo depois de abrir a tela: grava antes de sair.
+      const flush = () => {
+        if (timer && document.visibilityState === "hidden") save();
+      };
+      const leave = () => {
+        if (timer) save();
+      };
+      document.addEventListener("visibilitychange", flush);
+      window.addEventListener("pagehide", leave);
       cleanup = () => {
         unsub();
         clearTimeout(timer);
+        document.removeEventListener("visibilitychange", flush);
+        window.removeEventListener("pagehide", leave);
       };
     });
     let cleanup = () => {};
@@ -107,9 +139,10 @@ export function OfflineData({ userId, paths }: { userId: string; paths: string[]
   useEffect(() => {
     const warm = async () => {
       if (!navigator.onLine || !restored.current) return;
-      const last = Number(localStorage.getItem(`${WARM_KEY}:${userId}`) || 0);
+      const key = `${WARM_KEY}:${userId}`;
+      const last = Number(localStorage.getItem(key) || 0);
       if (Date.now() - last < WARM_EVERY) return;
-      localStorage.setItem(`${WARM_KEY}:${userId}`, String(Date.now()));
+      localStorage.setItem(key, String(Date.now()));
       // Telas: baixa o código de cada página e pede ao service worker para guardar as páginas.
       for (const to of paths) {
         try {
@@ -126,7 +159,8 @@ export function OfflineData({ userId, paths }: { userId: string; paths: string[]
       const sw =
         navigator.serviceWorker?.controller ?? (await navigator.serviceWorker?.ready)?.active;
       sw?.postMessage({ type: "WARM", urls: paths, assets });
-      await warmData(qc);
+      // Parou por falta de rede: tenta de novo quando o sinal voltar ou na próxima abertura.
+      if (!(await warmData(qc))) localStorage.removeItem(key);
       await saveCache(qc, userId);
     };
     const idle = (cb: () => void) =>

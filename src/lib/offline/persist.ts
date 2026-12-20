@@ -23,8 +23,34 @@ export const NOT_PERSISTED = [
 
 export type Snapshot = { v: number; userId: string; savedAt: number; state: DehydratedState };
 
-export function shouldPersist(queryKey: readonly unknown[], status: string) {
-  return status === "success" && !NOT_PERSISTED.includes(String(queryKey[0]));
+/**
+ * Guarda a consulta que tem dados, inclusive quando a última atualização falhou (sinal fraco):
+ * sem isso, cada tentativa sem rede tirava a tela da cópia e ela sumia no próximo uso offline.
+ */
+export function shouldPersist(
+  queryKey: readonly unknown[],
+  status: string,
+  hasData = status === "success",
+) {
+  if (NOT_PERSISTED.includes(String(queryKey[0]))) return false;
+  return status === "success" || (status === "error" && hasData);
+}
+
+type SavedQuery = { state: { status: string; data?: unknown } };
+
+/** Consulta com dados cuja atualização falhou vai para a cópia com os últimos dados, sem o erro. */
+export function keepLastData<Q extends SavedQuery>(q: Q): Q {
+  if (q.state.status !== "error" || q.state.data === undefined) return q;
+  return {
+    ...q,
+    state: {
+      ...q.state,
+      status: "success",
+      error: null,
+      fetchFailureCount: 0,
+      fetchFailureReason: null,
+    },
+  };
 }
 
 /** Confere se a cópia serve para este usuário e ainda vale. */
@@ -72,8 +98,10 @@ export async function restoreCache(qc: QueryClient, userId: string): Promise<boo
 export async function saveCache(qc: QueryClient, userId: string) {
   if (typeof indexedDB === "undefined") return;
   const state = dehydrate(qc, {
-    shouldDehydrateQuery: (q) => shouldPersist(q.queryKey, q.state.status),
+    shouldDehydrateQuery: (q) =>
+      shouldPersist(q.queryKey, q.state.status, q.state.data !== undefined),
   });
+  state.queries = state.queries.map(keepLastData);
   const snap: Snapshot = { v: CACHE_VERSION, userId, savedAt: Date.now(), state };
   try {
     await tx("readwrite", (s) => s.put(snap, userId));

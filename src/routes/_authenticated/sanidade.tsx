@@ -11,7 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { todayISO, fmtDate, addDaysISO, pensQuery } from "@/lib/farm";
 import { BOOK_SOURCE, DISEASE_DOMAINS, MONITORING_TYPES, CLINICAL_INDICATORS, HERD_VISIT_AREAS, SAMPLE_WORKFLOW, BOOK_REFERENCES } from "@/lib/farm/manual-sanitario";
-import { friendlyError } from "@/lib/errors";
+import { friendlyError, isMissingSchema } from "@/lib/errors";
+import { LoadProblem } from "@/components/farm/LoadProblem";
+import { loadFailed } from "@/lib/load-state";
 import { readAll } from "@/lib/pages";
 import { doseNotes, NextDoseFields, useDosePlanner } from "@/components/farm/NextDose";
 import { latestApplications, readDoseNote, type DoseRecord } from "@/lib/farm/vaccine-doses";
@@ -215,6 +217,7 @@ function NewVaccine({ pens, onDone }: { pens: any[]; onDone: () => void }) {
             plan={plan}
             applied={applied}
             loading={doses.loading}
+            failed={doses.failed}
             onChoose={setChosen}
             name="next_due"
           />
@@ -332,20 +335,25 @@ function Sanidade() {
  // Só a última aplicação de cada vacina em cada animal/grupo vale: datas antigas já foram cumpridas.
  const dueVaccines=latestApplications(V as DoseRecord[]).filter((x)=>x.next_due_date&&x.next_due_date<=addDaysISO(today,30)).sort((a,b)=>String(a.next_due_date).localeCompare(String(b.next_due_date))) as any[];
  const withdrawalActive=M.filter((x:any)=>x.administration_end&&today<addDaysISO(x.administration_end,Number(x.withdrawal_days||0)+1));
- const dataError=[events,samples,vaccines,medications,monitoring,checks,visits,pens].find(q=>q.error)?.error as Error|undefined;
+ const sanQs=[events,samples,vaccines,medications,monitoring,checks,visits,pens];
+ // Aviso de banco desatualizado só quando falta mesmo a tabela; falta de internet tem aviso próprio.
+ const dataError=sanQs.map(q=>q.error).find(e=>e&&isMissingSchema(e as never)) as Error|undefined;
+ const anyLoading=sanQs.some(q=>q.isLoading);
  const tabs=[["resumo","Visão geral"],["ocorrencias","Ocorrências"],["monitoramento","Monitoramento"],["amostras","Amostras e exames"],["calendario","Calendário sanitário"],["vacinas","Vacinação"],["medicamentos","Medicamentos"],["biosseguranca","Biossegurança e visitas"],["guia","Guia do livro"]];
+ // Sem os registros, os números diriam 0 e as listas "nenhuma ocorrência".
+ if(loadFailed(...sanQs))return <div className="space-y-6"><SectionTitle kicker="Saúde, prevenção e diagnóstico" title="Central sanitária do rebanho" action={<NewHealthEvent pens={P} onDone={refresh}/>}/><LoadProblem queries={sanQs} what="o histórico sanitário"/></div>;
  return <div className="space-y-6">
   <SectionTitle kicker="Saúde, prevenção e diagnóstico" title="Central sanitária do rebanho" action={<NewHealthEvent pens={P} onDone={refresh}/>}/>
   <div className="rounded-2xl border border-ok/30 bg-ok/10 p-4 text-sm leading-6 text-foreground"><div className="flex items-center gap-2 font-bold"><BookOpen className="h-4 w-4"/>Base técnica: {BOOK_SOURCE.title}</div><p className="mt-1 text-xs leading-5">Estrutura prática inspirada na 2ª edição (2012), organizada para registrar dados da Fazenda Santo Antônio. Referências e checklists ficam na aba “Guia do livro”. Diagnóstico, vacinação e tratamentos devem ser validados pelo médico-veterinário responsável.</p></div>
   <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-   <Metric label="Ocorrências em aberto" value={openEvents.length} icon={<HeartPulse className="h-4 w-4"/>} tone={openEvents.length?"amber":"green"}/>
-   <Metric label="Amostras pendentes" value={S.filter((x:any)=>x.result_status==="pendente"||x.result_status==="em_analise").length} icon={<FlaskConical className="h-4 w-4"/>}/>
-   <Metric label="Vacinas em até 30 dias" value={dueVaccines.length} icon={<Syringe className="h-4 w-4"/>}/>
-   <Metric label="Carência em acompanhamento" value={withdrawalActive.length} icon={<Pill className="h-4 w-4"/>} tone={withdrawalActive.length?"amber":"green"}/>
+   <Metric label="Ocorrências em aberto" value={anyLoading?"…":openEvents.length} icon={<HeartPulse className="h-4 w-4"/>} tone={openEvents.length?"amber":"green"}/>
+   <Metric label="Amostras pendentes" value={anyLoading?"…":S.filter((x:any)=>x.result_status==="pendente"||x.result_status==="em_analise").length} icon={<FlaskConical className="h-4 w-4"/>}/>
+   <Metric label="Vacinas em até 30 dias" value={anyLoading?"…":dueVaccines.length} icon={<Syringe className="h-4 w-4"/>}/>
+   <Metric label="Carência em acompanhamento" value={anyLoading?"…":withdrawalActive.length} icon={<Pill className="h-4 w-4"/>} tone={withdrawalActive.length?"amber":"green"}/>
   </div>
   <div className="flex gap-1 overflow-x-auto rounded-xl bg-muted/60 p-1">{tabs.map(([id,label])=><button key={id} onClick={()=>setTab(id!)} className={`shrink-0 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${tab===id?"bg-card text-primary shadow-sm":"text-muted-foreground hover:text-foreground"}`}>{label}</button>)}</div>
   {dataError&&<div className="rounded-xl border border-warn/40 bg-warn/10 p-4 text-sm text-foreground"><p className="font-bold">Estrutura do banco ainda não está ativa.</p><p className="mt-1 text-xs leading-5">Aplique a migration <code>drizzle/migrations/0004_saude_monitoramento_livro.sql</code> no projeto Supabase e atualize a página. Detalhe: {dataError.message}</p></div>}
-  {(events.isLoading||samples.isLoading||vaccines.isLoading||medications.isLoading||monitoring.isLoading||checks.isLoading||visits.isLoading||pens.isLoading)?<div className="panel p-8 text-center text-sm text-muted-foreground">Carregando histórico sanitário...</div>:<>
+  {anyLoading?<div className="panel p-8 text-center text-sm text-muted-foreground">Carregando histórico sanitário...</div>:<>
    {tab==="resumo"&&<div className="grid gap-4 xl:grid-cols-2">
     <Card><div className="flex items-center justify-between"><h3 className="font-bold">Ocorrências que precisam de acompanhamento</h3><Status tone={openEvents.length?"amber":"green"}>{openEvents.length} abertas</Status></div>{openEvents.length===0?<Empty>Nenhuma ocorrência em aberto.</Empty>:<div className="mt-3 space-y-2">{openEvents.slice(0,6).map((x:any)=><EventRow key={x.id} x={x}/>)}</div>}</Card>
     <Card><div className="flex items-center justify-between"><h3 className="font-bold">Próximas vacinações/revisões</h3><Status tone={dueVaccines.length?"amber":"green"}>{dueVaccines.length} próximas</Status></div>{dueVaccines.length===0?<Empty>Nenhuma data de reforço registrada para os próximos 30 dias.</Empty>:<div className="mt-3 space-y-2">{dueVaccines.slice(0,6).map((x:any)=><div key={x.id} className="rounded-xl bg-muted/50 p-3"><div className="flex justify-between gap-2"><b className="text-sm">{x.vaccine_name}{readDoseNote(x.notes)?.next?` · ${readDoseNote(x.notes)?.next}`:""}</b><span className={`text-xs font-semibold ${x.next_due_date<today?"text-destructive":""}`}>{x.next_due_date<today?"Atrasada · ":""}{fmtDate(x.next_due_date)}</span></div><p className="mt-1 text-xs text-muted-foreground">{x.target_group} · {x.animals_vaccinated} animais registrados</p></div>)}</div>}</Card>
@@ -373,7 +381,7 @@ function Sanidade() {
  </div>;
 }
 
-function Metric({label,value,icon,tone="neutral"}:{label:string;value:number;icon:ReactNode;tone?:"neutral"|"amber"|"green"}) {
+function Metric({label,value,icon,tone="neutral"}:{label:string;value:number|string;icon:ReactNode;tone?:"neutral"|"amber"|"green"}) {
  return <div className="panel p-4"><div className="flex items-center justify-between text-muted-foreground"><span className="text-xs font-semibold">{label}</span>{icon}</div><p className={`mt-2 text-3xl font-bold tracking-tight ${tone==="amber"?"text-warn":tone==="green"?"text-ok":""}`}>{value}</p></div>;
 }
 function Mini({label,value}:{label:string;value:ReactNode}) { return <div className="rounded-lg bg-muted/50 p-2"><p className="text-[.65rem] text-muted-foreground">{label}</p><p className="mt-1 break-words text-xs font-bold">{value}</p></div>; }

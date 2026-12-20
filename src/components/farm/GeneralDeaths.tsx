@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
+import { loadFailed } from "@/lib/load-state";
 import {
   addDaysISO,
   fmtDate,
@@ -150,6 +151,9 @@ export function GeneralDeathsPanel() {
   );
   const ev = (events.data ?? []).filter((e) => !cancelled.has(e.litter_id));
   const count = (from: string) => deathsBetween(ev, rows, from, today).total;
+  // Sem as leituras, a conta daria 0: mostra "…" enquanto carrega e "—" se não carregou.
+  const countsUnknown = loadFailed(general, events, litters);
+  const countsLoading = general.isLoading || events.isLoading || litters.isLoading;
   const nameOf = (id: string | null) =>
     (id && profiles.data?.find((p) => p.id === id)?.display_name) || null;
 
@@ -192,7 +196,9 @@ export function GeneralDeathsPanel() {
             <dt className="text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
               {k}
             </dt>
-            <dd className="font-mono text-2xl font-bold text-destructive">{v}</dd>
+            <dd className="font-mono text-2xl font-bold text-destructive">
+              {countsUnknown ? "—" : countsLoading ? "…" : v}
+            </dd>
           </div>
         ))}
       </dl>
@@ -207,9 +213,13 @@ export function GeneralDeathsPanel() {
           ))}
         </ul>
       )}
-      {general.isError && (
+      {(general.isError || countsUnknown) && (
         <p className="rounded-lg bg-amber-500/10 p-2 text-sm">
-          {friendlyError(general.error, "Não deu para carregar as mortes lançadas no geral.")}
+          {countsUnknown && "Os números ficam com “—” até os dados carregarem. "}
+          {friendlyError(
+            general.error ?? events.error ?? litters.error,
+            "Não deu para carregar as mortes lançadas no geral.",
+          )}
         </p>
       )}
       {rows.length > 0 && (

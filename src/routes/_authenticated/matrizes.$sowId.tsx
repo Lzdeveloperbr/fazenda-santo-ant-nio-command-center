@@ -455,7 +455,7 @@ function NewAnimalVaccine({
               required
             />
           </Field>
-          <NextDoseFields plan={plan} applied={applied} loading={doses.loading} onChoose={setChosen} />
+          <NextDoseFields plan={plan} applied={applied} loading={doses.loading} failed={doses.failed} onChoose={setChosen} />
           <div className="grid grid-cols-2 gap-3">
             <Field label="Animais planejados">
               <Input name="planned" type="number" min="0" defaultValue={scope === "matriz" ? "1" : "0"} />

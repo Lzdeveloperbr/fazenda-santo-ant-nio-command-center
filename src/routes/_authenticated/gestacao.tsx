@@ -12,6 +12,8 @@ import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { FarmSettingsForm } from "@/components/farm/FarmSettingsForm";
 import { HeatDetections, SemenBatches, SemenBatchFields } from "@/components/farm/ReproExtras";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
+import { LoadProblem } from "@/components/farm/LoadProblem";
+import { loadFailed } from "@/lib/load-state";
 import { FormDialog, Field, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,6 +72,8 @@ function Gestacao() {
   const active = B.filter((b) => b.cycle_status === "ativo" && match(b));
   const alerts = active.map((b) => cycleAlert(b, today, cfg)).filter((a): a is NonNullable<typeof a> => !!a).sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || a.date.localeCompare(b.date));
   const loading = [sows, breedings, litters, boars, diags, occs].some((x) => x.isLoading);
+  // Sem os ciclos, as listas diriam "nenhuma matriz" e os indicadores sairiam zerados.
+  if (loadFailed(sows, breedings, litters, boars, diags, occs)) return <LoadProblem queries={[sows, breedings, litters, boars, diags, occs]} what="os dados de gestação" />;
   if (loading) return <div className="panel p-8 text-center text-sm text-muted-foreground">Carregando dados reprodutivos…</div>;
 
   const pregnant = active.filter((b) => b.pregnancy_check === "positivo");

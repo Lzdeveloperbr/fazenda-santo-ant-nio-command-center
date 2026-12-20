@@ -328,6 +328,7 @@ function RegisterLitterCare({
               plan={plan}
               applied={applied}
               loading={doses.loading}
+              failed={doses.failed}
               onChoose={setChosen}
             />
           )}

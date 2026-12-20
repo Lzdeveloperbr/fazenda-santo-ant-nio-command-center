@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Fence, Plus, ClipboardList, Wheat, Boxes, AlertTriangle, Search, CalendarDays, Users, Droplets, Thermometer, ArrowDownToLine, ArrowUpFromLine, Copy, KeyRound, BookOpen, Baby, ShieldCheck, LayoutGrid } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SectionTitle, Empty } from "@/components/farm/Kpi";
+import { LoadProblem } from "@/components/farm/LoadProblem";
+import { loadFailed } from "@/lib/load-state";
 import { FormDialog, SubmitRow, Field, selectCls } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,14 +56,16 @@ function Baias() {
   const activePens=penRows.filter((p:any)=>p.status==="ativa").length;
   const visibleRecords=recordRows.filter((r:any)=>(selectedPen==="todos"||r.pen_id===selectedPen));
   const loading=pens.isLoading||products.isLoading||records.isLoading||movements.isLoading;
+  // Sem as baias e a ração, os números diriam 0 e a lista "nenhuma baia cadastrada".
+  if(loadFailed(pens,products,records,movements))return <div className="space-y-6"><SectionTitle kicker="Estrutura e rotina" title="Baias, manejo e ração"/><LoadProblem queries={[pens,products,records,movements]} what="as baias e a ração"/></div>;
   return <div className="space-y-6">
     <SectionTitle kicker="Estrutura e rotina" title="Baias, manejo e ração" action={<div className="flex flex-wrap gap-2"><NewPen onDone={refresh}/><NewFeed onDone={refresh}/></div>}/>
     <div className="grid gap-3 md:grid-cols-3"><GuideStep number="1" title="Numere as baias" detail="Escolha o setor, prefixo e quantidade. O sistema cria os códigos em sequência."/><GuideStep number="2" title="Cadastre a ração" detail="Informe o nome, fase, peso do saco e estoque inicial recebido."/><GuideStep number="3" title="Anote cada trato" detail="Selecione a baia, informe animais, ração em kg, água, temperatura e ocorrências."/></div>
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <Metric label="Baias cadastradas" value={penRows.length} icon={<Fence className="h-4 w-4"/>}/>
-      <Metric label="Baias ativas" value={activePens} icon={<Boxes className="h-4 w-4"/>}/>
-      <Metric label="Tipos de ração" value={productRows.length} icon={<Wheat className="h-4 w-4"/>}/>
-      <Metric label="Estoque total" value={stock.toLocaleString("pt-BR",{maximumFractionDigits:1})+" kg"} icon={<ArrowDownToLine className="h-4 w-4"/>}/>
+      <Metric label="Baias cadastradas" value={loading?"…":penRows.length} icon={<Fence className="h-4 w-4"/>}/>
+      <Metric label="Baias ativas" value={loading?"…":activePens} icon={<Boxes className="h-4 w-4"/>}/>
+      <Metric label="Tipos de ração" value={loading?"…":productRows.length} icon={<Wheat className="h-4 w-4"/>}/>
+      <Metric label="Estoque total" value={loading?"…":stock.toLocaleString("pt-BR",{maximumFractionDigits:1})+" kg"} icon={<ArrowDownToLine className="h-4 w-4"/>}/>
     </div>
     {lowStock.length>0&&<div className="flex items-start gap-3 rounded-2xl border border-warn/40 bg-warn/10 p-4 text-foreground"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0"/><div><p className="text-sm font-bold">Atenção ao estoque de ração</p><p className="mt-1 text-xs leading-5">{lowStock.map((p:any)=>p.name+" ("+Number(p.stock_kg).toLocaleString("pt-BR")+" kg)").join(" · ")} — abaixo do mínimo ou no limite.</p></div></div>}
     <div className="flex flex-wrap gap-2 rounded-xl bg-muted/60 p-1">

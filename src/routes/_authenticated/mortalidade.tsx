@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import { Download, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
+import { LoadProblem } from "@/components/farm/LoadProblem";
+import { loadFailed } from "@/lib/load-state";
 import { Button } from "@/components/ui/button";
 import { CountBars, PeriodFilter, usePeriod } from "@/components/farm/PeriodFilter";
 import {
@@ -173,6 +175,16 @@ function Mortalidade() {
     ["Peso ao nascer", fmt(ind.birthWeight, 2, " kg"), `${ind.birthWeight.n} leitões pesados`],
     ["Peso ao desmame", fmt(ind.weaningWeight, 2, " kg"), `${ind.weaningWeight.n} registros`],
   ];
+
+  // Sem algum dos registros, os totais sairiam menores (ou zerados) sem aviso.
+  const essentials = [sows, litters, events, pens, piglets, sowEvents, batchEvents, batches, general];
+  if (loadFailed(...essentials))
+    return (
+      <div className="space-y-6">
+        <SectionTitle kicker="Rebanho" title="Mortalidade, descarte e maternidade" />
+        <LoadProblem queries={essentials} what="os registros de mortalidade" />
+      </div>
+    );
 
   return (
     <div className="mortality-report space-y-6">

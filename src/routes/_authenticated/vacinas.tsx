@@ -766,6 +766,7 @@ function BatchVaccination({
               plan={single.plan}
               applied={date}
               loading={doses.loading}
+              failed={doses.failed}
               onChoose={(o) => setChosen(o)}
               onDate={setOneNext}
             />
@@ -781,6 +782,7 @@ function BatchVaccination({
               nextFor={nextFor}
               warns={warns}
               loading={doses.loading}
+              failed={doses.failed}
             />
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -832,6 +834,7 @@ function BatchDosePreview({
   nextFor,
   warns,
   loading,
+  failed,
 }: {
   plans: { sow: Sow; plan: DosePlan }[];
   options: string[];
@@ -843,6 +846,8 @@ function BatchDosePreview({
   nextFor: (p: DosePlan) => string | null;
   warns: string[];
   loading: boolean;
+  /** As vacinas já registradas não carregaram: a dose automática pode estar errada. */
+  failed: boolean;
 }) {
   const chip = (on: boolean) =>
     `min-h-10 rounded-full border px-3 text-sm font-semibold transition ${
@@ -853,6 +858,13 @@ function BatchDosePreview({
   return (
     <fieldset className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3">
       <legend className="sr-only">Dose de cada matriz</legend>
+      {failed && (
+        <p role="alert" className="flex items-start gap-1.5 rounded-lg bg-warn/10 p-2 text-xs">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
+          Sem internet, não deu para conferir as vacinas já registradas destas porcas. Escolha a
+          dose à mão e confira as datas antes de salvar.
+        </p>
+      )}
       <div>
         <p className="text-xs font-bold">Qual dose é esta?</p>
         <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Dose aplicada">

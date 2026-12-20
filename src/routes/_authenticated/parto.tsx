@@ -27,6 +27,7 @@ import { useOfflineBatch, usePendingQueue, type BatchOp } from "@/components/far
 import { RegisterGeneralDeath } from "@/components/farm/GeneralDeaths";
 import { litterLosses } from "@/lib/farm/mortality";
 import { usePermissions } from "@/lib/access";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 
 export const Route = createFileRoute("/_authenticated/parto")({
   head: () => ({
@@ -81,20 +82,26 @@ function Parto() {
   const tag = new Map((sows.data ?? []).map((s) => [s.id, s.ear_tag]));
   const recent = (litters.data ?? []).slice(0, 15);
   const n = (v: string) => (v.trim() === "" ? 0 : Number(v) || 0);
+  // Sem a lista de matrizes (primeiro uso sem internet), toda porca pareceria "não cadastrada"
+  // e salvar criaria outra com o mesmo número. Só confere e salva com a lista em mãos.
+  const ready =
+    sows.data !== undefined && breedings.data !== undefined && litters.data !== undefined;
   // Confere a matriz enquanto digita: parto em dobro, número trocado ou porca nova.
-  const check = sowFarrowingCheck(
-    f.tag,
-    f.date || today,
-    sows.data ?? [],
-    breedings.data ?? [],
-    litters.data ?? [],
-  );
+  const check: SowFarrowingCheck = ready
+    ? sowFarrowingCheck(f.tag, f.date || today, sows.data, breedings.data, litters.data)
+    : { kind: "vazio" };
 
   async function save(e: FormEvent) {
     e.preventDefault();
     const err = simpleFarrowingErrors(f, today);
     if (err) {
       toast.error(err);
+      return;
+    }
+    if (!ready) {
+      toast.error(
+        "A lista de matrizes ainda não carregou, então não dá para conferir o número. Confira a internet e tente de novo.",
+      );
       return;
     }
     setBusy(true);
@@ -206,6 +213,7 @@ function Parto() {
           <p>{done}</p>
         </div>
       )}
+      <LoadProblem queries={[sows, breedings, litters]} what="a lista de matrizes" />
       <form onSubmit={(e) => void save(e)} className="panel space-y-4 p-4 sm:p-6">
         <datalist id="matrizes">
           {(sows.data ?? [])
@@ -324,7 +332,7 @@ function Parto() {
         )}
         {litters.isLoading ? (
           <p className="text-sm text-muted-foreground">Carregando…</p>
-        ) : !recent.length ? (
+        ) : litters.data === undefined ? null : !recent.length ? (
           <Empty>Nenhum parto registrado ainda.</Empty>
         ) : (
           <ul className="divide-y rounded-xl border bg-card">

@@ -4,6 +4,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { todayISO } from "@/lib/farm";
 import { addDays } from "./gestation";
 import type { DoseRecord } from "./vaccine-doses";
 
@@ -29,9 +30,10 @@ async function readDoseRecords(since: string): Promise<(DoseRecord & { id: strin
 }
 
 /** Mesma chave-raiz das outras consultas de vacina: registrar uma vacina atualiza tudo. */
-export const doseRecordsQuery = (today: string) =>
-  queryOptions({
-    queryKey: ["vaccination_records", "doses", today],
-    queryFn: () => readDoseRecords(addDays(today, -DOSE_HISTORY_DAYS)),
-    staleTime: 30_000,
-  });
+// Sem a data do dia na chave: a cópia guardada no aparelho continua servindo no dia seguinte,
+// sem internet (com a data na chave, cada dia novo começava sem nenhuma dose).
+export const doseRecordsQuery = queryOptions({
+  queryKey: ["vaccination_records", "doses"],
+  queryFn: () => readDoseRecords(addDays(todayISO(), -DOSE_HISTORY_DAYS)),
+  staleTime: 30_000,
+});

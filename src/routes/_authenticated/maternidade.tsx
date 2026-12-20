@@ -21,6 +21,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { friendlyError } from "@/lib/errors";
 import { ACTIONS, AdoptionAction, EventAction } from "@/components/farm/LitterActions";
 import { GeneralDeathsPanel } from "@/components/farm/GeneralDeaths";
+import { LoadProblem } from "@/components/farm/LoadProblem";
+import { loadFailed, shownNumber } from "@/lib/load-state";
 import { generalSince, litterMortalityPct, missingAtWeaning, weaningGapByLitter } from "@/lib/farm/mortality";
 
 export const Route = createFileRoute("/_authenticated/maternidade")({
@@ -66,12 +68,17 @@ function Maternidade() {
 
   const shownLitters = q.trim() ? active.filter((l) => tag(l.sow_id).toLowerCase().includes(q.trim().toLowerCase())) : active;
 
+  // Sem as leitegadas, a tela diria "nenhuma leitegada" e 0 leitões. A morte no geral continua
+  // disponível: sem internet ela fica guardada e é enviada quando o sinal voltar.
+  if (loadFailed(litters, sows, events))
+    return <div className="space-y-6"><SectionTitle kicker="Central da maternidade" title="Leitegadas ativas" /><LoadProblem queries={[litters, sows, events]} what="as leitegadas" /><GeneralDeathsPanel /></div>;
+
   return (
     <div className="space-y-6">
       <SectionTitle kicker="Central da maternidade" title="Leitegadas ativas" action={<Link to="/farmacia-ai"><Button variant="outline" size="sm"><Stethoscope className="mr-2 h-4 w-4" />Tratamentos</Button></Link>} />
       <div className="grid grid-cols-2 gap-3">
-        <Stat label="Leitegadas" v={active.length} />
-        <Stat label="Leitões" v={total} tone="text-ok-glow" hint={generalOpen > 0 ? "pela conta de cada porca" : undefined} />
+        <Stat label="Leitegadas" v={shownNumber(litters.isLoading, active.length)} />
+        <Stat label="Leitões" v={shownNumber(litters.isLoading, total)} tone="text-ok-glow" hint={generalOpen > 0 ? "pela conta de cada porca" : undefined} />
       </div>
       <GeneralDeathsPanel />
 
@@ -122,7 +129,7 @@ function Maternidade() {
   );
 }
 
-function Stat({ label, v, tone = "", hint }: { label: string; v: number; tone?: string; hint?: string | undefined }) {
+function Stat({ label, v, tone = "", hint }: { label: string; v: number | string; tone?: string; hint?: string | undefined }) {
   return <div className="panel p-3"><p className="label-tech !text-[0.6rem]">{label}</p><p className={`mt-1 font-mono text-2xl ${tone}`}>{v}</p>{hint && <p className="text-[0.68rem] leading-4 text-muted-foreground">{hint}</p>}</div>;
 }
 
