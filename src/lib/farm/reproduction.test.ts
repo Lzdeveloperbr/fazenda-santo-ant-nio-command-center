@@ -35,4 +35,18 @@ describe("limites dos eventos da leitegada", () => {
     expect(litterEventError({ eventType: "pesagem", quantity: 0, live: 3, value: 0 })).toContain("maior que zero");
     expect(litterEventError({ eventType: "pesagem", quantity: 0, live: 3, value: 1.25 })).toBeNull();
   });
+
+  it("barra peso impossível de leitão (texto, zero, negativo ou peso da leitegada inteira)", () => {
+    const base = { eventType: "morte", quantity: 1, live: 5 };
+    expect(litterEventError({ ...base, weightKg: 1.2 })).toBeNull();
+    expect(litterEventError({ ...base, weightKg: null })).toBeNull();
+    expect(litterEventError({ ...base, weightKg: Number.NaN })).toContain("Peso do leitão");
+    expect(litterEventError({ ...base, weightKg: -1 })).toContain("Peso do leitão");
+    expect(litterEventError({ ...base, weightKg: 0 })).toContain("maior que zero");
+    const wean = { eventType: "desmame", quantity: 5, live: 5 };
+    expect(litterEventError({ ...wean, weightKg: 6.5 })).toBeNull();
+    expect(litterEventError({ ...wean, weightKg: 75 })).toContain("Peso médio por leitão");
+    expect(litterEventError({ eventType: "pesagem", quantity: 0, live: 5, value: 6.5 })).toBeNull();
+    expect(litterEventError({ eventType: "pesagem", quantity: 0, live: 5, value: 80 })).toContain("não da leitegada inteira");
+  });
 });

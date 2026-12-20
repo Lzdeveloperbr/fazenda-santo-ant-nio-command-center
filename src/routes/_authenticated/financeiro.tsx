@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { friendlyError } from "@/lib/errors";
+import { brMoney, parseMoneyBR } from "@/lib/numbers";
 import { loadFailed } from "@/lib/load-state";
 import { LoadProblem } from "@/components/farm/LoadProblem";
 
@@ -95,14 +96,16 @@ function EntryDialog({ source }: { source?: FinanceEntry } = {}) {
     ? <button className="no-print rounded-lg p-2 text-muted-foreground hover:bg-muted" aria-label="Duplicar lançamento"><Copy className="h-4 w-4" /></button>
     : <Button size="sm"><Plus className="mr-1 h-4 w-4" />Novo lançamento</Button>;
   return <FormDialog title={source ? "Duplicar lançamento" : "Novo lançamento"} trigger={trigger}>{(close) =>
-    <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const amount = Number(String(f.get("amount")).replace(",", "."));
+    <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const amount = parseMoneyBR(String(f.get("amount") ?? ""));
+      if (amount === null || Number.isNaN(amount)) return void toast.error("Valor inválido. Digite só o número, por exemplo 1.500,00.");
       if (!(amount > 0)) return void toast.error("Informe um valor maior que zero.");
+      if (String(f.get("status")) === "pago" && String(f.get("date")) > todayISO()) return void toast.error("Lançamento pago não pode ter data no futuro. Para conta que ainda vai ser paga ou recebida, use a situação pendente.");
       const row = { entry_type: type, category: String(f.get("cat")), description: String(f.get("desc") || "") || null, counterpart: String(f.get("who") || "") || null, amount, entry_date: String(f.get("date")), status: String(f.get("status")), due_date: String(f.get("due") || "") || null, paid_at: String(f.get("status")) === "pago" ? String(f.get("date")) : null, cost_center: String(f.get("center") || "") || null, supplier_id: String(f.get("supplier") || "") || null, document_number: String(f.get("doc") || "") || null, batch_id: String(f.get("batch") || "") || null };
       const same = possibleDuplicates(all.data ?? [], row);
       if (same.length && !window.confirm(`Já existe ${same.length} lançamento igual (mesma data, categoria, valor e contraparte). Gravar mesmo assim?`)) return;
       setBusy(true);
       const { error } = await supabase.from("finance_entries").insert(row);
-      setBusy(false); if (error) return void toast.error(friendlyError(error)); toast.success(source ? "Cópia salva como novo lançamento." : "Lançamento salvo."); qc.invalidateQueries({ queryKey: ["finance_entries"] }); close(); }}>
+      setBusy(false); if (error) return void toast.error(friendlyError(error)); toast.success(`${source ? "Cópia salva como novo lançamento" : "Lançamento salvo"}: R$ ${brMoney(amount)}.`); qc.invalidateQueries({ queryKey: ["finance_entries"] }); close(); }}>
       {source && <p className="rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">Cópia de {fmtDate(source.entry_date)}. Confira a data, o valor e a situação; documento e vencimento não são copiados. O original não muda.</p>}
       <div className="grid grid-cols-2 gap-2">{(["despesa", "receita"] as const).map((t) => <Button key={t} type="button" variant={type === t ? "default" : "outline"} onClick={() => setType(t)}>{t === "despesa" ? "Despesa" : "Receita"}</Button>)}</div>
       <div className="grid grid-cols-2 gap-3"><Field label="Categoria"><select name="cat" className={selectCls} defaultValue={draft?.category}>{[...new Set([...(draft && draft.entry_type === type ? [draft.category] : []), ...FINANCE_CATEGORIES[type]])].map((c) => <option key={c}>{c}</option>)}</select></Field><Field label="Centro de custo"><select name="center" className={selectCls} defaultValue={draft?.cost_center ?? ""}><option value="">Não classificado</option>{Object.entries(COST_CENTERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field></div>

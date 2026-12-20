@@ -25,6 +25,7 @@ import { MOVEMENT_LABEL, STOCK_CATEGORIES, stockAlerts } from "@/lib/farm/stock"
 import { usePermissions } from "@/lib/access";
 import { downloadCsv } from "@/lib/export";
 import { friendlyError } from "@/lib/errors";
+import { parseMoneyBR } from "@/lib/numbers";
 import { loadFailed } from "@/lib/load-state";
 import { LoadProblem } from "@/components/farm/LoadProblem";
 import {
@@ -446,8 +447,8 @@ function NewItem() {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             const min = num(f.get("minimum")) ?? 0;
-            if (min < 0) {
-              toast.error("Mínimo não pode ser negativo.");
+            if (!Number.isFinite(min) || min < 0) {
+              toast.error("Estoque mínimo: só o número, sem negativo (ex.: 10).");
               return;
             }
             setBusy(true);
@@ -557,6 +558,12 @@ function MovementDialog({ item }: { item: StockItem }) {
               toast.error("Data no futuro.");
               return;
             }
+            // Custo em reais do jeito brasileiro ("1.500,00"); texto ou negativo não grava.
+            const unitCost = parseMoneyBR(String(f.get("unit_cost") ?? ""));
+            if (unitCost !== null && !(unitCost >= 0)) {
+              toast.error("Custo unitário inválido. Digite só o número, por exemplo 12,50.");
+              return;
+            }
             setBusy(true);
             const { error } = await supabase
               .from("stock_movements")
@@ -565,7 +572,7 @@ function MovementDialog({ item }: { item: StockItem }) {
                 movement_type: type,
                 quantity: qty,
                 movement_date: date,
-                unit_cost: num(f.get("unit_cost")),
+                unit_cost: unitCost,
                 lot: txt(f.get("lot")),
                 expiry_date: txt(f.get("expiry_date")),
                 supplier_id: txt(f.get("supplier_id")),

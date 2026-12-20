@@ -45,6 +45,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { friendlyError } from "@/lib/errors";
+import { parseMoneyBR } from "@/lib/numbers";
 
 export const Route = createFileRoute("/_authenticated/matrizes")({
   head: () => ({
@@ -526,12 +527,10 @@ function SowEventDialog({ sow, onDone }: { sow: Sow; onDone: () => void }) {
             )
               return;
             const destination = String(f.get("destination") || "").trim() || null;
-            const saleRaw = String(f.get("sale_value") || "")
-              .trim()
-              .replace(",", ".");
-            const saleValue = saleRaw === "" ? null : Number(saleRaw);
+            // "1.500,00" ou "1.500" = mil e quinhentos reais (jeito brasileiro).
+            const saleValue = parseMoneyBR(String(f.get("sale_value") ?? ""));
             if (saleValue !== null && !(saleValue >= 0)) {
-              toast.error("Valor de venda inválido.");
+              toast.error("Valor de venda inválido. Digite só o número, por exemplo 1.500,00.");
               return;
             }
             const date = String(f.get("date"));
@@ -585,7 +584,14 @@ function SowEventDialog({ sow, onDone }: { sow: Sow; onDone: () => void }) {
             </select>
           </Field>
           <Field label="Data">
-            <Input name="date" type="date" defaultValue={todayISO()} required className="h-11" />
+            <Input
+              name="date"
+              type="date"
+              defaultValue={todayISO()}
+              max={todayISO()}
+              required
+              className="h-11"
+            />
           </Field>
           <Field
             label={
@@ -729,7 +735,14 @@ function NewBreeding({ sow, onDone }: { sow: Sow; onDone: () => void }) {
           }}
         >
           <Field label="Data da cobertura">
-            <Input name="date" type="date" required defaultValue={todayISO()} className="h-11" />
+            <Input
+              name="date"
+              type="date"
+              required
+              defaultValue={todayISO()}
+              max={todayISO()}
+              className="h-11"
+            />
           </Field>
           <Field label="Reprodutor / sêmen">
             <Input name="boar" className="h-11" />

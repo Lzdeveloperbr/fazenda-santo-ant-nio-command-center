@@ -79,7 +79,7 @@ function WeighForm({batch,onDone}:{batch:any;onDone:()=>void}){
   setBusy(false);if(error)return toast.error(friendlyError(error));toast.success("Pesagem registrada");onDone();close();
  }}>
   <p className="text-sm text-muted-foreground">Lote com {batch.current_headcount} animais. Informe o peso médio da amostra, não o peso total.</p>
-  <Field label="Data"><Input name="date" type="date" defaultValue={todayISO()} required className="h-11"/></Field>
+  <Field label="Data"><Input name="date" type="date" defaultValue={todayISO()} max={todayISO()} required className="h-11"/></Field>
   <div className="grid grid-cols-2 gap-3"><Field label="Peso médio (kg)"><Input name="weight" type="number" min="0.01" step="0.01" required className="h-11" placeholder="32.50"/></Field><Field label="Animais pesados"><Input name="sample" type="number" min="1" max={batch.current_headcount} required className="h-11"/></Field></div>
   <Field label="Observações"><Input name="notes" className="h-11" placeholder="Balança, baia ou condição dos animais"/></Field><SubmitRow busy={busy} label="Salvar pesagem"/>
  </form>}</FormDialog>;

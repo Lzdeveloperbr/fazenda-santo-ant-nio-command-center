@@ -67,7 +67,16 @@ export function EventAction({
             const f = new FormData(e.currentTarget);
             const qty = Number(f.get("qty") || 0);
             const value = a.value ? Number(f.get("value")) : null;
-            const ruleError = litterEventError({ eventType: a.type, quantity: qty, live, value });
+            // Peso do leitão morto ou peso médio do desmame (aceita vírgula); texto inválido é barrado.
+            const kgRaw = String(f.get("weight_kg") ?? "").trim();
+            const weightKg = kgRaw === "" ? null : Number(kgRaw.replace(",", "."));
+            const ruleError = litterEventError({
+              eventType: a.type,
+              quantity: qty,
+              live,
+              value,
+              weightKg,
+            });
             if (ruleError) {
               toast.error(ruleError);
               return;
@@ -190,7 +199,15 @@ export function EventAction({
           }}
         >
           <Field label="Data">
-            <Input name="date" type="date" defaultValue={todayISO()} required className="h-11" />
+            <Input
+              name="date"
+              type="date"
+              defaultValue={todayISO()}
+              min={l.farrowing_date}
+              max={todayISO()}
+              required
+              className="h-11"
+            />
           </Field>
           {a.qty && (
             <Field label={a.type === "desmame" ? "Leitões que saíram" : "Quantidade de leitões"}>
