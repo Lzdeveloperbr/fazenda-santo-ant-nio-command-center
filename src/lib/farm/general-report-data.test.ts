@@ -35,6 +35,12 @@ describe("carregamento do relatório geral", () => {
     ).rejects.toThrow("Não foi possível ler as leitegadas: sem permissão");
   });
 
+  it("sem internet, diz isso em vez do erro técnico do navegador", async () => {
+    await expect(
+      fetchPages("as matrizes", async () => ({ data: null, error: { message: "TypeError: Failed to fetch", code: "" } })),
+    ).rejects.toThrow("Não foi possível ler as matrizes: sem conexão com a internet");
+  });
+
   it("tabela que não existe no banco (módulo não instalado) conta como vazia", async () => {
     const rows = await fetchPages("os lotes", async () => ({
       data: null,

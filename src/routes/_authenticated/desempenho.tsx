@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { todayISO, fmtDate, fmtDec } from "@/lib/farm";
 import { friendlyError } from "@/lib/errors";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 
 const db = supabase as any;
 const batchesQuery = { queryKey: ["production_batches"], queryFn: async () => { const {data,error}=await db.from("production_batches").select("*").order("entry_date",{ascending:false}); if(error)throw error; return data??[]; } };
@@ -31,18 +33,21 @@ function Desempenho(){
  const weighed=new Set(rows.map((w:any)=>w.batch_id)).size;
  const summary=useMemo(()=>active.map((b:any)=>{const history=rows.filter((w:any)=>w.batch_id===b.id).sort((a:any,c:any)=>a.weigh_date.localeCompare(c.weigh_date));const last=history.at(-1),prev=history.at(-2);const days=last&&prev?Math.round((new Date(last.weigh_date+"T12:00:00").getTime()-new Date(prev.weigh_date+"T12:00:00").getTime())/86400000):0;const gmd=last&&prev&&days>0?(Number(last.average_weight_kg)-Number(prev.average_weight_kg))/days*1000:null;return {id:b.id,name:b.name,phase:PHASES[b.phase]??b.phase,headcount:b.current_headcount,last:last?Number(last.average_weight_kg):null,date:last?.weigh_date??null,sample:last?.sample_size??null,gmd};}),[active,rows]);
  const exportCsv=()=>{const header=["Lote","Fase","Animais","Peso medio kg","GMD g dia","Data ultima pesagem","Tamanho amostra"];const data=summary.map((r:any)=>[r.name,r.phase,r.headcount,r.last??"",r.gmd===null?"":Math.round(r.gmd),r.date??"",r.sample??""]);const csv=[header,...data].map(row=>row.map((value:unknown)=>{const v=String(value);const safe=["=","+","-","@"].some(prefix=>v.startsWith(prefix))||v.charCodeAt(0)===9||v.charCodeAt(0)===13?"'"+v:v;return '"'+safe.replace(/"/g,'""')+'"';}).join(";")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.download="desempenho-lotes.csv";a.click();URL.revokeObjectURL(a.href);};
+ // Sem os lotes e as pesagens, nada de zeros: aviso com "Tentar de novo".
+ if(loadFailed(batches,weights,feed))return <div className="space-y-6"><SectionTitle kicker="Indicadores zootécnicos" title="Desempenho e pesagens"/><LoadProblem queries={[batches,weights,feed]} what="as pesagens dos lotes"/></div>;
+ const wait=batches.isLoading||weights.isLoading;
  return <div className="space-y-6">
   <SectionTitle kicker="Indicadores zootécnicos" title="Desempenho e pesagens" action={<Button variant="outline" className="h-10" onClick={exportCsv} disabled={!summary.length}><Download className="mr-2 h-4 w-4"/>Exportar CSV</Button>}/>
   <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-   <Stat label="Lotes ativos" value={active.length} icon={<Activity className="h-4 w-4"/>}/>
-   <Stat label="Lotes com pesagem" value={weighed} icon={<Scale className="h-4 w-4"/>}/>
-   <Stat label="Pesagens registradas" value={rows.length} icon={<TrendingUp className="h-4 w-4"/>}/>
+   <Stat label="Lotes ativos" value={wait?"…":active.length} icon={<Activity className="h-4 w-4"/>}/>
+   <Stat label="Lotes com pesagem" value={wait?"…":weighed} icon={<Scale className="h-4 w-4"/>}/>
+   <Stat label="Pesagens registradas" value={wait?"…":rows.length} icon={<TrendingUp className="h-4 w-4"/>}/>
   </div>
   {summary.length>0&&<section className="farm-surface overflow-hidden">
    <div className="flex items-center gap-2 border-b border-border px-4 py-3"><Table2 className="h-4 w-4 text-muted-foreground"/><div><h2 className="text-sm font-semibold">Comparativo dos lotes ativos</h2><p className="text-xs text-muted-foreground">Última pesagem disponível por lote</p></div></div>
    <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3 font-medium">Lote / fase</th><th className="px-3 py-3 font-medium">Animais</th><th className="px-3 py-3 font-medium">Peso médio</th><th className="px-3 py-3 font-medium">GMD</th><th className="px-3 py-3 font-medium">Data</th><th className="px-3 py-3 font-medium">Amostra</th></tr></thead><tbody className="divide-y divide-border">{summary.map((r:any)=><tr key={r.id}><td className="px-4 py-3"><strong>{r.name}</strong><p className="text-xs text-muted-foreground">{r.phase}</p></td><td className="px-3 py-3 font-mono">{r.headcount}</td><td className="px-3 py-3 font-mono">{r.last===null?"—":fmtDec(r.last, 2)+" kg"}</td><td className="px-3 py-3 font-mono">{r.gmd===null?"—":Math.round(r.gmd)+" g/dia"}</td><td className="px-3 py-3 font-mono text-xs">{fmtDate(r.date)}</td><td className="px-3 py-3 font-mono">{r.sample??"—"}</td></tr>)}</tbody></table></div>
   </section>}
-  {(batches.isError||weights.isError||feed.isError)&&<p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">Falha ao carregar dados. Verifique a conexão e a migração de pesagens.</p>}
+  {[batches,weights,feed].some(q=>q.isError&&q.data===undefined)&&<p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">Falha ao carregar dados. Verifique a conexão e a migração de pesagens.</p>}
   {(batches.isLoading||weights.isLoading||feed.isLoading)?<p className="label-tech">Carregando desempenho…</p>:active.length===0?<Empty>Cadastre um lote ativo em “Lotes por fase” para iniciar o acompanhamento.</Empty>:
    <div className="grid gap-4 xl:grid-cols-2">{active.map((b:any)=>{
     const history=rows.filter((w:any)=>w.batch_id===b.id).sort((a:any,c:any)=>a.weigh_date.localeCompare(c.weigh_date));
@@ -64,7 +69,7 @@ function Desempenho(){
    })}</div>}
  </div>;
 }
-function Stat({label,value,icon}:{label:string;value:number;icon:ReactNode}){return <div className="farm-surface p-4"><div className="flex items-center justify-between text-muted-foreground"><p className="label-tech">{label}</p>{icon}</div><p className="mt-2 font-mono text-3xl">{value}</p></div>;}
+function Stat({label,value,icon}:{label:string;value:number|string;icon:ReactNode}){return <div className="farm-surface p-4"><div className="flex items-center justify-between text-muted-foreground"><p className="label-tech">{label}</p>{icon}</div><p className="mt-2 font-mono text-3xl">{value}</p></div>;}
 function WeighForm({batch,onDone}:{batch:any;onDone:()=>void}){
  const [busy,setBusy]=useState(false);
  return <FormDialog title={"Registrar pesagem · "+batch.name} trigger={<Button size="sm" className="h-9"><Plus className="mr-1 h-4 w-4"/>Pesagem</Button>}>{close=><form className="space-y-4" onSubmit={async (e):Promise<any>=>{

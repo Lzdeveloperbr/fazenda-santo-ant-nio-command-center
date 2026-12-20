@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { breedingsQuery, litterEventsQuery, littersQuery, pigletDeathsQuery, sowsQuery, tasksQuery, addDaysISO, fmtDate, fmtDec, todayISO } from "@/lib/farm";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import { litterLosses } from "@/lib/farm/mortality";
 import { isActiveSowStatus } from "@/lib/farm/reproduction";
 import { deathsByMonth, litterMortality, sowProductivity, weaningForecast } from "@/lib/farm/insights";
@@ -54,6 +56,8 @@ function Inteligencia() {
   const litterRows = (litters.data ?? []).map((l) => ({ l, mort: litterMortality(l) })).sort((a, b) => sort === "vivos" ? b.l.born_alive - a.l.born_alive : (b.mort ?? -1) - (a.mort ?? -1));
   const culling = (sows.data ?? []).filter((s) => isActiveSowStatus(s.status)).map((s) => ({ s, p: sowProductivity(s.id, litters.data ?? []) })).filter((x) => x.p).sort((a, b) => a.p!.mediaVivos - b.p!.mediaVivos);
   const loading = [sows, breedings, litters, events, tasks].some((q) => q.isLoading);
+  // Sem os registros, a central diria "Nada atrasado" e "Nenhum parto previsto".
+  if (loadFailed(sows, breedings, litters, events, tasks, general)) return <div className="space-y-6"><SectionTitle kicker="Inteligência operacional" title="Central de pendências e previsões" /><LoadProblem queries={[sows, breedings, litters, events, tasks, general]} what="os registros da granja" /></div>;
   if (loading) return <div className="panel p-8 text-center text-sm text-muted-foreground">Analisando os registros…</div>;
 
   return (

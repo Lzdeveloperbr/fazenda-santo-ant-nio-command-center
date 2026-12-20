@@ -31,6 +31,8 @@ import {
   tasksQuery,
   todayISO,
 } from "@/lib/farm";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import { farmSettingsQuery, DEFAULT_FARM_SETTINGS } from "@/lib/farm/farm-settings";
 import { stockAlerts } from "@/lib/farm/stock";
 import {
@@ -113,6 +115,24 @@ function Assistente() {
   // Mortes lançadas no geral (sem porca); sem a tabela no banco, as respostas seguem só com as da porca.
   const general = useQuery(pigletDeathsQuery);
   const loading = [sows, breedings, litters, events, tasks].some((q) => q.isLoading);
+  // Sem algum dado (internet fraca e sem cópia), as respostas sairiam com números errados.
+  const essential = [
+    sows,
+    breedings,
+    litters,
+    events,
+    tasks,
+    piglets,
+    settings,
+    feed,
+    items,
+    moves,
+    feeds,
+    lots,
+    meds,
+    general,
+  ];
+  const failed = loadFailed(...essential);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -249,7 +269,9 @@ function Assistente() {
         .
       </p>
 
-      {loading ? (
+      {failed ? (
+        <LoadProblem queries={essential} what="os dados da granja" />
+      ) : loading ? (
         <p className="text-sm text-muted-foreground">Carregando os dados da granja…</p>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[1fr_380px]">

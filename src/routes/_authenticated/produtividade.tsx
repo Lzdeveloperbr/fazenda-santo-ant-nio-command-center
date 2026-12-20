@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { todayISO } from "@/lib/farm";
+import { friendlyError } from "@/lib/errors";
 import { DEFAULT_FARM_SETTINGS, farmSettingsQuery } from "@/lib/farm/farm-settings";
 import {
   brDate,
@@ -164,7 +165,9 @@ function Produtividade() {
           <p className="font-semibold text-destructive">
             Não foi possível calcular a produtividade.
           </p>
-          <p className="text-sm text-muted-foreground">{(data.error ?? settings.error)?.message}</p>
+          <p className="text-sm text-muted-foreground">
+            {friendlyError(data.error ?? settings.error, "Confira a internet e tente de novo.")}
+          </p>
           <Button
             variant="outline"
             onClick={() => {

@@ -6,6 +6,8 @@ import { SectionTitle, Empty } from "@/components/farm/Kpi";
 import { Button } from "@/components/ui/button";
 import { sowsQuery, breedingsQuery, littersQuery, tasksQuery, inventoryQuery, todayISO, addDaysISO, fmtDate,  } from "@/lib/farm";
 import { isActiveSowStatus } from "@/lib/farm/reproduction";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 
 type Severity = "alta" | "media" | "informativa";
 type AuditRoute = "/mutirao" | "/matrizes" | "/maternidade" | "/inteligencia" | "/tarefas";
@@ -33,6 +35,9 @@ function Auditoria() {
   const today = todayISO();
   const staleBefore = addDaysISO(today, -30);
   const loading = [sowsQ, breedingsQ, littersQ, tasksQ, checksQ].some((q) => q.isLoading);
+  // Sem dados (internet fraca e sem cópia): aviso no lugar de zeros e "nenhuma pendência".
+  const blocked = loadFailed(sowsQ, breedingsQ, littersQ, tasksQ, checksQ);
+  // Com a cópia do aparelho, só avisa se a atualização falhou.
   const failed = [sowsQ, breedingsQ, littersQ, tasksQ, checksQ].some((q) => q.isError);
 
   const audit = useMemo(() => {
@@ -133,6 +138,7 @@ function Auditoria() {
     URL.revokeObjectURL(anchor.href);
   }
 
+  if (blocked) return <div className="space-y-6"><SectionTitle kicker="Preparação para lançamento" title="Auditoria e qualidade dos dados" /><LoadProblem queries={[sowsQ, breedingsQ, littersQ, tasksQ, checksQ]} what="os registros para a auditoria" /></div>;
   if (loading) return <div className="panel p-8 text-center text-sm text-muted-foreground">Conferindo a consistência dos registros…</div>;
 
   return <div className="space-y-6">

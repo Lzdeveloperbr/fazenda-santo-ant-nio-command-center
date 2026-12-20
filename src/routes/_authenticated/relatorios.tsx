@@ -16,6 +16,7 @@ import { usePermissions } from "@/lib/access";
 import { toast } from "sonner";
 import { download, downloadCsv, downloadXlsx, isExportReady, slug } from "@/lib/export";
 import { tablePdf } from "@/lib/pdf";
+import { friendlyError } from "@/lib/errors";
 
 export const Route = createFileRoute("/_authenticated/relatorios")({
   head: () => ({
@@ -358,7 +359,7 @@ function Relatorios() {
               </p>
             </header>
             {failed ? (
-              <Empty>Não foi possível carregar os dados: {failed.message}</Empty>
+              <Empty>Não foi possível carregar os dados: {friendlyError(failed)}</Empty>
             ) : !table ? (
               <p className="text-sm text-muted-foreground">Carregando registros…</p>
             ) : (

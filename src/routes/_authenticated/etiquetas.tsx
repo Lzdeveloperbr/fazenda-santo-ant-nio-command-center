@@ -8,6 +8,8 @@ import { Field, selectCls } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { pensQuery, sowsQuery } from "@/lib/farm";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 
 export const Route = createFileRoute("/_authenticated/etiquetas")({
   head: () => ({
@@ -72,7 +74,8 @@ function Etiquetas() {
     };
   }, [labels]);
 
-  const loading = kind === "baias" ? pens.isLoading : sows.isLoading;
+  const source = kind === "baias" ? pens : sows;
+  const loading = source.isLoading;
   return (
     <div className="space-y-6">
       <div className="no-print space-y-4">
@@ -105,10 +108,18 @@ function Etiquetas() {
           </Button>
         </div>
       </div>
-      {loading ? (
+      {loadFailed(source) ? (
+        <LoadProblem queries={[source]} what={kind === "baias" ? "as baias" : "as matrizes"} />
+      ) : loading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : !labels.length ? (
-        <Empty>{kind === "baias" ? "Nenhuma baia cadastrada." : "Nenhuma matriz ativa."}</Empty>
+        <Empty>
+          {filter.trim()
+            ? "Nada com esse filtro."
+            : kind === "baias"
+              ? "Nenhuma baia cadastrada."
+              : "Nenhuma matriz ativa."}
+        </Empty>
       ) : (
         <div className="print-area grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {labels.map((l) => (

@@ -19,6 +19,8 @@ import {
   isRole,
 } from "@/lib/access";
 import { addDaysISO, todayISO } from "@/lib/farm";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 
 export const Route = createFileRoute("/_authenticated/historico")({
   head: () => ({
@@ -188,10 +190,10 @@ function Historico() {
         </label>
       </div>
 
-      {logs.isLoading ? (
+      {loadFailed(logs) ? (
+        <LoadProblem queries={[logs]} what="o histórico" />
+      ) : logs.isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
-      ) : logs.isError ? (
-        <Empty>Não foi possível carregar o histórico: {(logs.error as Error).message}</Empty>
       ) : rows.length === 0 ? (
         <Empty>Nenhuma alteração registrada com estes filtros.</Empty>
       ) : (

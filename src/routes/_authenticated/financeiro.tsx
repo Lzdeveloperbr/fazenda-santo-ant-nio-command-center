@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { friendlyError } from "@/lib/errors";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 
 export const Route = createFileRoute("/_authenticated/financeiro")({
   head: () => ({ meta: [
@@ -43,6 +45,9 @@ function MonthReport() {
   const maxCat = Math.max(1, ...byCat.map((c) => c[1]));
   const [y, mm] = month.split("-");
 
+  // Sem os lançamentos, nada de R$ 0,00: aviso com "Tentar de novo". Também evita o vaivém em que o
+  // botão de novo lançamento (que lê a mesma lista) tentava de novo e a tela voltava a "Carregando".
+  if (loadFailed(entries, litters, events, general)) return <div className="space-y-5"><SectionTitle kicker="Administração" title="Financeiro" /><LoadProblem queries={[entries, litters, events, general]} what="o financeiro" /></div>;
   if (entries.isLoading) return <div className="panel p-8 text-center text-sm text-muted-foreground">Carregando o financeiro…</div>;
   return (
     <div className="fin-report space-y-5">

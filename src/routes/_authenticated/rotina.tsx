@@ -19,6 +19,8 @@ import {
   todayISO,
   type IssueReport,
 } from "@/lib/farm";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import { AUDIT_TABLE_LABEL, usePermissions } from "@/lib/access";
 import {
   currentShift,
@@ -193,7 +195,9 @@ function Handovers() {
           </FormDialog>
         )}
       </div>
-      {list.isLoading ? (
+      {loadFailed(list) ? (
+        <LoadProblem queries={[list]} what="as passagens de turno" />
+      ) : list.isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : !list.data?.length ? (
         <Empty>Nenhuma passagem de turno registrada.</Empty>
@@ -352,7 +356,9 @@ function Issues() {
           )}
         </FormDialog>
       </div>
-      {list.isLoading ? (
+      {loadFailed(list) ? (
+        <LoadProblem queries={[list]} what="os relatos de problemas" />
+      ) : list.isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : !rows.length ? (
         <Empty>Nenhum relato nesta lista.</Empty>
@@ -423,10 +429,10 @@ function Activity() {
           não a qualidade do trabalho.
         </p>
       </div>
-      {q.isLoading ? (
+      {loadFailed(q) ? (
+        <LoadProblem queries={[q]} what="o histórico do dia" />
+      ) : q.isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
-      ) : q.isError ? (
-        <Empty>Não foi possível ler o histórico.</Empty>
       ) : !summary.length ? (
         <Empty>Nenhum registro em {fmtDate(day)}.</Empty>
       ) : (

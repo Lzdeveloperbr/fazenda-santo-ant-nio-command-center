@@ -20,6 +20,8 @@ import {
   tasksQuery,
   todayISO,
 } from "@/lib/farm";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import { isEmptyDay, summarizeDay } from "@/lib/farm/daily-summary";
 
 export const Route = createFileRoute("/_authenticated/resumo-do-dia")({
@@ -124,7 +126,13 @@ function ResumoDoDia() {
           </Button>
         </div>
       </div>
-      {loading ? (
+      {loadFailed(sows, breedings, litters, events, sowEvents, diagnoses, tasks, general) ? (
+        // Sem os registros, o resumo diria "Nenhum manejo registrado neste dia" com tudo zerado.
+        <LoadProblem
+          queries={[sows, breedings, litters, events, sowEvents, diagnoses, tasks, general]}
+          what="os registros do dia"
+        />
+      ) : loading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : (
         <div className="print-area space-y-4">

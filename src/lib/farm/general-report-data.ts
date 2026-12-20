@@ -10,6 +10,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { isNetworkError } from "@/lib/errors";
 import { addDays } from "./gestation";
 import { comparisonPeriods } from "./zootech";
 import { fromMonitoring, GENERAL_DEATH_RECORD } from "./mortality";
@@ -70,7 +71,11 @@ export async function fetchPages<T>(
     const { data, error } = await page(start, start + pageSize - 1);
     if (error) {
       if (isMissingTable(error)) return [];
-      throw new Error(`Não foi possível ler ${label}: ${error.message}`);
+      // "TypeError: Failed to fetch" não diz nada para quem está na granja.
+      const why = isNetworkError(error)
+        ? "sem conexão com a internet. Confira o sinal e tente de novo"
+        : error.message;
+      throw new Error(`Não foi possível ler ${label}: ${why}`);
     }
     const rows = (Array.isArray(data) ? data : []) as T[];
     out.push(...rows);

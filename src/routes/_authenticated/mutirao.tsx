@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ClipboardCheck, ShieldCheck, HelpCircle } from "lucide-react";
 import { inventoryQuery, sowsQuery, fmtDate, todayISO, type Sow } from "@/lib/farm";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import { isActiveSowStatus } from "@/lib/farm/reproduction";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
@@ -36,6 +38,9 @@ function Mutirao() {
   const unknown = active.filter((s) => { const c = latest.get(s.id); return c && (c.observed_status === "desconhecida" || c.confidence === "nao_confirmada"); }).length;
   const list = active.filter((s) => only === "todas" ? true : only === "faltam" ? !latest.has(s.id) : (() => { const c = latest.get(s.id); return !!c && (c.observed_status === "desconhecida" || c.confidence === "nao_confirmada"); })());
 
+  // Sem as matrizes (internet fraca e sem cópia), a tela diria "Nenhuma matriz ativa
+  // cadastrada" e levaria a cadastrar de novo.
+  if (loadFailed(sows, checks)) return <div className="space-y-5"><SectionTitle kicker="Organização" title="Mutirão de Organização" /><LoadProblem queries={[sows, checks]} what="as matrizes do mutirão" /></div>;
   if (sows.isLoading || checks.isLoading) return <div className="panel p-8 text-center text-sm text-muted-foreground">Carregando o mutirão…</div>;
   return (
     <div className="space-y-5">

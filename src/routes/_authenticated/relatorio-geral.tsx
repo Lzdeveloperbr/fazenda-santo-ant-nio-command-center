@@ -23,6 +23,7 @@ import {
   generalReportDataQuery,
   generalReportFinanceQuery,
 } from "@/lib/farm/general-report-data";
+import { friendlyError } from "@/lib/errors";
 import { reportFileName, reportToSheets } from "@/lib/farm/general-report-export";
 import { buildXlsxBook, download, isExportReady } from "@/lib/export";
 import { shareOrDownload } from "@/lib/pdf";
@@ -323,7 +324,8 @@ function RelatorioGeral() {
         <div role="alert" className="no-print panel space-y-3 p-5">
           <p className="font-semibold text-destructive">Não foi possível montar o relatório.</p>
           <p className="text-sm text-muted-foreground">
-            {failed.message}. Nenhum arquivo foi gerado, para não sair um relatório incompleto.
+            {friendlyError(failed).replace(/\.$/, "")}. Nenhum arquivo foi gerado, para não sair
+            um relatório incompleto.
           </p>
           <Button
             variant="outline"

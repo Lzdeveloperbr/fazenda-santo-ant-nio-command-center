@@ -25,6 +25,8 @@ import { MOVEMENT_LABEL, STOCK_CATEGORIES, stockAlerts } from "@/lib/farm/stock"
 import { usePermissions } from "@/lib/access";
 import { downloadCsv } from "@/lib/export";
 import { friendlyError } from "@/lib/errors";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import {
   cleanDocument,
   cnpjNotes,
@@ -107,6 +109,17 @@ function Almoxarifado() {
   const itemById = new Map((items.data ?? []).map((i) => [i.id, i]));
   const supplierName = new Map((suppliers.data ?? []).map((s) => [s.id, s.name]));
   const shown = (items.data ?? []).filter((i) => !cat || i.category === cat);
+  const essential = [items, movements, feeds, lots, meds];
+  const waiting = essential.some((q) => q.isLoading);
+
+  // Sem os dados, "Nenhum alerta" e "Nenhum material cadastrado" levariam a cadastrar tudo de novo.
+  if (loadFailed(...essential))
+    return (
+      <div className="space-y-6">
+        <SectionTitle kicker="Manejo e saúde" title="Estoque geral" />
+        <LoadProblem queries={essential} what="o estoque geral" />
+      </div>
+    );
 
   return (
     <div className="space-y-6">
@@ -126,14 +139,16 @@ function Almoxarifado() {
       </p>
       <Tabs defaultValue="alertas">
         <TabsList className="flex h-auto flex-wrap">
-          <TabsTrigger value="alertas">Alertas ({alerts.length})</TabsTrigger>
+          <TabsTrigger value="alertas">Alertas ({waiting ? "…" : alerts.length})</TabsTrigger>
           <TabsTrigger value="itens">Materiais</TabsTrigger>
           <TabsTrigger value="movimentos">Movimentações</TabsTrigger>
           <TabsTrigger value="fornecedores">Fornecedores</TabsTrigger>
         </TabsList>
 
         <TabsContent value="alertas">
-          {alerts.length === 0 ? (
+          {waiting ? (
+            <p className="text-sm text-muted-foreground">Carregando…</p>
+          ) : alerts.length === 0 ? (
             <Empty>Nenhum alerta de estoque, validade ou inventário.</Empty>
           ) : (
             <ul className="grid gap-2 md:grid-cols-2">

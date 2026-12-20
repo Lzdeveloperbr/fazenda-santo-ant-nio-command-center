@@ -18,6 +18,8 @@ import {
 } from "@/lib/farm";
 import { isActiveSowStatus } from "@/lib/farm/reproduction";
 import { buildSowCard, type SowCard } from "@/lib/farm/sow-card";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 
 export const Route = createFileRoute("/_authenticated/cartoes-matriz")({
   head: () => ({
@@ -112,7 +114,9 @@ function CartoesMatriz() {
           </div>
         )}
       </div>
-      {loading ? (
+      {loadFailed(sows, breedings, litters, vaccs) ? (
+        <LoadProblem queries={[sows, breedings, litters, vaccs]} what="as fichas das porcas" />
+      ) : loading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : !cards.length ? (
         <Empty>Nenhuma porca ativa com esse filtro.</Empty>

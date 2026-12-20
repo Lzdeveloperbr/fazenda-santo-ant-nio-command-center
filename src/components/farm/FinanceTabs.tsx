@@ -18,6 +18,8 @@ import { Field, FormDialog, SubmitRow, selectCls } from "@/components/farm/FormD
 import { CountBars, PeriodFilter, usePeriod } from "@/components/farm/PeriodFilter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import { financeQuery, fmtDate, suppliersQuery, todayISO, type FinanceEntry } from "@/lib/farm";
 import {
   cashFlow,
@@ -203,6 +205,7 @@ function OpenList({ title, items }: { title: string; items: OpenItem[] }) {
 export function OpenAccountsTab() {
   const entries = useQuery(financeQuery);
   const today = todayISO();
+  if (loadFailed(entries)) return <LoadProblem queries={[entries]} what="as contas" />;
   if (entries.isLoading) return <p className="text-sm text-muted-foreground">Carregando…</p>;
   const E = entries.data ?? [];
   return (
@@ -217,6 +220,9 @@ export function CashFlowTab() {
   const entries = useQuery(financeQuery);
   const today = todayISO();
   const flow = useMemo(() => cashFlow(entries.data ?? [], lastMonths(today, 12, 3)), [entries.data, today]);
+  // Sem os lançamentos, o fluxo de caixa mostraria zeros em todos os meses.
+  if (loadFailed(entries)) return <LoadProblem queries={[entries]} what="o fluxo de caixa" />;
+  if (entries.isLoading) return <p className="text-sm text-muted-foreground">Carregando…</p>;
   const rows = flow.map((m) => ({
     mes: `${m.month.slice(5)}/${m.month.slice(2, 4)}`,
     "Entradas pagas": m.realizedIn,
@@ -309,6 +315,8 @@ export function CostsTab() {
   const batches = useQuery(batchesQuery);
   const p = usePeriod("90d");
   const { from, to } = p.period;
+  if (loadFailed(entries, batches)) return <LoadProblem queries={[entries, batches]} what="os custos" />;
+  if (entries.isLoading) return <p className="text-sm text-muted-foreground">Carregando…</p>;
   const E: FinanceEntry[] = entries.data ?? [];
   const byCenter = paidExpensesBy(
     E,
