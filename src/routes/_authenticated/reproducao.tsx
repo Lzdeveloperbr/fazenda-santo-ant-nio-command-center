@@ -10,6 +10,7 @@ import {
   QuickHeatCheck,
   QuickMaternityMove,
 } from "@/components/farm/QuickCycleActions";
+import { useCycleSelect, useSowSelect } from "@/components/farm/usePendingCycles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePermissions } from "@/lib/access";
@@ -42,8 +43,9 @@ function Reproducao() {
   const today = todayISO();
   const perms = usePermissions();
   const canWrite = perms ? perms.canWrite : false;
-  const sows = useQuery(sowsQuery);
-  const cycles = useQuery(breedingsQuery);
+  // Com o que foi lançado sem internet: a porca já muda de etapa.
+  const sows = useQuery({ ...sowsQuery, select: useSowSelect() });
+  const cycles = useQuery({ ...breedingsQuery, select: useCycleSelect() });
   const litters = useQuery(littersQuery);
   const pens = useQuery({ ...pensQuery, retry: false });
   const settings = useQuery({ ...farmSettingsQuery, retry: false });

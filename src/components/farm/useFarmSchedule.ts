@@ -19,6 +19,7 @@ import {
   usePigletSelect,
   useVaccineSelect,
 } from "@/components/farm/usePendingHealth";
+import { useCycleSelect, useSowSelect } from "@/components/farm/usePendingCycles";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { autoSchedule, isMaternityPen } from "@/lib/farm/auto-schedule";
 import { suisengSchedule } from "@/lib/farm/suiseng";
@@ -32,8 +33,9 @@ import { loadFailed } from "@/lib/load-state";
  */
 export function useFarmSchedule() {
   const today = todayISO();
-  const sows = useQuery(sowsQuery);
-  const cycles = useQuery(breedingsQuery);
+  // Diagnóstico, cio e troca de baia registrados sem internet já contam.
+  const sows = useQuery({ ...sowsQuery, select: useSowSelect() });
+  const cycles = useQuery({ ...breedingsQuery, select: useCycleSelect() });
   const litters = useQuery(littersQuery);
   const protos = useQuery({ ...healthProtocolsQuery, retry: false });
   // Com o que ainda está só no aparelho: o que foi feito sem internet sai de "a fazer".

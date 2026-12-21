@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   addPending,
+  applyPendingCycles,
   applyPendingUpdates,
   asVaccine,
   hasUnmarked,
+  pendingCycleOps,
   pendingRows,
   pigletMark,
 } from "./pending";
@@ -63,5 +65,75 @@ describe("o que ainda está só no aparelho", () => {
     expect(hasUnmarked(pigs, mark)).toBe(true);
     expect(hasUnmarked(applyPendingUpdates(pigs, [queued]), mark)).toBe(false);
     expect(hasUnmarked(undefined, mark)).toBe(true);
+  });
+});
+
+describe("ciclos com o que foi lançado sem internet", () => {
+  const cycle = (id: string, sow: string, date: string) => ({
+    id,
+    sow_id: sow,
+    breeding_date: date,
+    cycle_status: "ativo",
+    pregnancy_check: "pendente",
+    heat_check: "pendente",
+  });
+  const cycles = [cycle("novo", "s1", "2026-02-10"), cycle("velho", "s1", "2026-01-01")];
+  const diag = (result: string, breeding = "velho") =>
+    op({
+      table: "pregnancy_diagnoses",
+      payload: {
+        id: "d",
+        breeding_id: breeding,
+        sow_id: "s1",
+        diagnosis_date: "2026-02-01",
+        result,
+      },
+    });
+  const heat = (date: string, status: QueuedOp["status"] = "pendente") =>
+    op({
+      table: "sow_events",
+      status,
+      payload: { id: "h", sow_id: "s1", event_type: "retorno_cio", event_date: date },
+    });
+
+  it("diagnóstico muda só o ciclo indicado, como no banco", () => {
+    expect(applyPendingCycles(cycles, [diag("positivo")])[1]).toMatchObject({
+      pregnancy_check: "positivo",
+      cycle_status: "ativo",
+    });
+    expect(applyPendingCycles(cycles, [diag("negativo")])[1]).toMatchObject({
+      cycle_status: "negativo",
+      closed_at: "2026-02-01",
+    });
+    expect(applyPendingCycles(cycles, [diag("positivo")])[0]).toBe(cycles[0]);
+  });
+
+  it("retorno ao cio fecha a cobertura mais recente, nunca uma feita depois do cio", () => {
+    const [novo, velho] = applyPendingCycles(cycles, [heat("2026-03-02")]);
+    expect(novo).toMatchObject({ cycle_status: "retorno", heat_check: "apresentou" });
+    expect(velho!.cycle_status).toBe("ativo");
+    // Cio visto em 20/01; a cobertura de 10/02 veio depois e continua ativa.
+    expect(applyPendingCycles(cycles, [heat("2026-01-20")])[0]!.cycle_status).toBe("ativo");
+    expect(applyPendingCycles(cycles, [heat("2026-03-02", "erro")])[0]!.cycle_status).toBe("ativo");
+  });
+
+  it("não voltou ao cio só vale se o ciclo ainda estiver pendente", () => {
+    const update = op({
+      id: "velho",
+      kind: "update",
+      table: "breedings",
+      payload: { heat_check: "nao_apresentou" },
+      onlyIf: { heat_check: "pendente", cycle_status: "ativo" },
+    });
+    expect(applyPendingCycles(cycles, [update])[1]!.heat_check).toBe("nao_apresentou");
+    expect(
+      applyPendingCycles([{ ...cycles[1]!, heat_check: "apresentou" }], [update])[0]!.heat_check,
+    ).toBe("apresentou");
+  });
+
+  it("sabe o que falta enviar de uma porca antes de cobrir de novo", () => {
+    const ops = [heat("2026-03-02"), diag("positivo"), heat("2026-03-02", "enviado")];
+    expect(pendingCycleOps(ops, "s1")).toHaveLength(2);
+    expect(pendingCycleOps(ops, "s2")).toHaveLength(0);
   });
 });

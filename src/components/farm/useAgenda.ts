@@ -18,6 +18,7 @@ import {
   type VaccineScheduleRecord,
 } from "@/lib/farm";
 import { useMedicationSelect, useVaccineSelect } from "@/components/farm/usePendingHealth";
+import { useCycleSelect } from "@/components/farm/usePendingCycles";
 import { farmSettingsQuery, DEFAULT_FARM_SETTINGS } from "@/lib/farm/farm-settings";
 import { buildAgenda } from "@/lib/farm/agenda";
 import { loadFailed } from "@/lib/load-state";
@@ -29,7 +30,7 @@ const allMedications = (rows: MedicationScheduleRecord[]) => rows;
 export function useAgenda(from: string, to: string, today: string, enabled = true) {
   const o = { enabled };
   const sows = useQuery({ ...allSowsQuery, ...o }),
-    breedings = useQuery({ ...breedingsQuery, ...o }),
+    breedings = useQuery({ ...breedingsQuery, select: useCycleSelect(), ...o }),
     litters = useQuery({ ...littersQuery, ...o });
   const tasks = useQuery({ ...tasksQuery, ...o }),
     finance = useQuery({ ...financeQuery, ...o }),

@@ -46,6 +46,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { friendlyError } from "@/lib/errors";
 import { parseMoneyBR } from "@/lib/numbers";
+import { useSendBeforeBreeding, WAITING_SOW } from "@/components/farm/usePendingCycles";
 
 export const Route = createFileRoute("/_authenticated/matrizes")({
   head: () => ({
@@ -702,6 +703,7 @@ function NewSow({ onDone }: { onDone: () => void }) {
 
 function NewBreeding({ sow, onDone }: { sow: Sow; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
+  const sendFirst = useSendBeforeBreeding();
   return (
     <FormDialog
       title={`Cobertura · ${sow.ear_tag}`}
@@ -718,6 +720,11 @@ function NewBreeding({ sow, onDone }: { sow: Sow; onDone: () => void }) {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             setBusy(true);
+            if (!(await sendFirst(sow.id))) {
+              setBusy(false);
+              toast.error(WAITING_SOW);
+              return;
+            }
             const { error } = await supabase.from("breedings").insert({
               sow_id: sow.id,
               breeding_date: String(f.get("date")),

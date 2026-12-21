@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
+import { LoadProblem } from "@/components/farm/LoadProblem";
+import { loadFailed } from "@/lib/load-state";
 import { Field, FormDialog, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -171,6 +173,8 @@ function MapaVacinas() {
     recs.isLoading ||
     breedings.isLoading ||
     litters.isLoading;
+  // Sem os dados (e sem cópia), nada de "nenhuma matriz".
+  const reads = [sows, protos, recs, breedings, litters];
   const toggle = (id: string) =>
     setSelected((s) => {
       const n = new Set(s);
@@ -249,12 +253,20 @@ function MapaVacinas() {
         </TabsList>
         {perms?.canWrite && (
           <TabsContent value="pesagem" className="mt-4">
-            <BatchWeighing sows={activeSows} />
+            {loadFailed(sows) ? (
+              <LoadProblem queries={[sows]} what="as matrizes" />
+            ) : (
+              <BatchWeighing sows={activeSows} />
+            )}
           </TabsContent>
         )}
         {perms?.canWrite && (
           <TabsContent value="cadastro" className="mt-4">
-            <CompleteRecords sows={activeSows} />
+            {loadFailed(sows) ? (
+              <LoadProblem queries={[sows]} what="as matrizes" />
+            ) : (
+              <CompleteRecords sows={activeSows} />
+            )}
           </TabsContent>
         )}
         <TabsContent value="doses" className="mt-4">
@@ -265,7 +277,9 @@ function MapaVacinas() {
         </TabsContent>
         <TabsContent value="vacinas" className="mt-4 space-y-5">
           <SuisengSchedule />
-          {loading ? (
+          {loadFailed(...reads) ? (
+            <LoadProblem queries={reads} what="o mapa das matrizes" />
+          ) : loading ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
           ) : !rows.length ? (
             <Empty>

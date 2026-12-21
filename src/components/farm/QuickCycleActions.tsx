@@ -4,10 +4,11 @@ import { toast } from "sonner";
 import { Eye, MoveRight, Stethoscope } from "lucide-react";
 import { Field, FormDialog, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
-import { friendlyError } from "@/lib/errors";
+import { OUTCOME_MESSAGE, useOfflineSave } from "@/components/farm/OfflineSync";
+import { useSowSelect } from "@/components/farm/usePendingCycles";
 import { fmtDate, pensQuery, sowsQuery, todayISO } from "@/lib/farm";
 import { isMaternityPen } from "@/lib/farm/auto-schedule";
+import type { SaveOutcome } from "@/lib/offline/queue";
 
 const RESULTS = [
   ["positivo", "Prenha (positivo)"],
@@ -20,6 +21,14 @@ const METHODS = [
   ["veterinario", "Avaliação veterinária"],
   ["outro", "Outro método"],
 ] as const;
+
+/** Aviso do que aconteceu; devolve false se foi recusado (o formulário fica aberto). */
+function told(out: SaveOutcome, saved: string) {
+  if (out.state === "erro") toast.error(out.message);
+  else if (out.state === "na_fila") toast.warning(OUTCOME_MESSAGE.na_fila);
+  else toast.success(saved);
+  return out.state !== "erro";
+}
 
 /** Diagnóstico de gestação direto do calendário (mesmo registro da tela de Gestação). */
 export function QuickDiagnosis({
@@ -34,6 +43,7 @@ export function QuickDiagnosis({
   who: string;
 }) {
   const qc = useQueryClient();
+  const save = useOfflineSave();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<(typeof RESULTS)[number][0]>("positivo");
   return (
@@ -62,26 +72,29 @@ export function QuickDiagnosis({
               return;
             }
             setBusy(true);
-            const { error } = await supabase.from("pregnancy_diagnoses").insert({
-              breeding_id: breedingId,
-              sow_id: sowId,
-              diagnosis_date: date,
-              result,
-              method: String(f.get("method")),
-              responsible: String(f.get("responsible") || "").trim() || null,
-            });
+            const out = await save(
+              "pregnancy_diagnoses",
+              {
+                breeding_id: breedingId,
+                sow_id: sowId,
+                diagnosis_date: date,
+                result,
+                method: String(f.get("method")),
+                responsible: String(f.get("responsible") || "").trim() || null,
+              },
+              `Diagnóstico · ${who}`,
+              "insert",
+              undefined,
+              { refresh: false },
+            );
             setBusy(false);
-            if (error) {
-              toast.error(friendlyError(error));
-              return;
-            }
-            toast.success(`Diagnóstico registrado · ${who}.`);
+            if (!told(out, `Diagnóstico registrado · ${who}.`)) return;
+            close();
             await Promise.all([
               qc.invalidateQueries({ queryKey: ["breedings"] }),
               qc.invalidateQueries({ queryKey: ["sows"] }),
               qc.invalidateQueries({ queryKey: ["pregnancy_diagnoses"] }),
             ]);
-            close();
           }}
         >
           <p className="text-sm text-muted-foreground">
@@ -150,6 +163,7 @@ export function QuickHeatCheck({
   who: string;
 }) {
   const qc = useQueryClient();
+  const save = useOfflineSave();
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState("");
   const today = todayISO();
@@ -159,37 +173,40 @@ export function QuickHeatCheck({
   );
   async function act(back: boolean, close: () => void) {
     setBusy(true);
-    const { error } = back
-      ? await supabase.from("sow_events").insert({
-          sow_id: sowId,
-          event_type: "retorno_cio",
-          event_date: today,
-          notes: `Retorno ao cio ${day} dias após cobertura. ${notes}`.trim(),
-        })
-      : await supabase
-          .from("breedings")
-          .update({
-            heat_check: "nao_apresentou",
-            heat_check_date: today,
-            heat_notes: notes || null,
-          })
-          .eq("id", breedingId);
+    const out = back
+      ? await save(
+          "sow_events",
+          {
+            sow_id: sowId,
+            event_type: "retorno_cio",
+            event_date: today,
+            notes: `Retorno ao cio ${day} dias após cobertura. ${notes}`.trim(),
+          },
+          `Retorno ao cio · ${who}`,
+          "insert",
+          undefined,
+          { refresh: false },
+        )
+      : await save(
+          "breedings",
+          { heat_check: "nao_apresentou", heat_check_date: today, heat_notes: notes || null },
+          `Não voltou ao cio · ${who}`,
+          "update",
+          breedingId,
+          // Um envio atrasado não pode desfazer um retorno registrado depois.
+          { refresh: false, onlyIf: { heat_check: "pendente", cycle_status: "ativo" } },
+        );
     setBusy(false);
-    if (error) {
-      toast.error(friendlyError(error));
-      return;
-    }
-    toast.success(
-      back
-        ? `${who}: retorno ao cio registrado; ciclo encerrado, histórico preservado.`
-        : `${who}: não voltou ao cio, provável gestante. Diagnóstico pendente.`,
-    );
+    const done = back
+      ? `${who}: retorno ao cio registrado; ciclo encerrado, histórico preservado.`
+      : `${who}: não voltou ao cio, provável gestante. Diagnóstico pendente.`;
+    if (!told(out, done)) return;
+    close();
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["breedings"] }),
       qc.invalidateQueries({ queryKey: ["sows"] }),
       qc.invalidateQueries({ queryKey: ["sow_events"] }),
     ]);
-    close();
   }
   return (
     <FormDialog
@@ -244,8 +261,10 @@ export function QuickHeatCheck({
 /** Levar a porca para uma baia da maternidade (muda a baia da ficha; fica no histórico). */
 export function QuickMaternityMove({ sowId, who }: { sowId: string; who: string }) {
   const qc = useQueryClient();
+  const save = useOfflineSave();
   const pens = useQuery({ ...pensQuery, retry: false });
-  const sows = useQuery(sowsQuery);
+  // Com as trocas de baia ainda não enviadas (a lotação conta certo sem internet).
+  const sows = useQuery({ ...sowsQuery, select: useSowSelect() });
   const [busy, setBusy] = useState(false);
   const all = pens.data ?? [];
   const mat = all.filter(isMaternityPen);
@@ -279,15 +298,21 @@ export function QuickMaternityMove({ sowId, who }: { sowId: string; who: string 
               return;
             }
             setBusy(true);
-            const { error } = await supabase.from("sows").update({ pen_id: pen }).eq("id", sowId);
+            const code = all.find((p) => p.id === pen)?.code ?? "";
+            const from = sows.data?.find((s) => s.id === sowId)?.pen_id ?? null;
+            const out = await save(
+              "sows",
+              { pen_id: pen },
+              `${who} na baia ${code}`,
+              "update",
+              sowId,
+              // Só se ela ainda estiver onde estava quando foi lançado.
+              { refresh: false, onlyIf: { pen_id: from } },
+            );
             setBusy(false);
-            if (error) {
-              toast.error(friendlyError(error));
-              return;
-            }
-            toast.success(`${who} na baia ${all.find((p) => p.id === pen)?.code ?? ""}.`);
-            await qc.invalidateQueries({ queryKey: ["sows"] });
+            if (!told(out, `${who} na baia ${code}.`)) return;
             close();
+            await qc.invalidateQueries({ queryKey: ["sows"] });
           }}
         >
           {!all.length ? (

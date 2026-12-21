@@ -5,13 +5,14 @@ import { AlertTriangle, ArrowRight, CalendarDays, Syringe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { breedingsQuery, fmtDate, littersQuery, sowVaccinationsOf, sowVaccinationsQuery, sowsQuery, todayISO } from "@/lib/farm";
 import { useVaccineSelect } from "@/components/farm/usePendingHealth";
+import { useCycleSelect } from "@/components/farm/usePendingCycles";
 import { SUISENG_MANUFACTURER, SUISENG_SOURCE, suisengSchedule } from "@/lib/farm/suiseng";
 
 const LABEL = { atrasada: "Conferir atraso", hoje: "Prevista hoje", proxima: "Próximos 14 dias", programada: "Programada", registrada: "Aplicações registradas" };
 
 export function SuisengSchedule() {
   const sows = useQuery(sowsQuery);
-  const cycles = useQuery(breedingsQuery);
+  const cycles = useQuery({ ...breedingsQuery, select: useCycleSelect() });
   const records = useQuery({ ...sowVaccinationsQuery, select: useVaccineSelect(sowVaccinationsOf) });
   const litters = useQuery(littersQuery);
   const [all, setAll] = useState(false);

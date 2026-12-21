@@ -47,6 +47,10 @@ const remote: Remote = async (op) => {
   if (op.kind === "insert") return table.insert(op.payload);
   return filterUpdate(table.update(op.payload), op);
 };
+/** Envia agora o que está guardado (ex.: antes de uma gravação que depende disso). */
+export const syncPending = (userId: string) =>
+  syncQueue(localStorage, userId, remote, navigator.onLine, true);
+
 // Várias linhas numa gravação: o que uma linha não traz fica com o padrão da coluna.
 const insertMany: Senders["many"] = async (name, rows) =>
   await from(name).insert(rows, { defaultToNull: false });
@@ -177,7 +181,7 @@ export function useOfflineSave() {
       kind: "insert" | "update" = "insert",
       targetId?: string,
       /** refresh: false não recarrega as telas (para passos de uma ação maior, que recarrega no fim). */
-      opts: { refresh?: boolean; onlyIf?: Record<string, string> } = {},
+      opts: { refresh?: boolean; onlyIf?: Record<string, string | null> } = {},
     ): Promise<SaveOutcome> => {
       const id = kind === "update" ? targetId! : String(payload["id"] ?? crypto.randomUUID());
       const outcome = await saveOrQueue(

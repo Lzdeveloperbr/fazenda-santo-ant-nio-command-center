@@ -26,6 +26,8 @@ export const OFFLINE_TABLES = [
   "piglet_identifications",
   "batch_events",
   "inventory_checks",
+  "breedings",
+  "pregnancy_diagnoses",
 ] as const;
 export type OfflineTable = (typeof OFFLINE_TABLES)[number];
 

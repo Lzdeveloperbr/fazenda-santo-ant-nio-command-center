@@ -41,6 +41,71 @@ export function applyPendingUpdates<T extends Record<string, unknown>>(
   );
 }
 
+export type CycleRow = {
+  id: string;
+  sow_id: string;
+  breeding_date: string;
+  cycle_status: string;
+  pregnancy_check: string;
+  heat_check: string;
+  heat_check_date?: string | null;
+  closed_at?: string | null;
+};
+
+/**
+ * O que o banco fará com os ciclos ao receber o que está só no aparelho (mesmas regras dos
+ * gatilhos de diagnóstico e de eventos da matriz), para o manejo feito sem internet sair da lista.
+ */
+export function applyPendingCycles<T extends CycleRow>(cycles: T[], ops: QueuedOp[]): T[] {
+  let out = cycles;
+  const change = (match: (c: T) => boolean, patch: Partial<CycleRow>) => {
+    out = out.map((c) => (match(c) ? { ...c, ...patch } : c));
+  };
+  for (const op of ops) {
+    if (op.status === "erro") continue;
+    const p = op.payload;
+    if (op.table === "breedings") {
+      out = applyPendingUpdates(out, [op]);
+    } else if (op.table === "pregnancy_diagnoses" && op.kind === "insert") {
+      const open = (c: T) => c.id === p["breeding_id"] && c.cycle_status === "ativo";
+      const result = String(p["result"]);
+      if (result === "negativo")
+        change(open, {
+          pregnancy_check: result,
+          cycle_status: result,
+          closed_at: String(p["diagnosis_date"]),
+        });
+      else if (result === "positivo" || result === "inconclusivo")
+        change(open, { pregnancy_check: result });
+    } else if (op.table === "sow_events" && p["event_type"] === "retorno_cio") {
+      // Como no banco, só a cobertura mais recente; uma feita depois do cio não é afetada.
+      const date = String(p["event_date"]);
+      const latest = out
+        .filter((c) => c.sow_id === p["sow_id"])
+        .sort((a, b) => b.breeding_date.localeCompare(a.breeding_date))[0];
+      if (latest && latest.breeding_date < date)
+        change((c) => c.id === latest.id && c.cycle_status === "ativo", {
+          pregnancy_check: "negativo",
+          cycle_status: "retorno",
+          heat_check: "apresentou",
+          heat_check_date: date,
+          closed_at: date,
+        });
+    }
+  }
+  return out;
+}
+
+/** Lançamentos desta porca que ainda não chegaram ao servidor e mexem no ciclo dela. */
+export function pendingCycleOps(ops: QueuedOp[], sowId: string) {
+  return ops.filter(
+    (o) =>
+      o.status === "pendente" &&
+      (o.table === "pregnancy_diagnoses" || o.table === "sow_events") &&
+      o.payload["sow_id"] === sowId,
+  );
+}
+
 /** Marcação nos leitões identificados ativos que ainda não têm a data (ferro, castração). */
 export function pigletMark(
   litterId: string,

@@ -18,6 +18,7 @@ import { LoadProblem } from "@/components/farm/LoadProblem";
 import { loadFailed } from "@/lib/load-state";
 import { FormDialog, Field, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { useOfflineSave } from "@/components/farm/OfflineSync";
+import { useCycleSelect, useSendBeforeBreeding, useSowSelect, WAITING_SOW } from "@/components/farm/usePendingCycles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -58,7 +59,8 @@ const num = (v: number | null, d = 1) => (v == null ? "—" : fmtDec(v, d));
 
 function Gestacao() {
   const qc = useQueryClient();
-  const sows = useQuery(sowsQuery), breedings = useQuery(breedingsQuery), litters = useQuery(littersQuery), boars = useQuery(boarsQuery), diags = useQuery(diagnosesQuery), occs = useQuery(gestationEventsQuery);
+  // Diagnóstico, cio e baia lançados sem internet já aparecem (para não lançar de novo).
+  const sows = useQuery({ ...sowsQuery, select: useSowSelect() }), breedings = useQuery({ ...breedingsQuery, select: useCycleSelect() }), litters = useQuery(littersQuery), boars = useQuery(boarsQuery), diags = useQuery(diagnosesQuery), occs = useQuery(gestationEventsQuery);
   const cfg = useConfig();
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("painel");
@@ -189,6 +191,7 @@ function EditBreeding({ b, cfg }: { b: Breeding; cfg: GestationConfig }) {
 
 function NewBreeding({ sows, boars, breedings, onDone }: { sows: Sow[]; boars: { id: string; code: string; name: string | null; status: string }[]; breedings: Breeding[]; onDone: () => void }) {
   const [busy, setBusy] = useState(false); const [sowId, setSowId] = useState(""); const [ack, setAck] = useState(false);
+  const sendFirst = useSendBeforeBreeding();
   const eligible = sows.filter((s) => ACTIVE_SOW.includes(s.status));
   const open = breedings.find((b) => b.sow_id === sowId && b.cycle_status === "ativo");
   return <FormDialog title="Nova cobertura" trigger={<Button className="h-11"><Plus className="mr-1 h-4 w-4" />Nova cobertura</Button>}>{(close) => <form className="space-y-3" onSubmit={async (e) => {
@@ -196,6 +199,7 @@ function NewBreeding({ sows, boars, breedings, onDone }: { sows: Sow[]; boars: {
     if (!sowId) return void toast.error("Selecione a matriz."); if (!date || date > todayISO()) return void toast.error("Informe uma data válida (não futura).");
     if (open && !ack) return void toast.error("Confirme que deseja registrar outra cobertura com ciclo ativo.");
     setBusy(true); const boarId = String(f.get("boar_id") || "") || null;
+    if (!(await sendFirst(sowId))) { setBusy(false); return void toast.error(WAITING_SOW); }
     const { error } = await supabase.from("breedings").insert({ sow_id: sowId, breeding_date: date, breeding_time: String(f.get("time") || "") || null, breeding_type: String(f.get("type")), boar_id: boarId, boar: String(f.get("boar") || "") || null, semen_code: String(f.get("semen") || "") || null, dose_number: String(f.get("dose") || "") || null, responsible: String(f.get("responsible") || "") || null, services_count: Number(f.get("services") || 1), notes: String(f.get("notes") || "") || null, ...(f.get("semen_batch_id") ? { semen_batch_id: String(f.get("semen_batch_id")), semen_doses_used: Number(f.get("semen_doses_used") || 1) } : {}) });
     if (!error) await supabase.from("sows").update({ status: "coberta" }).eq("id", sowId).in("status", ["vazia", "coberta"]);
     setBusy(false); if (error) return void toast.error(friendlyError(error)); toast.success("Cobertura registrada e ciclo iniciado"); setSowId(""); setAck(false); onDone(); close();
