@@ -12,9 +12,12 @@ import { Input } from "@/components/ui/input";
 import { friendlyError } from "@/lib/errors";
 import { loadFailed } from "@/lib/load-state";
 import { LoadProblem } from "@/components/farm/LoadProblem";
+import { OUTCOME_MESSAGE, useOfflineSave, usePendingQueue } from "@/components/farm/OfflineSync";
+import { pendingRows } from "@/lib/offline/pending";
 
 const db = supabase as any;
 const PHASES: Record<string,string> = { creche:"Creche", crescimento:"Crescimento", terminacao:"Terminação", reprodutores:"Reprodutores", quarentena:"Quarentena" };
+const EVENT: Record<string,string> = { morte:"Mortalidade", entrada:"Entrada", saida:"Saída / transferência" };
 
 export const Route = createFileRoute("/_authenticated/lotes")({
   head: () => ({ meta: [
@@ -31,6 +34,11 @@ export const Route = createFileRoute("/_authenticated/lotes")({
 function Lotes() {
   const qc = useQueryClient();
   const q = useQuery(productionBatchesQuery); const events = useQuery(batchEventsQuery);
+  // Movimentações feitas sem internet: o servidor ainda não contou.
+  const queued = usePendingQueue("batch_events");
+  const waiting = (pendingRows(queued) as any[]).filter((p) => !events.data?.some((e) => e.id === p.id)).reverse();
+  const waitingOf = (id: string) => waiting.filter((e) => e.batch_id === id).reduce((n, e) => n + (e.event_type === "entrada" ? e.quantity : -e.quantity), 0);
+  const moves: any[] = [...waiting.map((e) => ({ ...e, waiting: true })), ...(events.data ?? [])];
   const [search, setSearch] = useState("");
   const [phaseFilter, setPhaseFilter] = useState("todas");
   const [statusFilter, setStatusFilter] = useState("todos");
@@ -57,13 +65,13 @@ function Lotes() {
     {q.isLoading ? <p className="label-tech">Carregando lotes…</p> : rows.length === 0 ? <Empty>Nenhum lote cadastrado. Crie o primeiro lote para começar o acompanhamento por fase.</Empty> :
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{rows.map((b: any)=><article key={b.id} className="farm-surface p-4">
         <div className="flex items-start justify-between gap-2"><div><p className="label-tech">{PHASES[b.phase] ?? b.phase}</p><h3 className="mt-1 text-lg font-semibold">{b.name}</h3></div><span className={`rounded-full px-2.5 py-1 text-xs ${b.status === "ativo" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{b.status === "ativo" ? "Ativo" : "Encerrado"}</span></div>
-        <div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Animais atuais</p><p className="mt-1 font-mono text-2xl">{b.current_headcount}</p></div><div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Entrada</p><p className="mt-2 text-sm font-semibold">{new Date(b.entry_date+"T12:00:00").toLocaleDateString("pt-BR")}</p></div></div>
+        <div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Animais atuais</p><p className="mt-1 font-mono text-2xl">{b.current_headcount}</p>{waitingOf(b.id) !== 0 && <p className="text-xs font-semibold text-warn">⏳ {waitingOf(b.id) > 0 ? "+" : "−"}{Math.abs(waitingOf(b.id))} aguardando internet</p>}</div><div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Entrada</p><p className="mt-2 text-sm font-semibold">{new Date(b.entry_date+"T12:00:00").toLocaleDateString("pt-BR")}</p></div></div>
         <p className="mt-3 text-xs text-muted-foreground">{b.pen ? "Baia: "+b.pen : "Baia não informada"}{b.origin ? " · Origem: "+b.origin : ""}</p>
         {b.notes && <p className="mt-2 text-xs text-muted-foreground">{b.notes}</p>}
-        {events.data?.filter((e:any)=>e.batch_id===b.id).slice(0,3).map((e:any)=><p key={e.id} className="mt-1 text-[0.68rem] text-muted-foreground">{e.event_type==="morte"?"Mortalidade":e.event_type==="entrada"?"Entrada":"Saída"}: {e.quantity} · {new Date(e.event_date+"T12:00:00").toLocaleDateString("pt-BR")}</p>)}
-        {b.status === "ativo" && <div className="mt-4 flex flex-wrap gap-2"><AdjustHeads batch={b} onDone={refresh}/><Button size="sm" variant="outline" onClick={async()=>{if(b.current_headcount>0){toast.error("Este lote ainda tem "+b.current_headcount+" animais. Registre a saída ou transferência antes de encerrá-lo.");return;}if(!confirm("Encerrar este lote sem animais restantes?"))return;const {error}=await db.from("production_batches").update({status:"encerrado"}).eq("id",b.id);if(error)toast.error(friendlyError(error));else{toast.success("Lote encerrado");refresh();}}}><Archive className="mr-1 h-3.5 w-3.5"/>Encerrar</Button></div>}
+        {moves.filter((e)=>e.batch_id===b.id).slice(0,3).map((e)=><p key={e.id} className="mt-1 text-[0.68rem] text-muted-foreground">{e.waiting ? "⏳ " : ""}{e.event_type==="morte"?"Mortalidade":e.event_type==="entrada"?"Entrada":"Saída"}: {e.quantity} · {new Date(e.event_date+"T12:00:00").toLocaleDateString("pt-BR")}</p>)}
+        {b.status === "ativo" && <div className="mt-4 flex flex-wrap gap-2"><AdjustHeads batch={b} waiting={waitingOf(b.id)} onDone={refresh}/><Button size="sm" variant="outline" onClick={async()=>{if(b.current_headcount>0){toast.error("Este lote ainda tem "+b.current_headcount+" animais. Registre a saída ou transferência antes de encerrá-lo.");return;}if(!confirm("Encerrar este lote sem animais restantes?"))return;const {error}=await db.from("production_batches").update({status:"encerrado"}).eq("id",b.id);if(error)toast.error(friendlyError(error));else{toast.success("Lote encerrado");refresh();}}}><Archive className="mr-1 h-3.5 w-3.5"/>Encerrar</Button></div>}
       </article>)}</div>}
-    <section className="space-y-3"><div className="flex items-center gap-2"><Activity className="h-4 w-4 text-primary"/><h2 className="font-semibold">Movimentações recentes dos lotes</h2></div>{events.data?.length?<div className="farm-surface divide-y divide-border/70">{events.data.slice(0,20).map((e:any)=><div key={e.id} className="flex items-center justify-between gap-3 p-3"><div className="min-w-0"><p className="text-sm font-medium">{((q.data??[]).find((b:any)=>b.id===e.batch_id)?.name)||"Lote"}</p><p className="text-xs text-muted-foreground">{e.event_type==="morte"?"Mortalidade":e.event_type==="entrada"?"Entrada":"Saída / transferência"} · {new Date(e.event_date+"T12:00:00").toLocaleDateString("pt-BR")}</p>{e.notes&&<p className="truncate text-xs text-muted-foreground">{e.notes}</p>}</div><b className="shrink-0 font-mono text-sm">{e.event_type==="entrada"?"+":"−"}{e.quantity}</b></div>)}</div>:events.isLoading?<p className="label-tech">Carregando movimentações…</p>:<Empty>Nenhuma movimentação registrada.</Empty>}</section>
+    <section className="space-y-3"><div className="flex items-center gap-2"><Activity className="h-4 w-4 text-primary"/><h2 className="font-semibold">Movimentações recentes dos lotes</h2></div>{moves.length?<div className="farm-surface divide-y divide-border/70">{moves.slice(0,20).map((e)=><div key={e.id} className="flex items-center justify-between gap-3 p-3"><div className="min-w-0"><p className="text-sm font-medium">{((q.data??[]).find((b:any)=>b.id===e.batch_id)?.name)||"Lote"}</p><p className="text-xs text-muted-foreground">{EVENT[e.event_type] ?? e.event_type} · {new Date(e.event_date+"T12:00:00").toLocaleDateString("pt-BR")}{e.waiting && <span className="font-semibold text-warn"> · ⏳ aguardando internet</span>}</p>{e.notes&&<p className="truncate text-xs text-muted-foreground">{e.notes}</p>}</div><b className="shrink-0 font-mono text-sm">{e.event_type==="entrada"?"+":"−"}{e.quantity}</b></div>)}</div>:events.isLoading?<p className="label-tech">Carregando movimentações…</p>:<Empty>Nenhuma movimentação registrada.</Empty>}</section>
   </div>;
 }
 
@@ -78,10 +86,13 @@ function NewBatch({onDone}:{onDone:()=>void}) {
  </form>}</FormDialog>;
 }
 
-function AdjustHeads({batch,onDone}:{batch:any;onDone:()=>void}) {
+function AdjustHeads({batch,waiting,onDone}:{batch:any;waiting:number;onDone:()=>void}) {
  const [busy,setBusy]=useState(false);
- return <FormDialog title={`Registrar movimentação · ${batch.name}`} trigger={<Button size="sm" variant="outline"><Users className="mr-1 h-3.5 w-3.5"/>Movimentar lote</Button>}>{close=><form className="space-y-4" onSubmit={async e=>{e.preventDefault();setBusy(true);const f=new FormData(e.currentTarget);const type=String(f.get("type"));const quantity=Number(f.get("quantity"));if((type==="morte"||type==="saida")&&quantity>batch.current_headcount){setBusy(false);return void toast.error("Quantidade maior que o saldo atual do lote.");}const {error}=await db.from("batch_events").insert({batch_id:batch.id,event_type:type,quantity,event_date:String(f.get("date")),notes:String(f.get("notes")||"")||null});setBusy(false);if(error)return void toast.error(friendlyError(error));toast.success("Movimentação registrada no histórico");onDone();close();}}>
- <p className="text-sm text-muted-foreground">Saldo atual: <strong className="text-foreground">{batch.current_headcount} animais</strong></p>
+ const save=useOfflineSave();
+ // Saldo já contando o que está guardado no aparelho, para não sair mais do que há.
+ const available=batch.current_headcount+waiting;
+ return <FormDialog title={`Registrar movimentação · ${batch.name}`} trigger={<Button size="sm" variant="outline"><Users className="mr-1 h-3.5 w-3.5"/>Movimentar lote</Button>}>{close=><form className="space-y-4" onSubmit={async e=>{e.preventDefault();setBusy(true);const f=new FormData(e.currentTarget);const type=String(f.get("type"));const quantity=Number(f.get("quantity"));if((type==="morte"||type==="saida")&&quantity>available){setBusy(false);return void toast.error("Quantidade maior que o saldo atual do lote.");}const out=await save("batch_events",{batch_id:batch.id,event_type:type,quantity,event_date:String(f.get("date")),notes:String(f.get("notes")||"")||null},`${EVENT[type]} de ${quantity} · ${batch.name}`,"insert",undefined,{refresh:false});setBusy(false);if(out.state==="erro")return void toast.error(out.message);if(out.state==="na_fila")toast.warning(OUTCOME_MESSAGE.na_fila);else toast.success("Movimentação registrada no histórico");close();onDone();}}>
+ <p className="text-sm text-muted-foreground">Saldo atual: <strong className="text-foreground">{available} animais</strong>{waiting !== 0 && " (contando o que aguarda internet)"}</p>
  <Field label="Tipo de movimentação"><select name="type" className={selectCls}><option value="morte">Mortalidade</option><option value="entrada">Entrada de animais</option><option value="saida">Saída / transferência</option></select></Field>
  <Field label="Quantidade"><Input name="quantity" type="number" min="1" required className="h-11"/></Field>
  <Field label="Data"><Input name="date" type="date" defaultValue={todayISO()} min={batch.entry_date||undefined} max={todayISO()} required className="h-11"/></Field>

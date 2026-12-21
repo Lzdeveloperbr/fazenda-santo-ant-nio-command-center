@@ -15,11 +15,12 @@ import {
   Download,
   Syringe,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
 import { downloadCsv } from "@/lib/export";
-import { fmtDate } from "@/lib/farm";
+import { fmtDate, type Piglet } from "@/lib/farm";
+import { hasUnmarked, pigletMark } from "@/lib/offline/pending";
+import { OUTCOME_MESSAGE, useOfflineAction, type ActionItem } from "@/components/farm/OfflineSync";
 import { useFarmSchedule } from "@/components/farm/useFarmSchedule";
 import { LoadProblem } from "@/components/farm/LoadProblem";
 import {
@@ -60,65 +61,87 @@ const nextOf = (a: DoseMark, today: string) =>
 const doneNote = (a: DoseMark, today: string) =>
   withDoseNote(DONE_NOTE, a.dose, nextOf(a, today) ? a.next?.label : null);
 
-async function markDone(a: AutoAction, today: string) {
+/** O que grava ao marcar como feito: o registro e, no ferro e na castração, a data nos leitões. */
+function planDone(
+  a: AutoAction,
+  today: string,
+  label: string,
+  who: string,
+  piglets: Piglet[] | undefined,
+): ActionItem {
   if (a.type === "sow_vaccine")
-    return supabase.from("vaccination_records").insert({
-      animal_scope: "matriz",
-      sow_id: a.sowId,
-      target_group: "Matriz",
-      vaccine_name: a.name,
-      vaccination_date: today,
-      next_due_date: nextOf(a, today),
-      animals_planned: 1,
-      animals_vaccinated: 1,
-      protocol_reference: a.name,
-      notes: doneNote(a, today),
-    });
+    return {
+      record: {
+        table: "vaccination_records",
+        label,
+        payload: {
+          animal_scope: "matriz",
+          sow_id: a.sowId,
+          target_group: "Matriz",
+          vaccine_name: a.name,
+          vaccination_date: today,
+          next_due_date: nextOf(a, today),
+          animals_planned: 1,
+          animals_vaccinated: 1,
+          protocol_reference: a.name,
+          notes: doneNote(a, today),
+        },
+      },
+    };
   if (a.type === "sow_med")
-    return supabase.from("medication_records").insert({
-      animal_scope: "matriz",
-      sow_id: a.sowId,
-      product_name: a.name,
-      administration_start: today,
-      animals_treated: 1,
-      notes: "Marcado como feito no calendário automático.",
-    });
+    return {
+      record: {
+        table: "medication_records",
+        label,
+        payload: {
+          animal_scope: "matriz",
+          sow_id: a.sowId,
+          product_name: a.name,
+          administration_start: today,
+          animals_treated: 1,
+          notes: DONE_NOTE,
+        },
+      },
+    };
   if (a.kind === "vacina")
-    return supabase.from("vaccination_records").insert({
-      animal_scope: "leitegada",
-      sow_id: a.sowId,
-      litter_id: a.litterId,
-      target_group: "Leitegada",
-      vaccine_name: a.name,
-      vaccination_date: today,
-      next_due_date: nextOf(a, today),
-      protocol_reference: a.name,
-      notes: doneNote(a, today),
-    });
-  const res = await supabase.from("medication_records").insert({
-    animal_scope: "leitegada",
-    sow_id: a.sowId,
-    litter_id: a.litterId,
-    product_name: a.name,
-    administration_start: today,
-    notes: "Marcado como feito no calendário automático.",
-  });
-  if (!res.error && a.kind === "castracao")
-    await supabase
-      .from("piglet_identifications")
-      .update({ castration_date: today })
-      .eq("litter_id", a.litterId)
-      .eq("status", "ativo")
-      .eq("sex", "macho")
-      .is("castration_date", null);
-  if (!res.error && a.kind === "ferro")
-    await supabase
-      .from("piglet_identifications")
-      .update({ iron_date: today })
-      .eq("litter_id", a.litterId)
-      .eq("status", "ativo")
-      .is("iron_date", null);
-  return res;
+    return {
+      record: {
+        table: "vaccination_records",
+        label,
+        payload: {
+          animal_scope: "leitegada",
+          sow_id: a.sowId,
+          litter_id: a.litterId,
+          target_group: "Leitegada",
+          vaccine_name: a.name,
+          vaccination_date: today,
+          next_due_date: nextOf(a, today),
+          protocol_reference: a.name,
+          notes: doneNote(a, today),
+        },
+      },
+    };
+  const mark =
+    a.kind === "castracao"
+      ? pigletMark(a.litterId, "castration_date", today, `Castração nos leitões · ${who}`, "macho")
+      : a.kind === "ferro"
+        ? pigletMark(a.litterId, "iron_date", today, `Ferro nos leitões · ${who}`)
+        : null;
+  return {
+    record: {
+      table: "medication_records",
+      label,
+      payload: {
+        animal_scope: "leitegada",
+        sow_id: a.sowId,
+        litter_id: a.litterId,
+        product_name: a.name,
+        administration_start: today,
+        notes: DONE_NOTE,
+      },
+    },
+    marks: mark && hasUnmarked(piglets, mark) ? [mark] : [],
+  };
 }
 
 export function AutoSchedule({
@@ -132,7 +155,8 @@ export function AutoSchedule({
   const qc = useQueryClient();
   const perms = usePermissions();
   const schedule = useFarmSchedule();
-  const { sows, cycles, litters, protos, today } = schedule;
+  const { sows, cycles, litters, protos, piglets, today } = schedule;
+  const act = useOfflineAction();
   const [busy, setBusy] = useState<string | null>(null);
   const [showNext, setShowNext] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -151,6 +175,26 @@ export function AutoSchedule({
   const blocks = groupByTitle(due);
   const visibleBlocks = showAll ? blocks : blocks.slice(0, 6);
 
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ["vaccination_records"] }),
+      qc.invalidateQueries({ queryKey: ["medication_records"] }),
+      qc.invalidateQueries({ queryKey: ["piglet_identifications"] }),
+    ]);
+  /** Grava (ou guarda no aparelho, sem sinal) e diz o que aconteceu. */
+  const record = async (items: ActionItem[], saved: string) => {
+    const out = await act(items);
+    setBusy(null);
+    if (out.state === "erro") toast.error(out.message);
+    else {
+      if (out.markError)
+        toast.error(`Registrado, mas não marcou os leitões: ${friendlyError(out.markError)}`);
+      if (out.state === "na_fila") toast.warning(OUTCOME_MESSAGE.na_fila);
+      else toast.success(saved);
+    }
+    await refresh();
+  };
+
   const doneAll = async (title: string, list: AutoItem[]) => {
     if (
       !window.confirm(
@@ -159,25 +203,12 @@ export function AutoSchedule({
     )
       return;
     setBusy(`all-${title}`);
-    let ok = 0;
-    let fail: string | null = null;
-    for (const i of list) {
-      if (!i.action) continue;
-      const { error } = await markDone(i.action, today);
-      if (error) {
-        fail = `${i.who}: ${friendlyError(error)}`;
-        break;
-      }
-      ok++;
-    }
-    setBusy(null);
-    if (ok) toast.success(`${title} registrado hoje em ${ok}.`);
-    if (fail) toast.error(`Parou em ${fail}`);
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ["vaccination_records"] }),
-      qc.invalidateQueries({ queryKey: ["medication_records"] }),
-      qc.invalidateQueries({ queryKey: ["piglet_identifications"] }),
-    ]);
+    const items = list.flatMap((i) =>
+      i.action
+        ? [planDone(i.action, today, `${title} · ${i.who}`, i.who, piglets.data)]
+        : [],
+    );
+    await record(items, `${title} registrado hoje em ${items.length}.`);
   };
 
   const done = async (i: AutoItem) => {
@@ -189,18 +220,10 @@ export function AutoSchedule({
     )
       return;
     setBusy(i.id);
-    const { error } = await markDone(i.action, today);
-    setBusy(null);
-    if (error) {
-      toast.error(friendlyError(error));
-      return;
-    }
-    toast.success(`${i.title} registrado hoje · ${i.who}.`);
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ["vaccination_records"] }),
-      qc.invalidateQueries({ queryKey: ["medication_records"] }),
-      qc.invalidateQueries({ queryKey: ["piglet_identifications"] }),
-    ]);
+    await record(
+      [planDone(i.action, today, `${i.title} · ${i.who}`, i.who, piglets.data)],
+      `${i.title} registrado hoje · ${i.who}.`,
+    );
   };
 
   // Vacina sem protocolo validado: abre a ficha da porca com o formulário já preenchido

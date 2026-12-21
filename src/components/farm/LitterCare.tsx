@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, CalendarClock, CheckCircle2, CircleDot, Clock } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { Empty } from "@/components/farm/Kpi";
 import { Field, FormDialog, SubmitRow } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
@@ -32,6 +31,11 @@ import { doseNotes, NextDoseFields, useDosePlanner } from "@/components/farm/Nex
 import { ordinalDose } from "@/lib/farm/vaccine-doses";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
+import { pigletMark } from "@/lib/offline/pending";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
+import { OUTCOME_MESSAGE, useOfflineAction } from "@/components/farm/OfflineSync";
+import { useLitterHealthSelect, usePigletSelect } from "@/components/farm/usePendingHealth";
 
 const TONE: Record<LitterState, string> = {
   atrasada: "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300",
@@ -58,8 +62,9 @@ export function LitterCareMap() {
   const protos = useQuery(healthProtocolsQuery),
     litters = useQuery(littersQuery),
     sows = useQuery(sowsQuery);
-  const health = useQuery(litterHealthQuery),
-    piglets = useQuery(pigletsQuery);
+  // Com o que está só no aparelho: o que foi feito sem internet aparece como feito.
+  const health = useQuery({ ...litterHealthQuery, select: useLitterHealthSelect() }),
+    piglets = useQuery({ ...pigletsQuery, select: usePigletSelect() });
   const cols = useMemo(() => litterColumns(protos.data ?? []), [protos.data]);
   const names = useMemo(
     () =>
@@ -87,6 +92,14 @@ export function LitterCareMap() {
   const late = rows.filter((r) => r.cells.some((c) => c.state === "atrasada")).length;
   const todayN = rows.filter((r) => r.cells.some((c) => c.state === "hoje")).length;
 
+  // Sem os dados (e sem cópia no aparelho), o mapa pintaria tudo como atrasado.
+  if (loadFailed(protos, litters, sows, health, piglets))
+    return (
+      <LoadProblem
+        queries={[protos, litters, sows, health, piglets]}
+        what="o mapa das leitegadas"
+      />
+    );
   if ([protos, litters, health, piglets].some((q) => q.isLoading))
     return <p className="text-sm text-muted-foreground">Carregando…</p>;
   if (!cols.length)
@@ -190,6 +203,7 @@ function RegisterLitterCare({
   const today = todayISO();
   const [busy, setBusy] = useState(false);
   const doses = useDosePlanner();
+  const act = useOfflineAction();
   const [applied, setApplied] = useState(
     cell.due <= today && cell.due >= litter.farrowing_date ? cell.due : today,
   );
@@ -224,54 +238,64 @@ function RegisterLitterCare({
     const n = Number(fd.get("n") || 0);
     const t = (k: string) => String(fd.get(k) ?? "").trim() || null;
     setBusy(true);
-    const res =
+    const common = { animal_scope: "leitegada", sow_id: litter.sow_id, litter_id: litter.id };
+    const record =
       col.kind === "vacina"
-        ? await supabase.from("vaccination_records").insert({
-            animal_scope: "leitegada",
-            sow_id: litter.sow_id,
-            litter_id: litter.id,
-            target_group: "Leitegada",
-            vaccine_name: col.name,
-            vaccination_date: date,
-            next_due_date: next,
-            animals_planned: n,
-            animals_vaccinated: n,
-            batch: t("batch"),
-            manufacturer: t("manufacturer"),
-            protocol_reference: col.name,
-            responsible: t("responsible"),
-            notes: plan ? doseNotes(t("notes"), plan, next) : t("notes"),
-          })
-        : await supabase.from("medication_records").insert({
-            animal_scope: "leitegada",
-            sow_id: litter.sow_id,
-            litter_id: litter.id,
-            product_name: col.name,
-            administration_start: date,
-            animals_treated: n,
-            batch: t("batch"),
-            dose_as_prescribed: col.doseInstructions,
-            responsible: t("responsible"),
-            notes: [`Protocolo: ${col.name}`, t("notes")].filter(Boolean).join(" · "),
-          });
-    if (!res.error && col.kind === "ferro" && fd.get("pigs") === "on") {
-      const r2 = await supabase
-        .from("piglet_identifications")
-        .update({ iron_date: date })
-        .eq("litter_id", litter.id)
-        .eq("status", "ativo")
-        .is("iron_date", null);
-      if (r2.error) toast.error(`Registrado, mas não marcou os leitões: ${errMsg(r2.error)}`);
-    }
+        ? {
+            table: "vaccination_records" as const,
+            payload: {
+              ...common,
+              target_group: "Leitegada",
+              vaccine_name: col.name,
+              vaccination_date: date,
+              next_due_date: next,
+              animals_planned: n,
+              animals_vaccinated: n,
+              batch: t("batch"),
+              manufacturer: t("manufacturer"),
+              protocol_reference: col.name,
+              responsible: t("responsible"),
+              notes: plan ? doseNotes(t("notes"), plan, next) : t("notes"),
+            },
+          }
+        : {
+            table: "medication_records" as const,
+            payload: {
+              ...common,
+              product_name: col.name,
+              administration_start: date,
+              animals_treated: n,
+              batch: t("batch"),
+              dose_as_prescribed: col.doseInstructions,
+              responsible: t("responsible"),
+              notes: [`Protocolo: ${col.name}`, t("notes")].filter(Boolean).join(" · "),
+            },
+          };
+    const mark =
+      col.kind === "ferro" && fd.get("pigs") === "on"
+        ? pigletMark(litter.id, "iron_date", date, `Ferro nos leitões · ${sowTag}`)
+        : null;
+    const out = await act([
+      {
+        record: { ...record, label: `${col.label} · leitegada da ${sowTag}` },
+        marks: mark ? [mark] : [],
+      },
+    ]);
     setBusy(false);
-    if (res.error) {
-      toast.error(errMsg(res.error));
+    if (out.state === "erro") {
+      toast.error(out.message);
       return;
     }
-    toast.success(`${col.label} registrado na leitegada da ${sowTag}.`);
-    void qc.invalidateQueries({ queryKey: ["vaccination_records"] });
-    void qc.invalidateQueries({ queryKey: ["piglet_identifications"] });
+    if (out.markError)
+      toast.error(`Registrado, mas não marcou os leitões: ${errMsg(out.markError)}`);
+    if (out.state === "na_fila") toast.warning(OUTCOME_MESSAGE.na_fila);
+    else toast.success(`${col.label} registrado na leitegada da ${sowTag}.`);
     close();
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["vaccination_records"] }),
+      qc.invalidateQueries({ queryKey: ["medication_records"] }),
+      qc.invalidateQueries({ queryKey: ["piglet_identifications"] }),
+    ]);
   }
   return (
     <FormDialog

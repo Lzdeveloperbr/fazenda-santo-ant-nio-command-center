@@ -66,7 +66,7 @@ function Parto() {
     litters = useQuery(littersQuery),
     breedings = useQuery(breedingsQuery);
   const saveBatch = useOfflineBatch();
-  const pendingLitters = usePendingQueue("litters");
+  const pendingLitters = usePendingQueue("litters").filter((o) => o.status !== "enviado");
   const [f, setF] = useState<SimpleFarrowing>(() => ({
     ...EMPTY,
     date: today,

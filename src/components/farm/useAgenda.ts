@@ -14,10 +14,16 @@ import {
   tasksQuery,
   vaccineScheduleQuery,
   weaningSchedulesQuery,
+  type MedicationScheduleRecord,
+  type VaccineScheduleRecord,
 } from "@/lib/farm";
+import { useMedicationSelect, useVaccineSelect } from "@/components/farm/usePendingHealth";
 import { farmSettingsQuery, DEFAULT_FARM_SETTINGS } from "@/lib/farm/farm-settings";
 import { buildAgenda } from "@/lib/farm/agenda";
 import { loadFailed } from "@/lib/load-state";
+
+const allVaccines = (rows: VaccineScheduleRecord[]) => rows;
+const allMedications = (rows: MedicationScheduleRecord[]) => rows;
 
 /** Carrega todas as fontes da agenda e monta os itens do intervalo. */
 export function useAgenda(from: string, to: string, today: string, enabled = true) {
@@ -33,8 +39,13 @@ export function useAgenda(from: string, to: string, today: string, enabled = tru
     settings = useQuery({ ...farmSettingsQuery, ...o });
   const plans = useQuery({ ...weaningSchedulesQuery, ...o });
   // Mesmas leituras da conta das doses e do calendário automático (uma vez só por tela).
-  const vacc = useQuery({ ...vaccineScheduleQuery, ...o });
-  const medr = useQuery({ ...medicationScheduleQuery, ...o });
+  // Com o que foi registrado sem internet (para não aparecer como ainda por fazer).
+  const vacc = useQuery({ ...vaccineScheduleQuery, select: useVaccineSelect(allVaccines), ...o });
+  const medr = useQuery({
+    ...medicationScheduleQuery,
+    select: useMedicationSelect(allMedications),
+    ...o,
+  });
   const hev = useQuery({ ...healthFollowUpsQuery, ...o });
   const batches = useQuery({ ...batchSummaryQuery, ...o });
   const all = [

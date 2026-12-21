@@ -5,9 +5,7 @@ import { toast } from "sonner";
 import { Check, CheckCheck, Settings2, Syringe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
-import { friendlyError } from "@/lib/errors";
 import {
   fmtDate,
   healthProtocolsQuery,
@@ -26,6 +24,8 @@ import {
 } from "@/lib/farm/piglet-vaccine";
 import { canRecordScheduledAction } from "@/lib/farm/schedule-safety";
 import { doseNotes, useDosePlanner } from "@/components/farm/NextDose";
+import { OUTCOME_MESSAGE, useOfflineAction } from "@/components/farm/OfflineSync";
+import { useLitterHealthSelect } from "@/components/farm/usePendingHealth";
 
 /**
  * Tela inicial: porcas com leitões de 7 a 10 dias (ou a faixa escolhida) que ainda não
@@ -40,7 +40,9 @@ export function PigletVaccineCard() {
   const canWrite = perms ? perms.canWrite : false;
   const litters = useQuery(littersQuery);
   const sows = useQuery(sowsQuery);
-  const health = useQuery({ ...litterHealthQuery, retry: false });
+  // Com o que está só no aparelho: vacina dada sem internet sai da lista.
+  const health = useQuery({ ...litterHealthQuery, select: useLitterHealthSelect(), retry: false });
+  const act = useOfflineAction();
   const protos = useQuery({ ...healthProtocolsQuery, retry: false });
   const doses = useDosePlanner();
   const [cfg, setCfg] = useState<PigletVaccineConfig>(DEFAULT_PIGLET_VACCINE);
@@ -73,9 +75,7 @@ export function PigletVaccineCard() {
     const first = list[0];
     if (!allowed || !first) return;
     setBusy(list.length > 1 ? "todas" : first.litter.id);
-    const done: string[] = [];
-    let fail: string | null = null;
-    for (const { litter } of list) {
+    const items = list.map(({ litter }) => {
       const n = livePiglets(litter);
       // 2ª dose / reforço pelo protocolo (ou pelo intervalo já usado), como nos outros registros.
       const plan = doses.plan({
@@ -86,33 +86,36 @@ export function PigletVaccineCard() {
         applied: today,
       });
       const next = plan.next?.date && plan.next.date > today ? plan.next.date : null;
-      const { error } = await supabase.from("vaccination_records").insert({
-        animal_scope: "leitegada",
-        sow_id: litter.sow_id,
-        litter_id: litter.id,
-        target_group: "Leitegada",
-        vaccine_name: cfg.name,
-        vaccination_date: today,
-        next_due_date: next,
-        animals_planned: n,
-        animals_vaccinated: n,
-        protocol_reference: cfg.name,
-        notes: doseNotes(
-          `Leitões com ${cfg.from} a ${cfg.to} dias · marcado na tela inicial.`,
-          plan,
-          next,
-        ),
-      });
-      if (error) {
-        fail = `${tag(litter.sow_id)}: ${friendlyError(error)}`;
-        break;
-      }
-      done.push(tag(litter.sow_id));
-    }
+      return {
+        record: {
+          table: "vaccination_records" as const,
+          label: `Vacina ${cfg.name} · leitegada da ${tag(litter.sow_id)}`,
+          payload: {
+            animal_scope: "leitegada",
+            sow_id: litter.sow_id,
+            litter_id: litter.id,
+            target_group: "Leitegada",
+            vaccine_name: cfg.name,
+            vaccination_date: today,
+            next_due_date: next,
+            animals_planned: n,
+            animals_vaccinated: n,
+            protocol_reference: cfg.name,
+            notes: doseNotes(
+              `Leitões com ${cfg.from} a ${cfg.to} dias · marcado na tela inicial.`,
+              plan,
+              next,
+            ),
+          },
+        },
+      };
+    });
+    const out = await act(items);
     setBusy(null);
+    if (out.state === "erro") toast.error(out.message);
+    else if (out.state === "na_fila") toast.warning(OUTCOME_MESSAGE.na_fila);
+    else toast.success(`Vacina registrada: ${list.map((r) => tag(r.litter.sow_id)).join(", ")}.`);
     await qc.invalidateQueries({ queryKey: ["vaccination_records"] });
-    if (done.length) toast.success(`Vacina registrada: ${done.join(", ")}.`);
-    if (fail) toast.error(`Parou em ${fail}`);
   }
 
   const total = due.reduce((t, r) => t + livePiglets(r.litter), 0);

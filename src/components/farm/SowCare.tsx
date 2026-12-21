@@ -16,12 +16,14 @@ import {
   breedingsQuery,
   healthProtocolsQuery,
   littersQuery,
+  sowVaccinationsOf,
   sowVaccinationsQuery,
   sowWeighingsQuery,
   todayISO,
   type Sow,
 } from "@/lib/farm";
 import { LazyChart } from "@/components/farm/LazyChart";
+import { useVaccineSelect } from "@/components/farm/usePendingHealth";
 import { batchWeighErrors, filledWeights, missingFields, parseKg } from "@/lib/farm/sow-care";
 import {
   ageLabel,
@@ -333,7 +335,7 @@ export function SowHealthSummary({ sow }: { sow: Sow }) {
   const today = todayISO();
   const weighings = useQuery(sowWeighingsQuery),
     protos = useQuery(healthProtocolsQuery),
-    recs = useQuery(sowVaccinationsQuery),
+    recs = useQuery({ ...sowVaccinationsQuery, select: useVaccineSelect(sowVaccinationsOf) }),
     breedings = useQuery(breedingsQuery),
     litters = useQuery(littersQuery);
   const mine = useMemo(

@@ -524,7 +524,7 @@ function Shell() {
   }, [role]);
   async function signOut() {
     if (
-      readQueue(localStorage, user.id).length &&
+      readQueue(localStorage, user.id).some((o) => o.status !== "enviado") &&
       !window.confirm(
         "Há registros feitos sem internet que ainda não foram enviados. Se sair agora, eles continuam neste aparelho e serão enviados quando você entrar de novo. Sair mesmo assim?",
       )

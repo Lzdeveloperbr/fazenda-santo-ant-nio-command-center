@@ -13,6 +13,7 @@ import {
   fmtDate,
   littersQuery,
   SOW_STATUS,
+  sowVaccinationsOf,
   sowVaccinationsQuery,
   todayISO,
 } from "@/lib/farm";
@@ -20,6 +21,7 @@ import { isActiveSowStatus } from "@/lib/farm/reproduction";
 import { buildSowCard, type SowCard } from "@/lib/farm/sow-card";
 import { loadFailed } from "@/lib/load-state";
 import { LoadProblem } from "@/components/farm/LoadProblem";
+import { useVaccineSelect } from "@/components/farm/usePendingHealth";
 
 export const Route = createFileRoute("/_authenticated/cartoes-matriz")({
   head: () => ({
@@ -45,7 +47,11 @@ function CartoesMatriz() {
   const sows = useQuery(allSowsQuery),
     breedings = useQuery(breedingsQuery),
     litters = useQuery(littersQuery);
-  const vaccs = useQuery({ ...sowVaccinationsQuery, retry: false });
+  const vaccs = useQuery({
+    ...sowVaccinationsQuery,
+    select: useVaccineSelect(sowVaccinationsOf),
+    retry: false,
+  });
   const only =
     typeof window === "undefined"
       ? null

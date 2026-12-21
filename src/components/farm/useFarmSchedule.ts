@@ -6,16 +6,24 @@ import {
   littersQuery,
   pensQuery,
   pigletsQuery,
+  sowMedicationsOf,
   sowMedicationsQuery,
   sowsQuery,
+  sowVaccinationsOf,
   sowVaccinationsQuery,
   todayISO,
 } from "@/lib/farm";
+import {
+  useLitterHealthSelect,
+  useMedicationSelect,
+  usePigletSelect,
+  useVaccineSelect,
+} from "@/components/farm/usePendingHealth";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { autoSchedule, isMaternityPen } from "@/lib/farm/auto-schedule";
 import { suisengSchedule } from "@/lib/farm/suiseng";
 import { dueDoses } from "@/lib/farm/vaccine-doses";
-import { doseRecordsQuery } from "@/lib/farm/vaccine-doses-data";
+import { doseRecordsQuery, recentDoseRecords } from "@/lib/farm/vaccine-doses-data";
 import { loadFailed } from "@/lib/load-state";
 
 /**
@@ -28,13 +36,26 @@ export function useFarmSchedule() {
   const cycles = useQuery(breedingsQuery);
   const litters = useQuery(littersQuery);
   const protos = useQuery({ ...healthProtocolsQuery, retry: false });
-  const sowVacs = useQuery({ ...sowVaccinationsQuery, retry: false });
-  const sowMeds = useQuery({ ...sowMedicationsQuery, retry: false });
-  const health = useQuery({ ...litterHealthQuery, retry: false });
-  const piglets = useQuery({ ...pigletsQuery, retry: false });
+  // Com o que ainda está só no aparelho: o que foi feito sem internet sai de "a fazer".
+  const sowVacs = useQuery({
+    ...sowVaccinationsQuery,
+    select: useVaccineSelect(sowVaccinationsOf),
+    retry: false,
+  });
+  const sowMeds = useQuery({
+    ...sowMedicationsQuery,
+    select: useMedicationSelect(sowMedicationsOf),
+    retry: false,
+  });
+  const health = useQuery({ ...litterHealthQuery, select: useLitterHealthSelect(), retry: false });
+  const piglets = useQuery({ ...pigletsQuery, select: usePigletSelect(), retry: false });
   const settings = useQuery({ ...farmSettingsQuery, retry: false });
   const pens = useQuery({ ...pensQuery, retry: false });
-  const doseRecs = useQuery({ ...doseRecordsQuery, retry: 1 });
+  const doseRecs = useQuery({
+    ...doseRecordsQuery,
+    select: useVaccineSelect(recentDoseRecords),
+    retry: 1,
+  });
   const queries = [
     sows,
     cycles,
@@ -94,6 +115,7 @@ export function useFarmSchedule() {
     cycles,
     litters,
     protos,
+    piglets,
     doseRecs,
     build,
     /** Todas as leituras do calendário, para o aviso com "Tentar de novo". */

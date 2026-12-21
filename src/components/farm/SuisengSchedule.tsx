@@ -3,7 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowRight, CalendarDays, Syringe } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { breedingsQuery, fmtDate, littersQuery, sowVaccinationsQuery, sowsQuery, todayISO } from "@/lib/farm";
+import { breedingsQuery, fmtDate, littersQuery, sowVaccinationsOf, sowVaccinationsQuery, sowsQuery, todayISO } from "@/lib/farm";
+import { useVaccineSelect } from "@/components/farm/usePendingHealth";
 import { SUISENG_MANUFACTURER, SUISENG_SOURCE, suisengSchedule } from "@/lib/farm/suiseng";
 
 const LABEL = { atrasada: "Conferir atraso", hoje: "Prevista hoje", proxima: "Próximos 14 dias", programada: "Programada", registrada: "Aplicações registradas" };
@@ -11,7 +12,7 @@ const LABEL = { atrasada: "Conferir atraso", hoje: "Prevista hoje", proxima: "Pr
 export function SuisengSchedule() {
   const sows = useQuery(sowsQuery);
   const cycles = useQuery(breedingsQuery);
-  const records = useQuery(sowVaccinationsQuery);
+  const records = useQuery({ ...sowVaccinationsQuery, select: useVaccineSelect(sowVaccinationsOf) });
   const litters = useQuery(littersQuery);
   const [all, setAll] = useState(false);
   const reads = [sows, cycles, records, litters];

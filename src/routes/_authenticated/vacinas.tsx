@@ -29,6 +29,7 @@ import {
   sowsQuery,
   breedingsQuery,
   littersQuery,
+  sowVaccinationsOf,
   sowVaccinationsQuery,
   todayISO,
   type Sow,
@@ -58,6 +59,7 @@ import { WeighSow } from "@/components/farm/WeighSow";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { friendlyError } from "@/lib/errors";
 import { SuisengSchedule } from "@/components/farm/SuisengSchedule";
+import { useVaccineSelect } from "@/components/farm/usePendingHealth";
 import { DoseBoard } from "@/components/farm/DoseBoard";
 import { doseNotes, NextDoseFields, useDosePlanner } from "@/components/farm/NextDose";
 import type { DosePlan } from "@/lib/farm/vaccine-doses";
@@ -101,7 +103,7 @@ function MapaVacinas() {
     protos = useQuery(healthProtocolsQuery),
     breedings = useQuery(breedingsQuery),
     litters = useQuery(littersQuery),
-    recs = useQuery(sowVaccinationsQuery);
+    recs = useQuery({ ...sowVaccinationsQuery, select: useVaccineSelect(sowVaccinationsOf) });
   const [q, setQ] = useState("");
   const [only, setOnly] = useState<"todas" | "pendentes" | "sem_peso">("todas");
   const [selected, setSelected] = useState<Set<string>>(new Set());

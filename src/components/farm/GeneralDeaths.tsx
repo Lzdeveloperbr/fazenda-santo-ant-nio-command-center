@@ -141,7 +141,7 @@ export function GeneralDeathsPanel() {
   const events = useQuery(litterEventsQuery);
   const litters = useQuery(littersQuery);
   const profiles = useQuery(profilesQuery);
-  const pending = usePendingQueue("monitoring_records");
+  const pending = usePendingQueue("monitoring_records").filter((o) => o.status !== "enviado");
   const [open, setOpen] = useState(false);
   const today = todayISO();
   const rows = general.data ?? [];

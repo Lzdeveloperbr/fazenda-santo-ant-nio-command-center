@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   enqueueMany as enqueueManyG,
   readQueue as readQ,
@@ -16,7 +16,12 @@ import {
   sendWithin,
   SLOW,
   syncQueue,
+  filterUpdate,
+  saveAllOrQueue,
+  SENT_KEEP_MS,
+  type NewOp,
   type QueuedOp,
+  type Senders,
   type Remote,
   type Storage,
   upgradeOp,
@@ -324,5 +329,151 @@ describe("fila offline: mortes no geral guardadas para a tabela antiga", () => {
     // Os outros registros não mudam.
     const other = op("x1") as unknown as QueuedOp;
     expect(upgradeOp(other)).toBe(other);
+  });
+});
+
+describe("fila offline: enviado continua contando até as telas atualizarem", () => {
+  const ok: Remote = async () => ({ error: null });
+  it("com keepSent marca como enviado, não reenvia e apaga depois de um tempo", async () => {
+    const s = mem();
+    enqueue(s, op("a"));
+    const sent: string[] = [];
+    const remote: Remote = async (o) => {
+      sent.push(o.id);
+      return { error: null };
+    };
+    expect(await syncQueue(s, "u1", remote, true, true)).toMatchObject({ sent: 1, remaining: 0 });
+    expect(readQueue(s, "u1")).toMatchObject([{ id: "a", status: "enviado" }]);
+    await syncQueue(s, "u1", remote, true, true);
+    expect(sent).toEqual(["a"]);
+    const later = Date.now() + SENT_KEEP_MS + 1;
+    const now = vi.spyOn(Date, "now").mockReturnValue(later);
+    await syncQueue(s, "u1", remote, true, true);
+    now.mockRestore();
+    expect(readQueue(s, "u1")).toEqual([]);
+  });
+  it("alteração igual feita depois de enviada volta para a fila", async () => {
+    const s = mem();
+    const change = op("a", { kind: "update", table: "sows", payload: { status: "vazia" } });
+    enqueue(s, change);
+    await syncQueue(s, "u1", ok, true, true);
+    enqueue(s, change);
+    expect(readQueue(s, "u1").map((o) => o.status)).toEqual(["enviado", "pendente"]);
+  });
+});
+
+describe("fila offline: vários registros e marcações nos leitões", () => {
+  const ok: Remote = async () => ({ error: null });
+  const insert = (id: string, group?: string): NewOp => ({
+    id,
+    kind: "insert",
+    table: "medication_records",
+    payload: { id },
+    label: id,
+    userId: "u1",
+    ...(group && { group }),
+  });
+  const mark = (id: string, group?: string): NewOp => ({
+    id,
+    kind: "update",
+    table: "piglet_identifications",
+    payload: { iron_date: "2026-01-05" },
+    match: { column: "litter_id", value: "l1" },
+    onlyIf: { status: "ativo", iron_date: null },
+    label: id,
+    userId: "u1",
+    ...(group && { group }),
+  });
+  const down = () => {
+    throw new TypeError("Failed to fetch");
+  };
+
+  it("sem conexão guarda os registros antes das marcações", async () => {
+    const s = mem();
+    const send: Senders = { many: down, one: down };
+    expect(
+      await saveAllOrQueue(s, [insert("a", "g1"), insert("b")], [mark("m", "g1")], send, false),
+    ).toEqual({ state: "na_fila" });
+    expect(readQueue(s, "u1").map((o) => o.id)).toEqual(["a", "b", "m"]);
+  });
+  it("com conexão grava junto e marca os leitões; nada fica na fila", async () => {
+    const s = mem();
+    const rows: unknown[] = [];
+    const send: Senders = {
+      many: async (table, r) => {
+        rows.push([table, r]);
+        return { error: null };
+      },
+      one: ok,
+    };
+    expect(await saveAllOrQueue(s, [insert("a"), insert("b")], [mark("m")], send, true)).toEqual({
+      state: "salvo",
+    });
+    expect(rows).toEqual([["medication_records", [{ id: "a" }, { id: "b" }]]]);
+    expect(readQueue(s, "u1")).toEqual([]);
+  });
+  it("recusa não guarda nada; queda da rede na marcação guarda só a marcação", async () => {
+    const s = mem();
+    const refused: Senders = {
+      many: async () => ({ error: { code: "42501", message: "sem permissão" } }),
+      one: ok,
+    };
+    expect(await saveAllOrQueue(s, [insert("a")], [mark("m")], refused, true)).toMatchObject({
+      state: "erro",
+      code: "42501",
+    });
+    expect(readQueue(s, "u1")).toEqual([]);
+    const cut: Senders = { many: ok as unknown as Senders["many"], one: down };
+    expect(await saveAllOrQueue(s, [insert("a")], [mark("m")], cut, true)).toEqual({
+      state: "salvo",
+    });
+    expect(readQueue(s, "u1").map((o) => o.id)).toEqual(["m"]);
+  });
+  it("sinal fraco: sem resposta a tempo, guarda tudo (mesmo id no reenvio)", async () => {
+    const s = mem();
+    const slow: Senders = { many: () => new Promise(() => {}), one: ok };
+    expect(await saveAllOrQueue(s, [insert("a", "g1")], [mark("m", "g1")], slow, true, 5)).toEqual({
+      state: "na_fila",
+      slow: true,
+    });
+    expect(readQueue(s, "u1").map((o) => o.id)).toEqual(["a", "m"]);
+  });
+  it("registro recusado no envio da fila segura só a marcação dele", async () => {
+    const s = mem();
+    const send: Senders = { many: down, one: down };
+    await saveAllOrQueue(
+      s,
+      [insert("a", "g1"), insert("b", "g2")],
+      [mark("ma", "g1"), mark("mb", "g2")],
+      send,
+      false,
+    );
+    const sent: string[] = [];
+    await syncQueue(s, "u1", async (o) => {
+      if (o.id === "a") return { error: { code: "23503", message: "leitegada apagada" } };
+      sent.push(o.id);
+      return { error: null };
+    });
+    expect(sent).toEqual(["b", "mb"]);
+    expect(readQueue(s, "u1").map((o) => [o.id, o.status])).toEqual([
+      ["a", "erro"],
+      ["ma", "erro"],
+    ]);
+  });
+  it("o filtro da alteração: id ou outra coluna; vazio vira 'is null'", () => {
+    const calls: string[] = [];
+    const q: { eq: (c: string, v: string) => typeof q; is: (c: string, v: null) => typeof q } = {
+      eq: (c, v) => (calls.push(`${c}=${v}`), q),
+      is: (c) => (calls.push(`${c} is null`), q),
+    };
+    filterUpdate(q, { id: "x", onlyIf: { status: "lactante" } });
+    filterUpdate(q, mark("m"));
+    expect(calls).toEqual([
+      "id=x",
+      "status=lactante",
+      "litter_id=l1",
+      "status=ativo",
+      "iron_date is null",
+    ]);
   });
 });

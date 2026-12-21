@@ -22,6 +22,10 @@ export const OFFLINE_TABLES = [
   "sow_weighings",
   "vaccination_records",
   "monitoring_records",
+  "medication_records",
+  "piglet_identifications",
+  "batch_events",
+  "inventory_checks",
 ] as const;
 export type OfflineTable = (typeof OFFLINE_TABLES)[number];
 
@@ -35,17 +39,25 @@ export type QueuedOp = {
   group?: string;
   /**
    * Só para alterações: aplica apenas se a linha ainda tiver esses valores (ex.: status
-   * "lactante"), para um envio atrasado não desfazer o que foi registrado depois.
+   * "lactante"; null = coluna ainda vazia), para um envio atrasado não desfazer o que foi
+   * registrado depois.
    */
-  onlyIf?: Record<string, string>;
+  onlyIf?: Record<string, string | null>;
+  /** Só para alterações de várias linhas (ex.: todos os leitões de uma leitegada), sem o id. */
+  match?: { column: string; value: string };
   payload: Record<string, unknown>;
   label: string;
   userId: string;
   createdAt: string;
   attempts: number;
-  status: "pendente" | "erro";
+  /** "enviado": já está no servidor, fica um tempo aqui até as telas atualizarem. */
+  status: "pendente" | "erro" | "enviado";
+  sentAt?: number;
   error?: string;
 };
+
+/** Quanto tempo um item enviado continua contando nas listas (até os dados novos chegarem). */
+export const SENT_KEEP_MS = 10 * 60_000;
 
 export type Storage = { getItem(k: string): string | null; setItem(k: string, v: string): void };
 export type RemoteError = { code?: string; message: string; details?: string | null };
@@ -114,12 +126,16 @@ function writeQueue(storage: Storage, userId: string, list: QueuedOp[]) {
 }
 
 /** Mesmo registro com o mesmo conteúdo (duas alterações diferentes do mesmo alvo são dois itens). */
-function sameContent(a: Pick<QueuedOp, "id" | "kind" | "payload" | "onlyIf">, b: typeof a) {
+function sameContent(
+  a: Pick<QueuedOp, "id" | "kind" | "payload" | "onlyIf" | "match">,
+  b: typeof a,
+) {
   return (
     a.id === b.id &&
     a.kind === b.kind &&
     JSON.stringify(a.payload) === JSON.stringify(b.payload) &&
-    JSON.stringify(a.onlyIf ?? null) === JSON.stringify(b.onlyIf ?? null)
+    JSON.stringify(a.onlyIf ?? null) === JSON.stringify(b.onlyIf ?? null) &&
+    JSON.stringify(a.match ?? null) === JSON.stringify(b.match ?? null)
   );
 }
 
@@ -135,8 +151,10 @@ export function enqueue(
   const list = readQueue(storage, op.userId);
   // Inclusão: o id já basta. Alteração: só se for igual (a seguinte, diferente, entra depois).
   if (
-    list.some((o) =>
-      op.kind === "update" ? sameContent(o, op) : o.id === op.id && o.kind === op.kind,
+    list.some(
+      (o) =>
+        o.status !== "enviado" &&
+        (op.kind === "update" ? sameContent(o, op) : o.id === op.id && o.kind === op.kind),
     )
   )
     return; // já na fila
@@ -178,32 +196,38 @@ export type SyncResult = {
 };
 
 let syncing = false;
-/** Envia a fila em ordem. Para no primeiro erro de rede; registra recusas do servidor. */
+/**
+ * Envia a fila em ordem. Para no primeiro erro de rede; registra recusas do servidor.
+ * `keepSent`: o enviado fica marcado (não sai na hora) para as listas não o perderem antes de
+ * atualizar; é apagado numa rodada seguinte, depois de SENT_KEEP_MS.
+ */
 export async function syncQueue(
   storage: Storage,
   userId: string,
   remote: Remote,
   online = true,
+  keepSent = false,
 ): Promise<SyncResult> {
-  if (syncing)
-    return {
-      sent: 0,
-      failed: 0,
-      remaining: readQueue(storage, userId).length,
-      stoppedOffline: false,
-    };
+  const waiting = () => readQueue(storage, userId).filter((o) => o.status !== "enviado").length;
+  if (syncing) return { sent: 0, failed: 0, remaining: waiting(), stoppedOffline: false };
   syncing = true;
   let sent = 0,
     failed = 0,
     stoppedOffline = false;
   try {
+    if (keepSent) {
+      const list = readQueue(storage, userId);
+      const old = Date.now() - SENT_KEEP_MS;
+      const rest = list.filter((o) => o.status !== "enviado" || (o.sentAt ?? 0) > old);
+      if (rest.length !== list.length) writeQueue(storage, userId, rest);
+    }
     const failedGroups = new Set(
       readQueue(storage, userId)
         .filter((o) => o.status === "erro" && o.group)
         .map((o) => o.group!),
     );
     for (const op of readQueue(storage, userId)) {
-      if (op.status === "erro") continue;
+      if (op.status !== "pendente") continue;
       if (op.group && failedGroups.has(op.group)) {
         const list = readQueue(storage, userId);
         const i = list.findIndex((o) => sameOp(o, op));
@@ -232,7 +256,8 @@ export async function syncQueue(
       const idx = list.findIndex((o) => sameOp(o, op));
       if (idx < 0) continue;
       if (!error || (op.kind === "insert" && isAlreadySaved(error))) {
-        list.splice(idx, 1);
+        if (keepSent) list[idx] = { ...list[idx]!, status: "enviado", sentAt: Date.now() };
+        else list.splice(idx, 1);
         sent++;
       } else if (isNetworkError(error)) {
         list[idx] = { ...list[idx]!, attempts: list[idx]!.attempts + 1 };
@@ -254,7 +279,7 @@ export async function syncQueue(
   } finally {
     syncing = false;
   }
-  return { sent, failed, remaining: readQueue(storage, userId).length, stoppedOffline };
+  return { sent, failed, remaining: waiting(), stoppedOffline };
 }
 
 export function retry(storage: Storage, userId: string, id: string) {
@@ -283,6 +308,22 @@ export type SaveOutcome =
 export const SLOW_SAVE_MS = 15_000;
 export const SLOW = "lento" as const;
 
+/** Espera a resposta por até `ms`; depois disso devolve SLOW (o pedido segue sozinho). */
+async function within<T>(call: Promise<T>, ms: number): Promise<T | typeof SLOW> {
+  if (!(ms > 0)) return call;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      call,
+      new Promise<typeof SLOW>((resolve) => {
+        timer = setTimeout(() => resolve(SLOW), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Envia um registro. Se for inclusão e o servidor não responder em `ms`, para de esperar e
  * devolve SLOW: o pedido segue sozinho e, quando a fila reenviar, o mesmo id não duplica
@@ -295,18 +336,7 @@ export async function sendWithin(
   ms: number,
 ): Promise<Awaited<ReturnType<Remote>> | typeof SLOW> {
   const call = remote(op);
-  if (op.kind !== "insert" || !(ms > 0)) return call;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      call,
-      new Promise<typeof SLOW>((resolve) => {
-        timer = setTimeout(() => resolve(SLOW), ms);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
+  return op.kind === "insert" ? within(call, ms) : call;
 }
 
 /**
@@ -356,4 +386,95 @@ export function enqueueMany(
   ops: Omit<QueuedOp, "attempts" | "status" | "createdAt">[],
 ) {
   for (const op of ops) enqueue(storage, op);
+}
+
+/** Filtros de uma alteração: o registro pelo id (ou as linhas de `match`) e as condições de
+ * `onlyIf` (null = coluna ainda vazia). O mesmo filtro vale no envio direto e na fila. */
+export function filterUpdate<Q extends UpdateFilter<Q>>(
+  query: Q,
+  op: Pick<QueuedOp, "id" | "match" | "onlyIf">,
+): Q {
+  let q = query.eq(op.match?.column ?? "id", op.match?.value ?? op.id);
+  for (const [k, v] of Object.entries(op.onlyIf ?? {})) q = v === null ? q.is(k, null) : q.eq(k, v);
+  return q;
+}
+export type UpdateFilter<Q> = {
+  eq: (column: string, value: string) => Q;
+  is: (column: string, value: null) => Q;
+};
+
+export type NewOp = Omit<QueuedOp, "attempts" | "status" | "createdAt">;
+export type Senders = {
+  /** Inclusões de uma tabela numa só ida ao servidor (tudo ou nada). */
+  many: (
+    table: OfflineTable,
+    rows: Record<string, unknown>[],
+  ) => Promise<{ error: RemoteError | null }>;
+  one: Remote;
+};
+
+/**
+ * Uma ação com registros novos (ex.: vacina em várias porcas) e marcações que vêm junto (ex.: a
+ * data do ferro nos leitões). Cada tabela vai numa só gravação. Sem conexão, sem resposta a
+ * tempo ou com a rede caindo, o que faltar fica no aparelho com o mesmo id (reenvio não
+ * duplica); a marcação leva o grupo do registro, para uma recusa segurar só o que é dela.
+ */
+export async function saveAllOrQueue(
+  storage: Storage,
+  records: NewOp[],
+  marks: NewOp[],
+  send: Senders,
+  online: boolean,
+  slowMs = SLOW_SAVE_MS,
+): Promise<SaveOutcome & { markError?: RemoteError }> {
+  const toError = (e: unknown): RemoteError => ({
+    message: e instanceof Error ? e.message : String(e),
+  });
+  const keep = (rest: NewOp[], slow?: boolean): SaveOutcome => {
+    enqueueMany(storage, [...rest, ...marks]);
+    return slow ? { state: "na_fila", slow: true } : { state: "na_fila" };
+  };
+  if (!online) return keep(records);
+  let left = records;
+  for (const table of new Set(records.map((r) => r.table))) {
+    let error: RemoteError | null;
+    try {
+      const rows = left.filter((r) => r.table === table).map((r) => r.payload);
+      const res = await within(send.many(table, rows), slowMs);
+      if (res === SLOW) return keep(left, true);
+      ({ error } = res);
+    } catch (e) {
+      error = toError(e);
+    }
+    if (error) {
+      if (isNetworkError(error)) return keep(left);
+      return { state: "erro", message: error.message, ...(error.code && { code: error.code }) };
+    }
+    left = left.filter((r) => r.table !== table);
+  }
+  // Registros salvos. As marcações só preenchem o que está vazio, então repetir é inofensivo.
+  let markError: RemoteError | undefined;
+  for (let i = 0; i < marks.length; i++) {
+    let error: RemoteError | null;
+    try {
+      const res = await within(
+        send.one({ ...marks[i]!, createdAt: "", attempts: 0, status: "pendente" }),
+        slowMs,
+      );
+      if (res === SLOW) {
+        enqueueMany(storage, marks.slice(i));
+        break;
+      }
+      ({ error } = res);
+    } catch (e) {
+      error = toError(e);
+    }
+    if (!error) continue;
+    if (isNetworkError(error)) {
+      enqueueMany(storage, marks.slice(i));
+      break;
+    }
+    markError ??= error;
+  }
+  return markError ? { state: "salvo", markError } : { state: "salvo" };
 }

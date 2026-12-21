@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { breedingsQuery, fmtDate, healthProtocolsQuery, littersQuery, todayISO } from "@/lib/farm";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { addDays, daysBetween } from "@/lib/farm/gestation";
-import { doseRecordsQuery } from "@/lib/farm/vaccine-doses-data";
+import { doseRecordsQuery, recentDoseRecords } from "@/lib/farm/vaccine-doses-data";
+import { useVaccineSelect } from "@/components/farm/usePendingHealth";
 import { loadFailed } from "@/lib/load-state";
 import {
   doseCycleFor,
@@ -36,7 +37,11 @@ export function useDosePlanner() {
   const breedings = useQuery(breedingsQuery);
   const litters = useQuery(littersQuery);
   const settings = useQuery({ ...farmSettingsQuery, retry: false });
-  const records = useQuery({ ...doseRecordsQuery, retry: 1 });
+  const records = useQuery({
+    ...doseRecordsQuery,
+    select: useVaccineSelect(recentDoseRecords),
+    retry: 1,
+  });
   const gest = settings.data?.gestation.gestationDays ?? 114;
   // Sem as vacinas já registradas (sem internet e sem cópia), a conta não sabe qual dose é.
   const failed = loadFailed(breedings, litters, records);

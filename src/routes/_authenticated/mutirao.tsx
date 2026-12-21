@@ -1,18 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ClipboardCheck, ShieldCheck, HelpCircle } from "lucide-react";
 import { inventoryQuery, sowsQuery, fmtDate, todayISO, type Sow } from "@/lib/farm";
 import { loadFailed } from "@/lib/load-state";
 import { LoadProblem } from "@/components/farm/LoadProblem";
+import { OUTCOME_MESSAGE, useOfflineSave, usePendingQueue } from "@/components/farm/OfflineSync";
+import { pendingRows } from "@/lib/offline/pending";
 import { isActiveSowStatus } from "@/lib/farm/reproduction";
-import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { FormDialog, Field, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { friendlyError } from "@/lib/errors";
 
 export const Route = createFileRoute("/_authenticated/mutirao")({
   head: () => ({ meta: [
@@ -31,8 +31,12 @@ function Mutirao() {
   const sows = useQuery(sowsQuery);
   const checks = useQuery(inventoryQuery);
   const [only, setOnly] = useState<"todas" | "faltam" | "naosei">("todas");
+  // Conferências feitas sem internet: já contam como feitas, para não conferir duas vezes.
+  const queued = usePendingQueue("inventory_checks");
+  const waiting = useMemo(() => pendingRows(queued).filter((p) => !checks.data?.some((c) => c.id === p["id"])).reverse() as unknown as NonNullable<typeof checks.data>, [queued, checks.data]);
+  const waitingIds = new Set(waiting.map((c) => c.id));
   const active = (sows.data ?? []).filter((s) => isActiveSowStatus(s.status));
-  const latest = useMemo(() => { const m = new Map<string, NonNullable<typeof checks.data>[number]>(); for (const c of checks.data ?? []) if (c.sow_id && !m.has(c.sow_id)) m.set(c.sow_id, c); return m; }, [checks.data]);
+  const latest = useMemo(() => { const m = new Map<string, NonNullable<typeof checks.data>[number]>(); const all = [...waiting, ...(checks.data ?? [])].sort((a, b) => b.check_date.localeCompare(a.check_date)); for (const c of all) if (c.sow_id && !m.has(c.sow_id)) m.set(c.sow_id, c); return m; }, [checks.data, waiting]);
   const done = active.filter((s) => latest.has(s.id)).length;
   const proven = active.filter((s) => latest.get(s.id)?.confidence === "comprovada").length;
   const unknown = active.filter((s) => { const c = latest.get(s.id); return c && (c.observed_status === "desconhecida" || c.confidence === "nao_confirmada"); }).length;
@@ -53,6 +57,7 @@ function Mutirao() {
         <Stat label={"Ainda \"não sei\""} value={unknown} />
       </div>
       {active.length > 0 && <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${(done / active.length) * 100}%` }} /></div>}
+      {waiting.length > 0 && <p className="text-xs font-semibold text-warn">⏳ {waiting.length} conferência(s) guardada(s) neste aparelho, aguardando internet.</p>}
       <div className="flex flex-wrap gap-2">
         {([["todas", "Todas"], ["faltam", "Faltam conferir"], ["naosei", "Não confirmadas"]] as const).map(([k, l]) => <button key={k} onClick={() => setOnly(k)} className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${only === k ? "bg-primary text-primary-foreground" : "bg-card"}`}>{l}</button>)}
         <Link to="/matrizes" className="ml-auto text-xs font-semibold text-info underline">Achou matriz sem cadastro? Cadastrar</Link>
@@ -67,7 +72,7 @@ function Mutirao() {
                 c.confidence === "comprovada" ? <span className="flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-xs font-semibold text-ok"><ShieldCheck className="h-3.5 w-3.5" />Comprovada</span> :
                 <span className="flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-xs font-semibold text-warn"><HelpCircle className="h-3.5 w-3.5" />Não confirmada</span>}
             </div>
-            {c && <p className="mt-2 text-sm">Viu: <strong>{OBS[c.observed_status]}</strong>{c.pen_code ? ` · baia ${c.pen_code}` : ""}{c.piglets_counted != null ? ` · ${c.piglets_counted} leitões` : ""} <span className="text-xs text-muted-foreground">({fmtDate(c.check_date)})</span></p>}
+            {c && <p className="mt-2 text-sm">Viu: <strong>{OBS[c.observed_status]}</strong>{c.pen_code ? ` · baia ${c.pen_code}` : ""}{c.piglets_counted != null ? ` · ${c.piglets_counted} leitões` : ""} <span className="text-xs text-muted-foreground">({fmtDate(c.check_date)})</span>{waitingIds.has(c.id) && <span className="text-xs font-semibold text-warn"> · ⏳ aguardando internet</span>}</p>}
             <div className="mt-3"><CheckDialog sow={s} /></div>
           </article>); })}</div>}
     </div>
@@ -75,11 +80,11 @@ function Mutirao() {
 }
 
 function CheckDialog({ sow }: { sow: Sow }) {
-  const qc = useQueryClient(); const [busy, setBusy] = useState(false);
+  const save = useOfflineSave(); const [busy, setBusy] = useState(false);
   return <FormDialog title={`Conferir ${sow.ear_tag}`} trigger={<Button size="sm" variant="outline" className="w-full"><ClipboardCheck className="mr-2 h-4 w-4" />Registrar conferência</Button>}>{(close) =>
     <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); setBusy(true); const f = new FormData(e.currentTarget); const pig = String(f.get("piglets") ?? "");
-      const { error } = await supabase.from("inventory_checks").insert({ sow_id: sow.id, pen_code: String(f.get("pen") || "") || null, observed_status: String(f.get("obs")), confidence: String(f.get("conf")), piglets_counted: pig === "" ? null : Number(pig), check_date: String(f.get("date")), notes: String(f.get("notes") || "") || null });
-      setBusy(false); if (error) return void toast.error(friendlyError(error)); toast.success("Conferência salva."); qc.invalidateQueries({ queryKey: ["inventory_checks"] }); close(); }}>
+      const out = await save("inventory_checks", { sow_id: sow.id, pen_code: String(f.get("pen") || "") || null, observed_status: String(f.get("obs")), confidence: String(f.get("conf")), piglets_counted: pig === "" ? null : Number(pig), check_date: String(f.get("date")), notes: String(f.get("notes") || "") || null }, `Conferência · ${sow.ear_tag}`);
+      setBusy(false); if (out.state === "erro") return void toast.error(out.message); if (out.state === "na_fila") toast.warning(OUTCOME_MESSAGE.na_fila); else toast.success("Conferência salva."); close(); }}>
       <div className="grid grid-cols-2 gap-3"><Field label="Data"><Input name="date" type="date" defaultValue={todayISO()} max={todayISO()} className="h-11" required /></Field><Field label="Baia onde está"><Input name="pen" className="h-11" placeholder="Ex.: M-03" /></Field></div>
       <Field label="O que você viu"><select name="obs" className={selectCls} defaultValue="desconhecida">{Object.entries(OBS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
       <Field label="Essa informação é"><select name="conf" className={selectCls} defaultValue="nao_confirmada"><option value="comprovada">Comprovada (vi, tem registro ou exame)</option><option value="nao_confirmada">Não confirmada (achismo, alguém falou)</option></select></Field>

@@ -802,6 +802,9 @@ export function litterMedicationsOf(rows: MedicationScheduleRecord[]) {
 export const litterHealthQuery = queryOptions({
   queryKey: ["vaccination_records", "leitegadas"],
   queryFn: async ({ client }) => {
+    // Espera as outras invalidações do mesmo gesto (vacinas e depois remédios): sem isso, os
+    // remédios ainda pareceriam frescos e o ferro recém-registrado não apareceria.
+    await Promise.resolve();
     const [v, m] = await Promise.all([
       client.fetchQuery(vaccineScheduleQuery),
       client.fetchQuery(medicationScheduleQuery),

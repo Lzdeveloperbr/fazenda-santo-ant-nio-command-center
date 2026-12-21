@@ -5,7 +5,6 @@ import { Syringe } from "lucide-react";
 import { Field, FormDialog, SubmitRow } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
 import {
@@ -18,6 +17,9 @@ import {
   todayISO,
 } from "@/lib/farm";
 import { ironDoneOn } from "@/lib/farm/litter-care";
+import { hasUnmarked, pigletMark } from "@/lib/offline/pending";
+import { OUTCOME_MESSAGE, useOfflineAction } from "@/components/farm/OfflineSync";
+import { useLitterHealthSelect, usePigletSelect } from "@/components/farm/usePendingHealth";
 
 /** "Já dei ferro em todos": registra o ferro de uma vez em todas as leitegadas que faltam. */
 export function BulkIron({ compact }: { compact?: boolean }) {
@@ -25,8 +27,10 @@ export function BulkIron({ compact }: { compact?: boolean }) {
   const perms = usePermissions();
   const litters = useQuery(littersQuery);
   const sows = useQuery(sowsQuery);
-  const health = useQuery({ ...litterHealthQuery, retry: false });
-  const piglets = useQuery({ ...pigletsQuery, retry: false });
+  // Com o que está só no aparelho: ferro já dado sem internet não aparece de novo.
+  const health = useQuery({ ...litterHealthQuery, select: useLitterHealthSelect(), retry: false });
+  const piglets = useQuery({ ...pigletsQuery, select: usePigletSelect(), retry: false });
+  const act = useOfflineAction();
   const [busy, setBusy] = useState(false);
   const [skip, setSkip] = useState<Set<string>>(new Set());
   if (perms && !perms.canWrite) return null;
@@ -49,40 +53,43 @@ export function BulkIron({ compact }: { compact?: boolean }) {
       return;
     }
     setBusy(true);
-    const { error } = await supabase.from("medication_records").insert(
-      chosen.map((l) => ({
-        animal_scope: "leitegada",
-        sow_id: l.sow_id,
-        litter_id: l.id,
-        product_name: product,
-        administration_start: date,
-        animals_treated: livePiglets(l),
-        notes: "Ferro em todos os leitões (lançamento em lote).",
-      })),
+    const out = await act(
+      chosen.map((l) => {
+        const mark = pigletMark(l.id, "iron_date", date, `Ferro nos leitões · ${tag(l.sow_id)}`);
+        return {
+          record: {
+            table: "medication_records",
+            label: `Ferro · leitegada da ${tag(l.sow_id)}`,
+            payload: {
+              animal_scope: "leitegada",
+              sow_id: l.sow_id,
+              litter_id: l.id,
+              product_name: product,
+              administration_start: date,
+              animals_treated: livePiglets(l),
+              notes: "Ferro em todos os leitões (lançamento em lote).",
+            },
+          },
+          marks: hasUnmarked(piglets.data, mark) ? [mark] : [],
+        };
+      }),
     );
-    if (!error)
-      await supabase
-        .from("piglet_identifications")
-        .update({ iron_date: date })
-        .in(
-          "litter_id",
-          chosen.map((l) => l.id),
-        )
-        .eq("status", "ativo")
-        .is("iron_date", null);
     setBusy(false);
-    if (error) {
-      toast.error(friendlyError(error));
+    if (out.state === "erro") {
+      toast.error(out.message);
       return;
     }
-    toast.success(`Ferro registrado em ${chosen.length} leitegada(s).`);
+    if (out.markError)
+      toast.error(`Registrado, mas não marcou os leitões: ${friendlyError(out.markError)}`);
+    if (out.state === "na_fila") toast.warning(OUTCOME_MESSAGE.na_fila);
+    else toast.success(`Ferro registrado em ${chosen.length} leitegada(s).`);
     setSkip(new Set());
+    close();
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["vaccination_records"] }),
       qc.invalidateQueries({ queryKey: ["medication_records"] }),
       qc.invalidateQueries({ queryKey: ["piglet_identifications"] }),
     ]);
-    close();
   }
 
   return (
