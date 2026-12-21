@@ -547,21 +547,53 @@ export const favoritesQuery = queryOptions({
 });
 
 export type VaccinationRecord = Database["public"]["Tables"]["vaccination_records"]["Row"];
-/** Vacinações individuais de matrizes (para o mapa de vacinação). */
-export const sowVaccinationsQuery = queryOptions({
-  queryKey: ["vaccination_records", "matrizes"],
+
+/** Vacinas (todas as categorias e datas) nas colunas da agenda e da conta das próximas doses. */
+export type VaccineScheduleRecord = Pick<
+  VaccinationRecord,
+  | "id"
+  | "vaccine_name"
+  | "next_due_date"
+  | "sow_id"
+  | "litter_id"
+  | "animal_scope"
+  | "piglet_identifier"
+  | "target_group"
+  | "pen_id"
+  | "vaccination_date"
+  | "notes"
+>;
+/**
+ * Uma leitura só para a agenda, o sino de lembretes e a conta das próximas doses (antes eram
+ * duas leituras das mesmas colunas). A conta das doses filtra os últimos dias no aparelho.
+ */
+export const vaccineScheduleQuery = queryOptions({
+  queryKey: ["vaccination_records", "agenda"],
+  staleTime: 60_000,
   queryFn: () =>
-    readAll<VaccinationRecord>(
-      (a, b) =>
-        supabase
-          .from("vaccination_records")
-          .select("*")
-          .eq("animal_scope", "matriz")
-          .order("vaccination_date", { ascending: false })
-          .order("id")
-          .range(a, b),
-      5000,
+    readAll<VaccineScheduleRecord>((a, b) =>
+      supabase
+        .from("vaccination_records")
+        .select(
+          "id, vaccine_name, next_due_date, sow_id, litter_id, animal_scope, piglet_identifier, target_group, pen_id, vaccination_date, notes",
+        )
+        .order("id")
+        .range(a, b),
     ),
+});
+
+/** Vacinações individuais de matrizes, mais recente primeiro (vacinação desc, id). */
+export function sowVaccinationsOf(rows: VaccineScheduleRecord[]) {
+  return rows
+    .filter((r) => r.animal_scope === "matriz")
+    .sort(
+      (a, b) => b.vaccination_date.localeCompare(a.vaccination_date) || a.id.localeCompare(b.id),
+    );
+}
+/** Vacinações individuais de matrizes (para o mapa de vacinação), da leitura única. */
+export const sowVaccinationsQuery = queryOptions({
+  ...vaccineScheduleQuery,
+  select: sowVaccinationsOf,
 });
 
 export type SowWeighing = Database["public"]["Tables"]["sow_weighings"]["Row"];
@@ -581,53 +613,94 @@ export const sowWeighingsQuery = queryOptions({
     ),
 });
 
-/** Tratamentos das matrizes (vermífugo etc.), para o calendário automático. */
-export const sowMedicationsQuery = queryOptions({
-  queryKey: ["medication_records", "matrizes"],
+/** Tratamentos (todas as categorias) nas colunas que a agenda e o calendário automático usam. */
+export type MedicationScheduleRecord = {
+  id: string;
+  product_name: string;
+  administration_start: string;
+  administration_end: string | null;
+  sow_id: string | null;
+  litter_id: string | null;
+  animal_scope: string;
+};
+/** Uma leitura só para a agenda, o sino de lembretes e os tratamentos de matrizes e leitegadas. */
+export const medicationScheduleQuery = queryOptions({
+  queryKey: ["medication_records", "agenda"],
+  staleTime: 60_000,
   queryFn: () =>
-    readAll<{ sow_id: string | null; product_name: string; administration_start: string }>(
-      (a, b) =>
-        supabase
-          .from("medication_records")
-          .select("sow_id, product_name, administration_start")
-          .eq("animal_scope", "matriz")
-          .order("administration_start", { ascending: false })
-          .order("id")
-          .range(a, b),
-      5000,
+    readAll<MedicationScheduleRecord>((a, b) =>
+      supabase
+        .from("medication_records")
+        .select(
+          "id, product_name, administration_start, administration_end, sow_id, litter_id, animal_scope",
+        )
+        .order("id")
+        .range(a, b),
     ),
 });
 
-/** Aplicações feitas em leitegadas (vacinas e tratamentos), para o mapa das leitegadas. */
+/** Só matrizes, mais recente primeiro (mesma ordem da leitura antiga: início desc, id). */
+export function sowMedicationsOf(rows: MedicationScheduleRecord[]) {
+  return rows
+    .filter((r) => r.animal_scope === "matriz")
+    .sort(
+      (a, b) =>
+        b.administration_start.localeCompare(a.administration_start) || a.id.localeCompare(b.id),
+    )
+    .map((r) => ({
+      sow_id: r.sow_id,
+      product_name: r.product_name,
+      administration_start: r.administration_start,
+    }));
+}
+
+/** Tratamentos das matrizes (vermífugo etc.), para o calendário automático. */
+export const sowMedicationsQuery = queryOptions({
+  ...medicationScheduleQuery,
+  select: sowMedicationsOf,
+});
+
+/** Vacinas aplicadas em leitegadas, mais recente primeiro. */
+export function litterVaccinesOf(rows: VaccineScheduleRecord[]) {
+  return rows
+    .filter((r) => r.litter_id !== null)
+    .sort(
+      (a, b) => b.vaccination_date.localeCompare(a.vaccination_date) || a.id.localeCompare(b.id),
+    )
+    .map((r) => ({
+      litter_id: r.litter_id,
+      vaccine_name: r.vaccine_name,
+      vaccination_date: r.vaccination_date,
+      next_due_date: r.next_due_date,
+    }));
+}
+
+/** Tratamentos aplicados em leitegadas, mais recente primeiro. */
+export function litterMedicationsOf(rows: MedicationScheduleRecord[]) {
+  return rows
+    .filter((r) => r.litter_id !== null)
+    .sort(
+      (a, b) =>
+        b.administration_start.localeCompare(a.administration_start) || a.id.localeCompare(b.id),
+    )
+    .map((r) => ({
+      litter_id: r.litter_id,
+      product_name: r.product_name,
+      administration_start: r.administration_start,
+    }));
+}
+
+/**
+ * Aplicações feitas em leitegadas (vacinas e tratamentos), para o mapa das leitegadas. Sai das
+ * leituras únicas de vacinas e tratamentos (já no aparelho), sem baixar tudo de novo.
+ */
 export const litterHealthQuery = queryOptions({
   queryKey: ["vaccination_records", "leitegadas"],
-  queryFn: async () => {
+  queryFn: async ({ client }) => {
     const [v, m] = await Promise.all([
-      readAll<
-        Pick<VaccinationRecord, "litter_id" | "vaccine_name" | "vaccination_date" | "next_due_date">
-      >(
-        (a, b) =>
-          supabase
-            .from("vaccination_records")
-            .select("litter_id, vaccine_name, vaccination_date, next_due_date")
-            .not("litter_id", "is", null)
-            .order("vaccination_date", { ascending: false })
-            .order("id")
-            .range(a, b),
-        5000,
-      ),
-      readAll<{ litter_id: string | null; product_name: string; administration_start: string }>(
-        (a, b) =>
-          supabase
-            .from("medication_records")
-            .select("litter_id, product_name, administration_start")
-            .not("litter_id", "is", null)
-            .order("administration_start", { ascending: false })
-            .order("id")
-            .range(a, b),
-        5000,
-      ),
+      client.fetchQuery(vaccineScheduleQuery),
+      client.fetchQuery(medicationScheduleQuery),
     ]);
-    return { vacs: v, meds: m };
+    return { vacs: litterVaccinesOf(v), meds: litterMedicationsOf(m) };
   },
 });

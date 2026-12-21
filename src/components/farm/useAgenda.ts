@@ -9,8 +9,10 @@ import {
   healthProtocolsQuery,
   littersQuery,
   medicationLotsQuery,
+  medicationScheduleQuery,
   medicationsQuery,
   tasksQuery,
+  vaccineScheduleQuery,
 } from "@/lib/farm";
 import { farmSettingsQuery, DEFAULT_FARM_SETTINGS } from "@/lib/farm/farm-settings";
 import { buildAgenda } from "@/lib/farm/agenda";
@@ -50,35 +52,9 @@ export function useAgenda(from: string, to: string, today: string, enabled = tru
     ),
     ...o,
   });
-  const vacc = useQuery({
-    ...q<{
-      id: string;
-      vaccine_name: string;
-      next_due_date: string | null;
-      sow_id: string | null;
-      litter_id: string | null;
-      animal_scope: string;
-      piglet_identifier: string | null;
-      target_group: string | null;
-      pen_id: string | null;
-      vaccination_date: string;
-      notes: string | null;
-    }>(
-      "vacc",
-      "vaccination_records",
-      "id,vaccine_name,next_due_date,sow_id,litter_id,animal_scope,piglet_identifier,target_group,pen_id,vaccination_date,notes",
-    ),
-    ...o,
-  });
-  const medr = useQuery({
-    ...q<{
-      id: string;
-      product_name: string;
-      administration_end: string | null;
-      sow_id: string | null;
-    }>("medr", "medication_records", "id,product_name,administration_end,sow_id"),
-    ...o,
-  });
+  // Mesmas leituras da conta das doses e do calendário automático (uma vez só por tela).
+  const vacc = useQuery({ ...vaccineScheduleQuery, ...o });
+  const medr = useQuery({ ...medicationScheduleQuery, ...o });
   const hev = useQuery({
     ...q<{ id: string; follow_up_date: string | null; clinical_signs: string; status: string }>(
       "hev",
