@@ -94,7 +94,7 @@ export function SubscriptionSettings() {
           <p className="text-sm text-muted-foreground">A contratação é concluída com segurança no ambiente do Mercado Pago.</p>
         </div>
         {plans.isLoading ? <p className="text-sm text-muted-foreground">Carregando planos…</p> :
-          plans.error ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar os planos.</p> :
+          plans.error && !plans.data ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar os planos.</p> :
           plans.data?.length ? (
             <div className="grid gap-3 md:grid-cols-2">
               {plans.data.map((plan) => (

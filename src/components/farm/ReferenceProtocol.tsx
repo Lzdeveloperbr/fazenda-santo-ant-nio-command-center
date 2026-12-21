@@ -25,7 +25,7 @@ export function ReferenceProtocolPanel() {
   const protos = useQuery({ ...healthProtocolsQuery, retry: false });
   const [busy, setBusy] = useState(false);
   const [validator, setValidator] = useState("");
-  if (protos.isError || !protos.data) return null;
+  if (!protos.data) return null;
   const missing = missingReference(protos.data);
   const pending = protos.data.filter((p) => p.active && !p.validated_at);
   const can = !!perms?.canManageHealth;

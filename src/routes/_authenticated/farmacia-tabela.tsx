@@ -25,6 +25,8 @@ import {
   ROUTE_LABEL,
 } from "@/lib/farm/med-catalog";
 import { friendlyError } from "@/lib/errors";
+import { blockedLoad } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import { usePermissions } from "@/lib/access";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -64,7 +66,8 @@ function FarmaciaTabela() {
   const meds = useQuery(medicationsQuery);
   const [busy, setBusy] = useState(false);
   const list = meds.data ?? [];
-  const missing = missingFromCatalog(list.map((m) => m.name));
+  // Sem a lista carregada, não dá para saber o que falta (oferecer tudo duplicaria cadastros).
+  const missing = meds.data ? missingFromCatalog(list.map((m) => m.name)) : [];
 
   async function addCatalog() {
     if (!missing.length) return;
@@ -163,10 +166,14 @@ function FarmaciaTabela() {
         </div>
       )}
 
-      {meds.isLoading ? (
-        <p className="text-sm text-muted-foreground">Carregando…</p>
-      ) : meds.isError ? (
-        <Empty>{friendlyError(meds.error)}</Empty>
+      {blockedLoad(meds) ? (
+        <LoadProblem queries={[meds]} what="a farmácia da granja" />
+      ) : meds.data === undefined ? (
+        meds.isError ? (
+          <Empty>{friendlyError(meds.error)}</Empty>
+        ) : (
+          <p className="text-sm text-muted-foreground">Carregando…</p>
+        )
       ) : !list.length ? (
         <Empty>
           Nenhum medicamento cadastrado ainda.

@@ -21,7 +21,10 @@ import {
   stockItemsQuery,
   stockMovementsQuery,
   pigletDeathsQuery,
+  penDiaryQuery,
 } from "@/lib/farm";
+import { loadFailed } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import { farmSettingsQuery, DEFAULT_FARM_SETTINGS } from "@/lib/farm/farm-settings";
 import { deathsByMonth } from "@/lib/farm/mortality";
 import { sowSituation, SOW_SITUATIONS, type SowSituation } from "@/lib/farm/sow-profile";
@@ -89,13 +92,7 @@ export function DashboardCommand({ from, to, today }: { from: string; to: string
       "movement_type,quantity_kg,movement_date",
     ),
   );
-  const penRecords = useQuery(
-    generic<{ pen_id: string; event_date: string; animal_count: number | null }>(
-      "penrec",
-      "pen_records",
-      "pen_id,event_date,animal_count",
-    ),
-  );
+  const penRecords = useQuery(penDiaryQuery);
   const cfg = settings.data ?? DEFAULT_FARM_SETTINGS;
   const agenda = useAgenda(today, today, today);
   const past = useAgenda(addDays(today, -90), today, today);
@@ -329,6 +326,17 @@ export function DashboardCommand({ from, to, today }: { from: string; to: string
     "desmamada",
     "vazia",
   ];
+  // Sem algum dos registros, o painel inventaria alertas ("baias sem censo") e zeros.
+  const reads = [
+    ...[sows, breedings, litters, events, diagnoses, sowEvents, piglets, settings, feeds],
+    ...[lots, meds, items, moves, finance, pens, general, feedUse, penRecords],
+    ...agenda.queries,
+    ...past.queries,
+  ];
+  if (loadFailed(...reads)) return <LoadProblem queries={reads} what="os indicadores" />;
+  if (reads.some((q) => q.isLoading))
+    return <p className="text-sm text-muted-foreground">Carregando indicadores…</p>;
+
   return (
     <div className="space-y-5">
       <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">

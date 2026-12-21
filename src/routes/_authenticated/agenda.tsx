@@ -14,6 +14,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { LoadProblem } from "@/components/farm/LoadProblem";
+import { blockedLoad } from "@/lib/load-state";
 import { FormDialog, Field, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -465,9 +466,15 @@ function Protocols() {
         {perms?.canManageHealth && <ProtocolDialog />}
       </div>
       <ReferenceProtocolPanel />
-      {protocols.isError ? (
-        <Empty>Protocolos indisponíveis: aplique a migration 0019 no banco.</Empty>
-      ) : (protocols.data ?? []).length === 0 ? (
+      {protocols.data === undefined ? (
+        blockedLoad(protocols) ? (
+          <LoadProblem queries={[protocols]} what="os protocolos da granja" />
+        ) : protocols.isError ? (
+          <Empty>Protocolos indisponíveis: aplique a migration 0019 no banco.</Empty>
+        ) : (
+          <p className="text-sm text-muted-foreground">Carregando…</p>
+        )
+      ) : protocols.data.length === 0 ? (
         <Empty>Nenhum protocolo cadastrado.</Empty>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">

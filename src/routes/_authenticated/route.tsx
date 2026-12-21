@@ -487,21 +487,26 @@ function Shell() {
     });
   }
   const perms = useQuery(accessQuery(user.id));
+  const [copyChecked, setCopyChecked] = useState(false);
   const online = useOnline();
   const profile = useQuery({
     queryKey: ["profile-name", user.id],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("profiles")
         .select("display_name")
         .eq("id", user.id)
         .maybeSingle();
+      // Sem internet, fica o nome guardado (e não o e-mail no lugar dele).
+      if (error) throw error;
       return data?.display_name ?? user.email ?? "Usuário";
     },
   });
+  // Com a permissão guardada no aparelho, uma atualização que falha (sem sinal) não esconde
+  // a tela: o banco confere a permissão de novo em cada leitura e gravação.
   const access = {
     isLoading: perms.isLoading,
-    isError: perms.isError,
+    isError: perms.isError && !perms.data,
     refetch: perms.refetch,
     data: perms.data
       ? { member: perms.data.role !== null, name: profile.data ?? user.email ?? "Usuário" }
@@ -673,7 +678,7 @@ function Shell() {
     "h-10 w-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-foreground/5 hover:text-foreground";
   return (
     <TooltipProvider delayDuration={200}>
-      <OfflineData userId={user.id} paths={OFFLINE_PATHS} />
+      <OfflineData userId={user.id} paths={OFFLINE_PATHS} onRestored={setCopyChecked} />
       <div
         className={`min-h-screen bg-background transition-[padding] duration-300 ${collapsed ? "md:pl-[76px]" : "md:pl-[256px]"}`}
       >
@@ -870,7 +875,7 @@ function Shell() {
           )}
           <SchemaBanner />
           {access.isLoading ? (
-            online ? (
+            online || !copyChecked ? (
               <div className="panel p-8 text-center text-sm text-muted-foreground">
                 Preparando o ambiente da fazenda…
               </div>
@@ -878,10 +883,9 @@ function Shell() {
               <div className="panel mx-auto mt-10 max-w-md p-6 text-center">
                 <p className="label-tech">Sem conexão</p>
                 <p className="mt-3 text-sm text-muted-foreground">
-                  O aplicativo abriu, mas os dados da granja só são carregados com internet: este
-                  aparelho não guarda uma cópia do banco. Assim que a conexão voltar, tudo aparece.
-                  Registros feitos durante uma queda de conexão, com o app já aberto, ficam
-                  guardados e são enviados depois.
+                  Este aparelho ainda não tem uma cópia dos dados da granja. Abra o app uma vez com
+                  internet: depois as telas principais abrem mesmo sem sinal. Registros feitos sem
+                  sinal ficam guardados e são enviados depois.
                 </p>
               </div>
             )

@@ -65,9 +65,15 @@ export function SemenBatches() {
         As doses do lote diminuem quando uma cobertura usa o lote; o banco recusa lote vencido ou
         sem doses. Corrigir a cobertura devolve as doses.
       </p>
-      {batches.isError ? (
-        <Empty>Lotes de sêmen indisponíveis: aplique a migration 0021 no banco.</Empty>
-      ) : (batches.data ?? []).length === 0 ? (
+      {batches.data === undefined ? (
+        blockedLoad(batches) ? (
+          <LoadProblem queries={[batches]} what="os lotes de sêmen" />
+        ) : batches.isError ? (
+          <Empty>Lotes de sêmen indisponíveis: aplique a migration 0021 no banco.</Empty>
+        ) : (
+          <p className="text-sm text-muted-foreground">Carregando…</p>
+        )
+      ) : batches.data.length === 0 ? (
         <Empty>Nenhum lote de sêmen cadastrado.</Empty>
       ) : (
         <div className="panel overflow-x-auto p-0">
@@ -247,7 +253,7 @@ export function SemenBatchFields() {
     const s = semenState(b, today);
     return s !== "vencido" && s !== "sem_doses";
   });
-  if (batches.isError || usable.length === 0) return null;
+  if (usable.length === 0) return null;
   return (
     <div className="grid grid-cols-2 gap-3">
       <Field label="Lote de sêmen (controle de doses)">
@@ -290,9 +296,15 @@ export function HeatDetections({ sows }: { sows: Sow[] }) {
         Registre quando o cio começou e terminou. Cios em aberto aparecem primeiro para registrar o
         término.
       </p>
-      {heats.isError ? (
-        <Empty>Observações de cio indisponíveis: aplique a migration 0021 no banco.</Empty>
-      ) : (heats.data ?? []).length === 0 ? (
+      {heats.data === undefined ? (
+        blockedLoad(heats) ? (
+          <LoadProblem queries={[heats]} what="as observações de cio" />
+        ) : heats.isError ? (
+          <Empty>Observações de cio indisponíveis: aplique a migration 0021 no banco.</Empty>
+        ) : (
+          <p className="text-sm text-muted-foreground">Carregando…</p>
+        )
+      ) : heats.data.length === 0 ? (
         <Empty>Nenhum cio registrado.</Empty>
       ) : (
         <ul className="space-y-2">
@@ -696,9 +708,15 @@ export function FeedPlans() {
         técnico (nome e registro); só planos validados aparecem como vigentes. Mudar a ração ou a
         quantidade exige nova validação.
       </p>
-      {plans.isError ? (
-        <Empty>Planos indisponíveis: aplique a migration 0021 no banco.</Empty>
-      ) : (plans.data ?? []).length === 0 ? (
+      {plans.data === undefined ? (
+        blockedLoad(plans) ? (
+          <LoadProblem queries={[plans]} what="os planos de alimentação" />
+        ) : plans.isError ? (
+          <Empty>Planos indisponíveis: aplique a migration 0021 no banco.</Empty>
+        ) : (
+          <p className="text-sm text-muted-foreground">Carregando…</p>
+        )
+      ) : plans.data.length === 0 ? (
         <Empty>Nenhum plano cadastrado.</Empty>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">

@@ -213,7 +213,7 @@ export function GeneralDeathsPanel() {
           ))}
         </ul>
       )}
-      {(general.isError || countsUnknown) && (
+      {((general.isError && general.data === undefined) || countsUnknown) && (
         <p className="rounded-lg bg-amber-500/10 p-2 text-sm">
           {countsUnknown && "Os números ficam com “—” até os dados carregarem. "}
           {friendlyError(

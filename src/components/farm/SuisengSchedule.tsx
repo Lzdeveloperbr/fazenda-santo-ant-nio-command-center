@@ -14,15 +14,20 @@ export function SuisengSchedule() {
   const records = useQuery(sowVaccinationsQuery);
   const litters = useQuery(littersQuery);
   const [all, setAll] = useState(false);
-  const loading = sows.isPending || cycles.isPending || records.isPending || litters.isPending;
-  const error = sows.error || cycles.error || records.error || litters.error;
+  const reads = [sows, cycles, records, litters];
+  // Só avisa quando não há o que mostrar: com a cópia do aparelho, uma atualização que falha
+  // (sem sinal) não esconde o cronograma.
+  const unavailable = reads.some(
+    (q) => q.data === undefined && (q.isError || q.fetchStatus === "paused"),
+  );
+  const loading = !unavailable && reads.some((q) => q.isPending);
   const rows = suisengSchedule(sows.data ?? [], cycles.data ?? [], records.data ?? [], litters.data ?? [], todayISO());
   const pending = rows.filter((r) => r.next);
   const visible = all ? rows : pending.filter((r) => r.status !== "programada");
   const retry = () => { void sows.refetch(); void cycles.refetch(); void records.refetch(); void litters.refetch(); };
 
   // Sem data de cobertura não há cronograma pelo parto: a conta vem da própria dose aplicada.
-  if (!loading && !error && !rows.length)
+  if (!loading && !unavailable && !rows.length)
     return <section aria-label="Cronograma SUISENG" className="panel flex items-start gap-3 p-4 sm:p-5">
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Syringe className="h-5 w-5" /></span>
       <div className="min-w-0 flex-1">
@@ -43,7 +48,7 @@ export function SuisengSchedule() {
         {[{ label: "Esquema inicial · 1ª dose", when: "42 dias antes do parto" }, { label: "Esquema inicial · 2ª dose", when: "21 dias antes do parto" }, { label: "Gestações seguintes · reforço", when: "21 dias antes do parto" }].map((s) => <div key={s.label} className="rounded-xl border border-border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">{s.label}</p><p className="mt-1 text-sm font-semibold">{s.when}</p></div>)}
       </div>
       <p className="flex items-start gap-2 rounded-lg bg-warn/10 p-3 text-xs leading-relaxed text-foreground"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" /><span>Você informou que as porcas nunca receberam SUISENG: o planejamento começa pelo esquema inicial de duas doses. Confirme com o veterinário e a bula brasileira vigente, especialmente para porcas próximas do parto. Datas não confirmam aplicação.</span></p>
-      {loading ? <p role="status" className="text-sm text-muted-foreground">Carregando cronograma SUISENG…</p> : error ? <div role="alert"><p className="text-sm text-destructive">Não foi possível conferir o cronograma. A lista pode estar incompleta.</p><Button variant="outline" className="mt-2 min-h-11" onClick={retry}>Tentar novamente</Button></div> : <>
+      {loading ? <p role="status" className="text-sm text-muted-foreground">Carregando cronograma SUISENG…</p> : unavailable ? <div role="alert"><p className="text-sm text-destructive">Não foi possível conferir o cronograma. A lista pode estar incompleta.</p><Button variant="outline" className="mt-2 min-h-11" onClick={retry}>Tentar novamente</Button></div> : <>
         <div className="grid grid-cols-3 gap-2" aria-label="Resumo SUISENG">
           {[{ key: "atrasada", label: "A conferir", tone: "text-destructive" }, { key: "hoje", label: "Hoje", tone: "text-primary" }, { key: "proxima", label: "Em 14 dias", tone: "text-foreground" }].map((s) => <div key={s.key} className="rounded-xl bg-muted/40 p-3"><p className={`font-mono text-2xl font-bold ${s.tone}`}>{pending.filter((r) => r.status === s.key).length}</p><p className="text-xs text-muted-foreground">{s.label}</p></div>)}
         </div>
