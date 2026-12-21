@@ -131,6 +131,7 @@ function ImportarMatrizes() {
         </p>
         <Input
           type="file"
+          aria-label="Planilha CSV das matrizes"
           accept=".csv,text/csv"
           onChange={(e) => void read(e.target.files?.[0])}
           className="h-12"

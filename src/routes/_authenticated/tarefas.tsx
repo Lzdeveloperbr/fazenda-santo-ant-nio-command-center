@@ -87,7 +87,7 @@ function Tarefas() {
           ))}
         </div>
         <select aria-label="Filtrar por setor" value={sectorFilter} onChange={(e)=>setSectorFilter(e.target.value)} className={`${selectCls} w-auto`}><option value="todos">Todos os setores</option>{SECTORS.map((s)=><option key={s} value={s}>{s}</option>)}</select>
-        <select value={who} onChange={(e) => setWho(e.target.value)} className={`${selectCls} w-auto`}>
+        <select aria-label="Filtrar por responsável" value={who} onChange={(e) => setWho(e.target.value)} className={`${selectCls} w-auto`}>
           <option value="todos">Todos os responsáveis</option>
           {(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
         </select>

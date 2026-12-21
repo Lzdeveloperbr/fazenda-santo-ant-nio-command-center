@@ -368,7 +368,12 @@ function Relatorios() {
                 {table.rows.length === 0 ? (
                   <Empty>Nenhum registro para estes filtros.</Empty>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div
+                    className="overflow-x-auto"
+                    role="region"
+                    aria-label={`Tabela: ${report.title}`}
+                    tabIndex={0}
+                  >
                     <table className="w-full text-xs">
                       <thead className="bg-muted/40 text-left text-muted-foreground">
                         <tr>

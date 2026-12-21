@@ -263,7 +263,12 @@ function Mortalidade() {
         </div>
       </section>
 
-      <section className="panel overflow-x-auto p-0">
+      <section
+        className="panel overflow-x-auto p-0"
+        role="region"
+        aria-label="Tabela de mortalidade"
+        tabIndex={0}
+      >
         {loading ? (
           <p className="p-5 text-sm text-muted-foreground">Carregando…</p>
         ) : rows.length === 0 ? (

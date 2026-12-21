@@ -54,7 +54,7 @@ function MonthReport() {
     <div className="fin-report space-y-5">
       <style>{`@media print { @page { size: A4; margin: 12mm; } body * { visibility: hidden !important; } .fin-report, .fin-report * { visibility: visible !important; } .fin-report { position: absolute; inset: 0; } .no-print { display: none !important; } }`}</style>
       <SectionTitle kicker="Administração" title={`Financeiro · ${mm}/${y}`} action={<div className="no-print flex flex-wrap gap-2"><EntryDialog /><Button variant="outline" size="sm" onClick={() => window.print()}><Printer className="mr-1 h-4 w-4" />Relatório</Button></div>} />
-      <div className="no-print"><Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="h-10 w-44" /></div>
+      <div className="no-print"><Input type="month" aria-label="Mês" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="h-10 w-44" /></div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Receita recebida" value={brl(s.receitaPaga)} hint={s.receitaPendente ? `+ ${brl(s.receitaPendente)} a receber` : undefined} />
         <Stat label="Despesa paga" value={brl(s.despesaPaga)} hint={s.despesaPendente ? `+ ${brl(s.despesaPendente)} pendente` : undefined} />
@@ -68,7 +68,7 @@ function MonthReport() {
           <div><dt className="text-xs text-muted-foreground">Nascidos vivos</dt><dd className="font-mono text-xl font-bold">{monthLitters.reduce((a, l) => a + l.born_alive, 0)}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Leitões desmamados</dt><dd className="font-mono text-xl font-bold">{weaned}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Mortes de leitões</dt><dd className="font-mono text-xl font-bold">{deaths}</dd></div>
-          <div className="col-span-2"><dt className="text-xs text-muted-foreground">Custo por leitão desmamado</dt><dd className="font-mono text-xl font-bold">{cpw == null ? "—" : brl(cpw)}</dd><p className="text-xs text-muted-foreground">{cpw == null ? "Precisa de despesas e desmames registrados no mês." : "Todas as despesas do mês ÷ leitões desmamados no mês (estimativa)."}</p></div>
+          <div className="col-span-2"><dt className="text-xs text-muted-foreground">Custo por leitão desmamado</dt><dd className="font-mono text-xl font-bold">{cpw == null ? "—" : brl(cpw)}</dd><dd className="text-xs text-muted-foreground">{cpw == null ? "Precisa de despesas e desmames registrados no mês." : "Todas as despesas do mês ÷ leitões desmamados no mês (estimativa)."}</dd></div>
         </dl>
         {byCat.length > 0 && <div className="mt-5 space-y-2"><p className="label-tech">Onde o dinheiro foi gasto</p>{byCat.map(([c, v]) => <div key={c} className="text-sm"><div className="flex justify-between"><span>{c}</span><span className="font-mono">{brl(v)}</span></div><div className="mt-1 h-2 rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${(v / maxCat) * 100}%` }} /></div></div>)}</div>}
       </section>

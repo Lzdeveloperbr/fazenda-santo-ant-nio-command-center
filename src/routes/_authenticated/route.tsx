@@ -389,6 +389,18 @@ const NAV = [
   },
 ] as const;
 const OFFLINE_PATHS = NAV.map((n) => n.to as string);
+/** Telas que já mostram o próprio título principal (h1); nas outras a casca põe um para leitor de tela. */
+const OWN_TITLE = [
+  "/painel",
+  "/ambiencia",
+  "/biblioteca-suinos",
+  "/calculadoras",
+  "/farmacia-tabela",
+  "/gestacao",
+  "/matrizes/",
+  "/relatorio-geral",
+  "/resumo-do-dia",
+];
 const BOTTOM_GERAL = ["/painel", "/matrizes", "/parto", "/gestacao", "/maternidade"] as const;
 // Quem cuida da reprodução: quadro, cobertura guiada, gestação e matrizes.
 const BOTTOM_REPRO = ["/reproducao", "/manejo-guiado", "/gestacao", "/matrizes"] as const;
@@ -656,6 +668,7 @@ function Shell() {
         <aside
           className={`sidebar-surface fixed inset-y-0 right-0 z-50 flex w-[min(86vw,320px)] flex-col overflow-y-auto border-l border-sidebar-border bg-sidebar px-3 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] shadow-2xl transition-transform duration-300 md:hidden ${mobileOpen ? "translate-x-0" : "translate-x-full"}`}
           aria-hidden={!mobileOpen}
+          inert={!mobileOpen}
         >
           <div className="mb-5 flex items-start justify-between gap-2 px-2">
             <div className="min-w-0">
@@ -708,11 +721,7 @@ function Shell() {
                 <PanelLeftClose className="h-[18px] w-[18px]" />
               )}
             </button>
-            <Link
-              to="/painel"
-              className="flex min-w-0 items-center gap-3 md:hidden"
-              aria-label="Ir para o início"
-            >
+            <Link to="/painel" className="flex min-w-0 items-center gap-3 md:hidden">
               <LogoMark className="h-10 w-10 shrink-0" />
               <span className="min-w-0 leading-tight">
                 <span className="block truncate text-[1.02rem] font-semibold tracking-tight">
@@ -721,6 +730,7 @@ function Shell() {
                 <span className="block truncate text-xs text-muted-foreground">
                   {onHome ? firstName || "Gestão de suinocultura" : "Fazenda Santo Antônio"}
                 </span>
+                <span className="sr-only"> (ir para o início)</span>
               </span>
             </Link>
             <nav
@@ -823,6 +833,10 @@ function Shell() {
           key={active?.to}
           className="animate-rise mx-auto min-h-[calc(100vh-64px)] max-w-7xl px-3 py-4 pb-28 sm:px-6 md:px-8 md:py-8 md:pb-10"
         >
+          {/* Título da tela para leitor de tela (as telas com título grande próprio já têm o seu). */}
+          {!OWN_TITLE.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p)) && (
+            <h1 className="sr-only">{active?.label ?? "Fazenda Santo Antônio"}</h1>
+          )}
           <SchemaBanner />
           {access.isLoading ? (
             online ? (
@@ -903,7 +917,7 @@ function Shell() {
             variant="ghost"
             onClick={() => setMobileOpen(true)}
             className={`relative h-auto min-h-[62px] flex-auto rounded-none flex-col items-center justify-center gap-1 px-1 text-[.68rem] leading-none tracking-tight shadow-none ${active && !BOTTOM.includes(active.to as never) ? "font-semibold text-primary" : "font-medium text-muted-foreground"}`}
-            aria-label="Abrir todos os módulos"
+            aria-label="Mais: abrir todos os módulos"
           >
             {active && !BOTTOM.includes(active.to as never) && (
               <span className="absolute top-0 h-[3px] w-9 rounded-b-full bg-primary" />

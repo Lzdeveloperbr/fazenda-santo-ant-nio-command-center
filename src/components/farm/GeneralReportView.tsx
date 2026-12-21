@@ -101,7 +101,12 @@ function Table({ t }: { t: ReportTable }) {
           {t.empty}
         </p>
       ) : (
-        <div className="greport-scroll overflow-x-auto rounded-lg border border-neutral-300">
+        <div
+          className="greport-scroll overflow-x-auto rounded-lg border border-neutral-300"
+          role="region"
+          aria-label={t.title}
+          tabIndex={0}
+        >
           <table
             className="w-full border-collapse text-sm"
             // No celular, tabela larga rola para o lado em vez de espremer as colunas.
