@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { readAll, readAllOrEmpty } from "@/lib/pages";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -228,6 +228,21 @@ export async function recordWeaningGap(p: {
     responsible: p.responsible ?? null,
   });
   return error;
+}
+
+export const COUNT_CHANGED =
+  "A contagem de leitões mudou (lançamento novo ou aguardando internet).";
+
+/**
+ * Antes de desmamar: a contagem da tela ainda é a do servidor? Devolve as leitegadas que mudaram
+ * (senão a diferença viraria "Faltaram no desmame" contando a mesma morte duas vezes).
+ */
+export async function changedLitters(qc: QueryClient, shown: { id: string; live: number }[]) {
+  const fresh = await qc.fetchQuery({ ...littersQuery, staleTime: 0 });
+  return shown.filter((s) => {
+    const l = fresh.find((x) => x.id === s.id);
+    return !l || livePiglets(l) !== s.live;
+  });
 }
 
 /** Últimos 2 anos de mortes no geral (a chave começa por monitoring_records: atualiza junto). */

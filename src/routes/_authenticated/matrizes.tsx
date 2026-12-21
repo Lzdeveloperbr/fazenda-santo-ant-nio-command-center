@@ -47,6 +47,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { friendlyError } from "@/lib/errors";
 import { parseMoneyBR } from "@/lib/numbers";
 import { useSendBeforeBreeding, WAITING_SOW } from "@/components/farm/usePendingCycles";
+import { useLitterSelect } from "@/components/farm/usePendingHealth";
 
 export const Route = createFileRoute("/_authenticated/matrizes")({
   head: () => ({
@@ -76,7 +77,7 @@ function Matrizes() {
   const qc = useQueryClient();
   const allSows = useQuery(allSowsQuery);
   const breedings = useQuery(breedingsQuery);
-  const litters = useQuery(littersQuery);
+  const litters = useQuery({ ...littersQuery, select: useLitterSelect() });
   const [filter, setFilter] = useState<SowFilter>(EMPTY_FILTER);
   const { q, status } = filter;
   const setQ = (v: string) => setFilter((f) => ({ ...f, q: v }));

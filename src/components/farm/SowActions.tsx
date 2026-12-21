@@ -13,6 +13,7 @@ import {
   AdoptionAction,
   EventAction,
 } from "@/components/farm/LitterActions";
+import { useLitterSelect } from "@/components/farm/usePendingHealth";
 
 function Group({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
@@ -32,7 +33,7 @@ function Group({ icon, title, children }: { icon: ReactNode; title: string; chil
 export function SowActions({ sow, health }: { sow: Sow; health?: ReactNode }) {
   const qc = useQueryClient();
   const perms = usePermissions();
-  const litters = useQuery(littersQuery);
+  const litters = useQuery({ ...littersQuery, select: useLitterSelect() });
   const sows = useQuery(sowsQuery);
   if (perms && !perms.canWrite) return null;
   if (sow.archived_at) return null;

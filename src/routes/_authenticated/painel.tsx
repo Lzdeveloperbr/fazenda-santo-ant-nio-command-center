@@ -61,6 +61,7 @@ import { isActiveSowStatus } from "@/lib/farm/reproduction";
 import { usePermissions } from "@/lib/access";
 import { LoadProblem } from "@/components/farm/LoadProblem";
 import { loadFailed } from "@/lib/load-state";
+import { useLitterSelect } from "@/components/farm/usePendingHealth";
 
 export const Route = createFileRoute("/_authenticated/painel")({
   head: () => ({
@@ -84,7 +85,7 @@ export const Route = createFileRoute("/_authenticated/painel")({
 function Dashboard() {
   const sows = useQuery(sowsQuery);
   const breedings = useQuery(breedingsQuery);
-  const litters = useQuery(littersQuery);
+  const litters = useQuery({ ...littersQuery, select: useLitterSelect() });
   const tasks = useQuery(tasksQuery);
   const events = useQuery(litterEventsQuery);
   const diagnoses = useQuery(diagnosesQuery);

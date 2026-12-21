@@ -6,11 +6,12 @@ import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { BulkWeaning } from "@/components/farm/BulkWeaning";
 import { DEFAULT_WEANING_AGE, nextWeekday, weaningList } from "@/lib/farm/weaning-day";
 import { holidayKind, holidayOn } from "@/lib/farm/holidays";
+import { useLitterSelect } from "@/components/farm/usePendingHealth";
 
 /** Tela inicial: porcas que vão desmamar na quinta-feira (dia de desmame da granja). */
 export function WeaningThursday() {
   const today = todayISO();
-  const litters = useQuery(littersQuery);
+  const litters = useQuery({ ...littersQuery, select: useLitterSelect() });
   const sows = useQuery(sowsQuery);
   const settings = useQuery({ ...farmSettingsQuery, retry: false });
   const minAge = settings.data?.weaningAgeDays ?? DEFAULT_WEANING_AGE;

@@ -14,6 +14,7 @@ import { todayISO, fmtDate, sowsQuery, littersQuery, livePiglets, penDiaryQuery,
 import { OUTCOME_MESSAGE, useOfflineSave } from "@/components/farm/OfflineSync";
 import { PenMap } from "@/components/farm/PenMap";
 import { friendlyError } from "@/lib/errors";
+import { useLitterSelect } from "@/components/farm/usePendingHealth";
 
 const db = supabase as any;
 const pensQuery = { queryKey: ["farm_pens"], queryFn: async () => { const {data,error}=await db.from("farm_pens").select("*").order("sector").order("code"); if(error)throw error; return data??[]; } };
@@ -201,7 +202,7 @@ function NewRecord({pens,products,onDone,label="Novo registro"}:{pens:any[];prod
 
 /** Matrizes e leitegadas vinculadas à baia (cadastro da matriz e baia do parto). */
 function PenAnimals({penId,capacity}:{penId:string;capacity:number}){
- const sows=useQuery(sowsQuery);const litters=useQuery(littersQuery);
+ const sows=useQuery(sowsQuery);const litters=useQuery({ ...littersQuery, select: useLitterSelect() });
  const inPen=(sows.data??[]).filter(s=>s.pen_id===penId&&!["morta","descartada","transferida"].includes(s.status));
  const nursing=(litters.data??[]).filter(l=>l.pen_id===penId&&l.status==="maternidade");
  if(!inPen.length&&!nursing.length)return null;

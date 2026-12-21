@@ -1,8 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { pensQuery, pigletsQuery, recordWeaningGap, todayISO, type Litter } from "@/lib/farm";
+import {
+  changedLitters,
+  COUNT_CHANGED,
+  pensQuery,
+  pigletsQuery,
+  recordWeaningGap,
+  todayISO,
+  type Litter,
+} from "@/lib/farm";
+import {
+  usePigletSelect,
+  useSendBeforeWeaning,
+  WAITING_LITTER,
+} from "@/components/farm/usePendingHealth";
 import { litterEventError } from "@/lib/farm/reproduction";
 import { FormDialog, SubmitRow, Field, selectCls } from "@/components/farm/FormDialog";
 import { MORTALITY_CAUSES, weaningSexError } from "@/lib/farm/maternity";
@@ -50,6 +63,8 @@ export function EventAction({
 }) {
   const [busy, setBusy] = useState(false);
   const saveOffline = useOfflineSave();
+  const qc = useQueryClient();
+  const sendBeforeWeaning = useSendBeforeWeaning();
   return (
     <FormDialog
       title={`${a.label} · ${tag}`}
@@ -144,6 +159,25 @@ export function EventAction({
               if (!navigator.onLine) {
                 setBusy(false);
                 toast.error("O desmame precisa de conexão com a internet para ser confirmado.");
+                return;
+              }
+              if (!(await sendBeforeWeaning([l.id]))) {
+                setBusy(false);
+                toast.error(WAITING_LITTER);
+                return;
+              }
+              let changed;
+              try {
+                changed = await changedLitters(qc, [{ id: l.id, live }]);
+              } catch (err) {
+                setBusy(false);
+                toast.error(friendlyError(err));
+                return;
+              }
+              if (changed.length) {
+                setBusy(false);
+                toast.error(`${COUNT_CHANGED} Abra o desmame de novo e confira.`);
+                close();
                 return;
               }
               // Saíram menos que a conta: lança antes a diferença na leitegada ("Faltaram no
@@ -268,7 +302,7 @@ export function EventAction({
 }
 
 function MortalityFields({ litterId }: { litterId: string }) {
-  const piglets = useQuery(pigletsQuery);
+  const piglets = useQuery({ ...pigletsQuery, select: usePigletSelect() });
   const alive = (piglets.data ?? []).filter(
     (p) => p.litter_id === litterId && (p.status ?? "ativo") === "ativo",
   );

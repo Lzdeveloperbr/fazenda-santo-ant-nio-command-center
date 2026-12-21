@@ -1,23 +1,30 @@
 /**
- * Vacinas, remédios e marcações dos leitões registrados sem internet entram nas listas: o que
- * já foi feito sai de "a fazer" e não é lançado duas vezes. Usar como `select` da consulta.
+ * Vacinas, remédios, mortes e marcações dos leitões registrados sem internet entram nas listas e
+ * contas: o que já foi feito não é lançado duas vezes. Usar como `select` da consulta.
  */
 import { useCallback } from "react";
-import { useQueuedOps } from "@/components/farm/OfflineSync";
+import { useRouteContext } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { syncPending, useQueuedOps } from "@/components/farm/OfflineSync";
 import {
   litterMedicationsOf,
+  littersQuery,
   litterVaccinesOf,
+  type Litter,
   type MedicationScheduleRecord,
   type Piglet,
   type VaccineScheduleRecord,
 } from "@/lib/farm";
 import {
   addPending,
+  applyPendingLitterEvents,
+  applyPendingPigletDeaths,
   applyPendingUpdates,
   asMedication,
   asVaccine,
   pendingRows,
 } from "@/lib/offline/pending";
+import { readQueue } from "@/lib/offline/queue";
 
 /** `pick` é a escolha que a tela já fazia; precisa ser estável (função fora do componente). */
 export function useVaccineSelect<T>(pick: (rows: VaccineScheduleRecord[]) => T) {
@@ -59,8 +66,50 @@ export function useLitterHealthSelect() {
   );
 }
 
-/** Leitões identificados com as datas de ferro e castração que estão aguardando envio. */
+/** Leitões identificados com ferro, castração e mortes que estão aguardando envio. */
 export function usePigletSelect() {
   const ops = useQueuedOps("piglet_identifications");
-  return useCallback((rows: Piglet[]) => applyPendingUpdates(rows, ops), [ops]);
+  const events = useQueuedOps("litter_events");
+  return useCallback(
+    (rows: Piglet[]) => applyPendingPigletDeaths(applyPendingUpdates(rows, ops), events),
+    [ops, events],
+  );
+}
+
+/** Para o `littersQuery`: mortes, transferências e pesagens ainda não lidas do servidor já contam. */
+export function useLitterSelect() {
+  const events = useQueuedOps("litter_events");
+  const readAt = useQueryClient().getQueryState(littersQuery.queryKey)?.dataUpdatedAt ?? 0;
+  return useCallback(
+    (rows: Litter[]) => applyPendingLitterEvents(rows, events, readAt),
+    [events, readAt],
+  );
+}
+
+export const WAITING_LITTER =
+  "Há um lançamento desta leitegada aguardando internet. Espere enviar (indicador no topo) antes do desmame.";
+
+/**
+ * Antes do desmame: envia o que está guardado das leitegadas, para a conta do servidor bater com
+ * a da tela. Devolve false se algo continua só no aparelho.
+ */
+export function useSendBeforeWeaning() {
+  const { user } = useRouteContext({ from: "/_authenticated" });
+  const qc = useQueryClient();
+  return useCallback(
+    async (litterIds: string[]) => {
+      const waiting = () =>
+        readQueue(localStorage, user.id).some(
+          (o) =>
+            o.table === "litter_events" &&
+            o.status === "pendente" &&
+            litterIds.includes(String(o.payload["litter_id"])),
+        );
+      if (!waiting()) return true;
+      const sent = await syncPending(user.id);
+      if (sent.sent) void qc.invalidateQueries();
+      return !waiting();
+    },
+    [user.id, qc],
+  );
 }

@@ -106,6 +106,63 @@ export function pendingCycleOps(ops: QueuedOp[], sowId: string) {
   );
 }
 
+type LitterRow = {
+  id: string;
+  deaths: number;
+  transfers_in: number;
+  transfers_out: number;
+  avg_weight: number | null;
+};
+
+/**
+ * Contas das leitegadas com o que o servidor ainda não contou (mesmas regras do banco): o que está
+ * pendente e o que foi enviado depois da última leitura (`readAt`), para a conta não voltar atrás.
+ */
+export function applyPendingLitterEvents<T extends LitterRow>(
+  litters: T[],
+  ops: QueuedOp[],
+  readAt: number,
+): T[] {
+  const events = ops.filter(
+    (o) =>
+      o.kind === "insert" &&
+      (o.status === "pendente" || (o.status === "enviado" && (o.sentAt ?? 0) > readAt)),
+  );
+  if (!events.length) return litters;
+  return litters.map((l) =>
+    events.reduce<T>((row, o) => {
+      if (o.payload["litter_id"] !== row.id) return row;
+      const q = Number(o.payload["quantity"] ?? 0);
+      switch (o.payload["event_type"]) {
+        case "morte":
+          return { ...row, deaths: row.deaths + q };
+        case "transferencia_entrada":
+          return { ...row, transfers_in: row.transfers_in + q };
+        case "transferencia_saida":
+          return { ...row, transfers_out: row.transfers_out + q };
+        case "pesagem":
+          return { ...row, avg_weight: Number(o.payload["value"]) };
+        default:
+          return row;
+      }
+    }, l),
+  );
+}
+
+/** Leitão identificado cuja morte ainda está no aparelho já conta como morto. */
+export function applyPendingPigletDeaths<T extends { id: string; status: string }>(
+  piglets: T[],
+  ops: QueuedOp[],
+): T[] {
+  const dead = new Set(
+    ops
+      .filter((o) => o.status !== "erro" && o.payload["event_type"] === "morte")
+      .map((o) => o.payload["piglet_id"])
+      .filter(Boolean),
+  );
+  return dead.size ? piglets.map((p) => (dead.has(p.id) ? { ...p, status: "morto" } : p)) : piglets;
+}
+
 /** Marcação nos leitões identificados ativos que ainda não têm a data (ferro, castração). */
 export function pigletMark(
   litterId: string,

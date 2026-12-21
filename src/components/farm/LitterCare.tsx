@@ -35,7 +35,11 @@ import { pigletMark } from "@/lib/offline/pending";
 import { loadFailed } from "@/lib/load-state";
 import { LoadProblem } from "@/components/farm/LoadProblem";
 import { OUTCOME_MESSAGE, useOfflineAction } from "@/components/farm/OfflineSync";
-import { useLitterHealthSelect, usePigletSelect } from "@/components/farm/usePendingHealth";
+import {
+  useLitterHealthSelect,
+  useLitterSelect,
+  usePigletSelect,
+} from "@/components/farm/usePendingHealth";
 
 const TONE: Record<LitterState, string> = {
   atrasada: "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300",
@@ -60,7 +64,7 @@ export function LitterCareMap() {
   const today = todayISO();
   const perms = usePermissions();
   const protos = useQuery(healthProtocolsQuery),
-    litters = useQuery(littersQuery),
+    litters = useQuery({ ...littersQuery, select: useLitterSelect() }),
     sows = useQuery(sowsQuery);
   // Com o que está só no aparelho: o que foi feito sem internet aparece como feito.
   const health = useQuery({ ...litterHealthQuery, select: useLitterHealthSelect() }),

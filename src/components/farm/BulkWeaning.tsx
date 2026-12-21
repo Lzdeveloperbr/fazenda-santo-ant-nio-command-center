@@ -4,12 +4,21 @@ import { toast } from "sonner";
 import { PackageCheck } from "lucide-react";
 import { Field, FormDialog, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { useOfflineSave } from "@/components/farm/OfflineSync";
+import { useSendBeforeWeaning, WAITING_LITTER } from "@/components/farm/usePendingHealth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
-import { fmtDate, livePiglets, pensQuery, recordWeaningGap, todayISO } from "@/lib/farm";
+import {
+  changedLitters,
+  COUNT_CHANGED,
+  fmtDate,
+  livePiglets,
+  pensQuery,
+  recordWeaningGap,
+  todayISO,
+} from "@/lib/farm";
 
 type Lit = { id: string; sow_id: string; farrowing_date: string; status: string } & Parameters<
   typeof livePiglets
@@ -42,6 +51,7 @@ export function BulkWeaning({
   const [skip, setSkip] = useState<Set<string>>(new Set());
   const [counts, setCounts] = useState<Record<string, string>>({});
   const saveOffline = useOfflineSave();
+  const sendBeforeWeaning = useSendBeforeWeaning();
   if (!perms?.canWrite || !litters.length) return null;
   const chosen = litters.filter((x) => !skip.has(x.litter.id) && livePiglets(x.litter) > 0);
   // Quantos saíram de cada porca: vazio = a conta da porca.
@@ -81,6 +91,27 @@ export function BulkWeaning({
     const statusLater: string[] = [];
     const statusFailed: string[] = [];
     let fail: string | null = null;
+    if (!(await sendBeforeWeaning(chosen.map((x) => x.litter.id)))) {
+      setBusy(false);
+      toast.error(WAITING_LITTER);
+      return;
+    }
+    try {
+      const changed = await changedLitters(
+        qc,
+        chosen.map((x) => ({ id: x.litter.id, live: livePiglets(x.litter) })),
+      );
+      if (changed.length) {
+        const who = chosen.filter((x) => changed.some((c) => c.id === x.litter.id));
+        setBusy(false);
+        toast.error(`${COUNT_CHANGED} Confira ${who.map((x) => tag(x.litter.sow_id)).join(", ")}.`);
+        return;
+      }
+    } catch (e) {
+      setBusy(false);
+      toast.error(friendlyError(e));
+      return;
+    }
     // Uma por vez: se uma falhar, as anteriores ficam gravadas e a tela diz qual parou.
     for (const { litter } of chosen) {
       const n = outOf(litter);

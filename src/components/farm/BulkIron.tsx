@@ -19,13 +19,17 @@ import {
 import { ironDoneOn } from "@/lib/farm/litter-care";
 import { hasUnmarked, pigletMark } from "@/lib/offline/pending";
 import { OUTCOME_MESSAGE, useOfflineAction } from "@/components/farm/OfflineSync";
-import { useLitterHealthSelect, usePigletSelect } from "@/components/farm/usePendingHealth";
+import {
+  useLitterHealthSelect,
+  useLitterSelect,
+  usePigletSelect,
+} from "@/components/farm/usePendingHealth";
 
 /** "Já dei ferro em todos": registra o ferro de uma vez em todas as leitegadas que faltam. */
 export function BulkIron({ compact }: { compact?: boolean }) {
   const qc = useQueryClient();
   const perms = usePermissions();
-  const litters = useQuery(littersQuery);
+  const litters = useQuery({ ...littersQuery, select: useLitterSelect() });
   const sows = useQuery(sowsQuery);
   // Com o que está só no aparelho: ferro já dado sem internet não aparece de novo.
   const health = useQuery({ ...litterHealthQuery, select: useLitterHealthSelect(), retry: false });

@@ -15,12 +15,13 @@ import {
 } from "@/lib/farm";
 import { loadFailed } from "@/lib/load-state";
 import { groupPens, PEN_STATE, penCells, type PenCell, type PenState } from "@/lib/farm/pen-map";
+import { useLitterSelect } from "@/components/farm/usePendingHealth";
 
 /** Mapa 2D das instalações: setor › galpão/sala › baias, colorido pela ocupação. */
 export function PenMap() {
   const pens = useQuery(pensQuery),
     sows = useQuery(sowsQuery),
-    litters = useQuery(littersQuery),
+    litters = useQuery({ ...littersQuery, select: useLitterSelect() }),
     records = useQuery(penDiaryQuery),
     batches = useQuery(batchSummaryQuery);
   const [open, setOpen] = useState<PenCell | null>(null);

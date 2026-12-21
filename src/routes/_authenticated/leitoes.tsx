@@ -27,6 +27,7 @@ import { daysBetween } from "@/lib/farm/gestation";
 import { usePermissions } from "@/lib/access";
 import { downloadCsv } from "@/lib/export";
 import { friendlyError } from "@/lib/errors";
+import { useLitterSelect, usePigletSelect } from "@/components/farm/usePendingHealth";
 
 export const Route = createFileRoute("/_authenticated/leitoes")({
   head: () => ({
@@ -61,8 +62,8 @@ const SEX_LABEL: Record<string, string> = {
 const COND_LABEL: Record<string, string> = { normal: "Normal", fraco: "Fraco", refugo: "Refugo" };
 
 function Leitoes() {
-  const piglets = useQuery(pigletsQuery),
-    litters = useQuery(littersQuery),
+  const piglets = useQuery({ ...pigletsQuery, select: usePigletSelect() }),
+    litters = useQuery({ ...littersQuery, select: useLitterSelect() }),
     sows = useQuery(allSowsQuery),
     events = useQuery(litterEventsQuery);
   const [status, setStatus] = useState("ativo");

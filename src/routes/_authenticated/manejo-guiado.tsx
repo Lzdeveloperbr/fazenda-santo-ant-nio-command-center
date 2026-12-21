@@ -25,6 +25,8 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   boarsQuery,
   breedingsQuery,
+  changedLitters,
+  COUNT_CHANGED,
   fmtDate,
   littersQuery,
   livePiglets,
@@ -48,6 +50,12 @@ import {
 import { semenState } from "@/lib/farm/repro-extras";
 import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
+import {
+  usePigletSelect,
+  useLitterSelect,
+  useSendBeforeWeaning,
+  WAITING_LITTER,
+} from "@/components/farm/usePendingHealth";
 
 export const Route = createFileRoute("/_authenticated/manejo-guiado")({
   head: () => ({
@@ -175,7 +183,7 @@ function BreedingFlow({ onDone }: { onDone: DoneFn }) {
     boars = useQuery(boarsQuery),
     semen = useQuery({ ...semenBatchesQuery, retry: false }),
     settings = useQuery(farmSettingsQuery),
-    litters = useQuery(littersQuery);
+    litters = useQuery({ ...littersQuery, select: useLitterSelect() });
   const cfg = settings.data ?? DEFAULT_FARM_SETTINGS;
   const [weanFirst, setWeanFirst] = useState(true);
   const saveOffline = useOfflineSave();
@@ -829,11 +837,12 @@ function FarrowingFlow({ onDone }: { onDone: DoneFn }) {
 
 function WeaningFlow({ onDone }: { onDone: DoneFn }) {
   const qc = useQueryClient();
+  const sendBeforeWeaning = useSendBeforeWeaning();
   const today = todayISO();
-  const litters = useQuery(littersQuery),
+  const litters = useQuery({ ...littersQuery, select: useLitterSelect() }),
     sows = useQuery(sowsQuery),
     pens = useQuery(pensQuery),
-    piglets = useQuery(pigletsQuery);
+    piglets = useQuery({ ...pigletsQuery, select: usePigletSelect() });
   const tag = useMemo(() => new Map((sows.data ?? []).map((s) => [s.id, s.ear_tag])), [sows.data]);
   const nursing = (litters.data ?? []).filter((l) => l.status === "maternidade");
   const [f, setF] = useState({
@@ -882,6 +891,22 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
     }
     setBusy(true);
     setError(null);
+    if (!(await sendBeforeWeaning([f.litterId]))) {
+      setBusy(false);
+      setError(WAITING_LITTER);
+      return;
+    }
+    try {
+      if ((await changedLitters(qc, [{ id: f.litterId, live }])).length) {
+        setBusy(false);
+        setError(`${COUNT_CHANGED} Confira a contagem e confirme de novo.`);
+        return;
+      }
+    } catch (err) {
+      setBusy(false);
+      setError(errMsg(err));
+      return;
+    }
     // Saíram menos que a conta da porca: lança antes a diferença na leitegada ("Faltaram no
     // desmame"); o desmame então fecha com os leitões que saíram.
     const gapError = await recordWeaningGap({

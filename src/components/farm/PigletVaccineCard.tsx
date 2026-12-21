@@ -25,7 +25,7 @@ import {
 import { canRecordScheduledAction } from "@/lib/farm/schedule-safety";
 import { doseNotes, useDosePlanner } from "@/components/farm/NextDose";
 import { OUTCOME_MESSAGE, useOfflineAction } from "@/components/farm/OfflineSync";
-import { useLitterHealthSelect } from "@/components/farm/usePendingHealth";
+import { useLitterHealthSelect, useLitterSelect } from "@/components/farm/usePendingHealth";
 
 /**
  * Tela inicial: porcas com leitões de 7 a 10 dias (ou a faixa escolhida) que ainda não
@@ -38,7 +38,7 @@ export function PigletVaccineCard() {
   const qc = useQueryClient();
   const perms = usePermissions();
   const canWrite = perms ? perms.canWrite : false;
-  const litters = useQuery(littersQuery);
+  const litters = useQuery({ ...littersQuery, select: useLitterSelect() });
   const sows = useQuery(sowsQuery);
   // Com o que está só no aparelho: vacina dada sem internet sai da lista.
   const health = useQuery({ ...litterHealthQuery, select: useLitterHealthSelect(), retry: false });

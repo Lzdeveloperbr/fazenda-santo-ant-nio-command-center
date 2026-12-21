@@ -24,6 +24,8 @@ import { GeneralDeathsPanel } from "@/components/farm/GeneralDeaths";
 import { LoadProblem } from "@/components/farm/LoadProblem";
 import { loadFailed, shownNumber } from "@/lib/load-state";
 import { generalSince, litterMortalityPct, missingAtWeaning, weaningGapByLitter } from "@/lib/farm/mortality";
+import { useLitterSelect } from "@/components/farm/usePendingHealth";
+import { usePendingQueue } from "@/components/farm/OfflineSync";
 
 export const Route = createFileRoute("/_authenticated/maternidade")({
   head: () => ({
@@ -42,7 +44,7 @@ export const Route = createFileRoute("/_authenticated/maternidade")({
 function Maternidade() {
   const qc = useQueryClient();
   const sows = useQuery(sowsQuery);
-  const litters = useQuery(littersQuery);
+  const litters = useQuery({ ...littersQuery, select: useLitterSelect() });
   const events = useQuery(litterEventsQuery);
   const general = useQuery(pigletDeathsQuery);
   const [q, setQ] = useState("");
@@ -141,16 +143,18 @@ const OTHER = ACTIONS.filter((a) => a.type !== "desmame");
 function LitterCard({ l, tag, others, events, delay, onDone }: { l: Litter; tag: string; others: { id: string; label: string }[]; events: LitterEvent[]; delay: number; onDone: () => void }) {
   const [more, setMore] = useState(false);
   const live = livePiglets(l);
+  // Já contado acima, mas ainda só no aparelho.
+  const waiting = usePendingQueue("litter_events").filter((o) => o.status === "pendente" && o.payload["litter_id"] === l.id).map((o) => o.payload as unknown as LitterEvent);
   const days = daysSince(l.farrowing_date);
   return (
     <div className="panel animate-rise p-4" style={{ animationDelay: `${delay}ms` }}>
-      <div className="flex items-start justify-between"><div><p className="label-tech">Matriz</p><p className="font-mono text-xl">{tag}</p></div><div className="text-right"><p className="font-mono text-3xl text-ok-glow">{live}</p><p className="text-xs text-muted-foreground">{live === 1 ? "leitão" : "leitões"}</p></div></div>
+      <div className="flex items-start justify-between"><div><p className="label-tech">Matriz</p><p className="font-mono text-xl">{tag}</p></div><div className="text-right"><p className="font-mono text-3xl text-ok-glow">{live}</p><p className="text-xs text-muted-foreground">{live === 1 ? "leitão" : "leitões"}</p>{waiting.length > 0 && <p className="text-xs font-semibold text-warn">⏳ aguardando internet</p>}</div></div>
       <div className="mt-3 flex flex-wrap gap-1.5" role="img" aria-label={`${live} ${live === 1 ? "leitão vivo" : "leitões vivos"}${l.deaths ? `, ${l.deaths} ${l.deaths === 1 ? "morto" : "mortos"}` : ""}`}>{Array.from({ length: live }).map((_, i) => <span key={i} className="h-3 w-3 rounded-full bg-ok/80" />)}{Array.from({ length: l.deaths }).map((_, i) => <span key={"d" + i} className="h-3 w-3 rounded-full border border-destructive/60" />)}</div>
       <dl className="mt-3 grid grid-cols-4 gap-2 border-t pt-3 font-mono text-xs"><div><dt className="font-sans text-muted-foreground">Nasc. vivos</dt><dd>{l.born_alive}</dd></div><div><dt className="font-sans text-muted-foreground">Mortes na porca</dt><dd>{l.deaths}</dd></div><div><dt className="font-sans text-muted-foreground">Adoção</dt><dd>{l.transfers_in - l.transfers_out >= 0 ? "+" : ""}{l.transfers_in - l.transfers_out}</dd></div><div><dt className="font-sans text-muted-foreground">Peso</dt><dd>{l.avg_weight ? `${fmtNum(l.avg_weight)} kg` : "—"}</dd></div></dl>
       <p className="mt-2 font-mono text-[0.7rem] text-muted-foreground">Parto {fmtDate(l.farrowing_date)} · {days} {days === 1 ? "dia" : "dias"} de vida</p>
       <div className="mt-2 flex flex-wrap gap-1.5">{litterAlerts(l, live).map((al) => <span key={al.id} className={`rounded-full border px-2 py-0.5 text-[0.68rem] font-semibold ${LEVEL[al.level].chip}`}>{al.title}</span>)}</div>
       <div className="mt-3 grid grid-cols-2 gap-2">{MAIN.map((a) => <EventAction key={a.type} a={a} l={l} tag={tag} live={live} onDone={onDone} />)}<AdoptionAction l={l} tag={tag} live={live} others={others} onDone={onDone} /><Button type="button" size="sm" variant="ghost" className="h-10 text-muted-foreground" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Menos ações" : "Mais ações"}<ChevronDown className={`ml-1 h-4 w-4 transition-transform ${more ? "rotate-180" : ""}`} /></Button></div>
-      {more && <div className="mt-2 grid grid-cols-2 gap-2 border-t pt-3">{OTHER.map((a) => <EventAction key={a.type} a={a} l={l} tag={tag} live={live} onDone={onDone} />)}<LitterHistory tag={tag} events={events} /><ArchiveLitter l={l} tag={tag} onDone={onDone} /></div>}
+      {more && <div className="mt-2 grid grid-cols-2 gap-2 border-t pt-3">{OTHER.map((a) => <EventAction key={a.type} a={a} l={l} tag={tag} live={live} onDone={onDone} />)}<LitterHistory tag={tag} events={events} waiting={waiting} /><ArchiveLitter l={l} tag={tag} onDone={onDone} /></div>}
     </div>
   );
 }
@@ -159,10 +163,10 @@ function AuthorLine({ text }: { text: string | null }) {
   return text ? <p className="mt-1 text-xs text-muted-foreground">{text}</p> : null;
 }
 
-function LitterHistory({ tag, events }: { tag: string; events: LitterEvent[] }) {
+function LitterHistory({ tag, events, waiting }: { tag: string; events: LitterEvent[]; waiting: LitterEvent[] }) {
   const profiles = useQuery(profilesQuery);
   const nameOf = (id: string) => profiles.data?.find((p) => p.id === id)?.display_name ?? null;
-  return <FormDialog title={`Histórico da leitegada · ${tag}`} trigger={<Button size="sm" variant="outline" className="h-10"><History className="mr-2 h-4 w-4" />Histórico</Button>}>{() => events.length === 0 ? <Empty>Nenhum evento lançado nesta leitegada.</Empty> : <ul className="divide-y">{events.map((event) => <li key={event.id} className="py-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{LITTER_EVENT_LABEL[event.event_type] ?? event.event_type}</strong><span className="font-mono text-xs text-muted-foreground">{fmtDate(event.event_date)}</span></div><p className="mt-1 text-sm">{event.quantity > 0 ? `${event.quantity} leitão(ões)` : ""}{event.value ? ` · ${fmtNum(event.value)} kg` : ""}</p>{event.note && <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-muted-foreground">{event.note}</p>}<AuthorLine text={recordAuthor(event, nameOf)} /></li>)}</ul>}</FormDialog>;
+  return <FormDialog title={`Histórico da leitegada · ${tag}`} trigger={<Button size="sm" variant="outline" className="h-10"><History className="mr-2 h-4 w-4" />Histórico</Button>}>{() => events.length + waiting.length === 0 ? <Empty>Nenhum evento lançado nesta leitegada.</Empty> : <ul className="divide-y">{[...waiting, ...events].map((event) => <li key={event.id} className="py-3">{waiting.includes(event) && <p className="mb-1 text-xs font-semibold text-warn">⏳ aguardando internet</p>}<div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{LITTER_EVENT_LABEL[event.event_type] ?? event.event_type}</strong><span className="font-mono text-xs text-muted-foreground">{fmtDate(event.event_date)}</span></div><p className="mt-1 text-sm">{event.quantity > 0 ? `${event.quantity} leitão(ões)` : ""}{event.value ? ` · ${fmtNum(event.value)} kg` : ""}</p>{event.note && <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-muted-foreground">{event.note}</p>}<AuthorLine text={recordAuthor(event, nameOf)} /></li>)}</ul>}</FormDialog>;
 }
 
 function ArchiveLitter({ l, tag, onDone }: { l: Litter; tag: string; onDone: () => void }) {

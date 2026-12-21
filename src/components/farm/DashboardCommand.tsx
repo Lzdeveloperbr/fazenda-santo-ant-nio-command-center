@@ -35,6 +35,7 @@ import { lastMonths } from "@/lib/farm/finance";
 import { addDays, daysBetween } from "@/lib/farm/gestation";
 import { useAgenda } from "@/components/farm/useAgenda";
 import { overdue, AGENDA_KIND_LABEL } from "@/lib/farm/agenda";
+import { useLitterSelect } from "@/components/farm/usePendingHealth";
 
 const generic = <T,>(key: string, table: string, cols: string) => ({
   queryKey: ["dashboard", key],
@@ -70,7 +71,7 @@ function Tile({ label, value, hint }: { label: string; value: string | number; h
 export function DashboardCommand({ from, to, today }: { from: string; to: string; today: string }) {
   const sows = useQuery(sowsQuery),
     breedings = useQuery(breedingsQuery),
-    litters = useQuery(littersQuery),
+    litters = useQuery({ ...littersQuery, select: useLitterSelect() }),
     events = useQuery(litterEventsQuery);
   const diagnoses = useQuery(diagnosesQuery),
     sowEvents = useQuery(sowEventsQuery),

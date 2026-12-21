@@ -15,6 +15,7 @@ import {
 } from "@/lib/farm";
 import {
   useLitterHealthSelect,
+  useLitterSelect,
   useMedicationSelect,
   usePigletSelect,
   useVaccineSelect,
@@ -36,7 +37,7 @@ export function useFarmSchedule() {
   // Diagnóstico, cio e troca de baia registrados sem internet já contam.
   const sows = useQuery({ ...sowsQuery, select: useSowSelect() });
   const cycles = useQuery({ ...breedingsQuery, select: useCycleSelect() });
-  const litters = useQuery(littersQuery);
+  const litters = useQuery({ ...littersQuery, select: useLitterSelect() });
   const protos = useQuery({ ...healthProtocolsQuery, retry: false });
   // Com o que ainda está só no aparelho: o que foi feito sem internet sai de "a fazer".
   const sowVacs = useQuery({

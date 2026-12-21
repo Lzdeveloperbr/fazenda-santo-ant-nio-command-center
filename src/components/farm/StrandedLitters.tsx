@@ -11,13 +11,14 @@ import {
 } from "@/lib/farm";
 import { daysBetween } from "@/lib/farm/gestation";
 import { strandedLitters } from "@/lib/farm/repro-board";
+import { useLitterSelect } from "@/components/farm/usePendingHealth";
 
 /**
  * Porca que já voltou para a reprodução mas a leitegada continua "na maternidade":
  * mostra quais são e tira os leitões dela de uma vez (registro de desmame).
  */
 export function StrandedLitters() {
-  const litters = useQuery(littersQuery);
+  const litters = useQuery({ ...littersQuery, select: useLitterSelect() });
   const sows = useQuery(sowsQuery);
   const cycles = useQuery(breedingsQuery);
   const list = strandedLitters(litters.data ?? [], sows.data ?? [], cycles.data ?? []).filter(

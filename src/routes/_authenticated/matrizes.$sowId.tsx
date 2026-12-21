@@ -29,6 +29,7 @@ import { LoadProblem } from "@/components/farm/LoadProblem";
 import { litterLosses } from "@/lib/farm/mortality";
 import { doseNotes, NextDoseFields, useDosePlanner } from "@/components/farm/NextDose";
 import { readDoseNote } from "@/lib/farm/vaccine-doses";
+import { useLitterSelect } from "@/components/farm/usePendingHealth";
 
 
 export const Route = createFileRoute("/_authenticated/matrizes/$sowId")({
@@ -65,7 +66,7 @@ function SowRecord() {
   const pens = useQuery(pensQuery);
   const settings = useQuery(farmSettingsQuery);
   const breedings = useQuery(breedingsQuery);
-  const litters = useQuery(littersQuery);
+  const litters = useQuery({ ...littersQuery, select: useLitterSelect() });
   const sowEvents = useQuery(sowEventsQuery);
   const litterEvents = useQuery(litterEventsQuery);
   const loading = sows.isLoading || breedings.isLoading || litters.isLoading || sowEvents.isLoading || litterEvents.isLoading;

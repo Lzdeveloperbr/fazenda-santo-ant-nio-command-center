@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   addPending,
   applyPendingCycles,
+  applyPendingLitterEvents,
+  applyPendingPigletDeaths,
   applyPendingUpdates,
   asVaccine,
   hasUnmarked,
@@ -135,5 +137,55 @@ describe("ciclos com o que foi lançado sem internet", () => {
     const ops = [heat("2026-03-02"), diag("positivo"), heat("2026-03-02", "enviado")];
     expect(pendingCycleOps(ops, "s1")).toHaveLength(2);
     expect(pendingCycleOps(ops, "s2")).toHaveLength(0);
+  });
+});
+
+describe("leitegadas com o que foi lançado sem internet", () => {
+  const litter = {
+    id: "l1",
+    deaths: 1,
+    transfers_in: 0,
+    transfers_out: 0,
+    avg_weight: null as number | null,
+  };
+  const event = (event_type: string, extra: Record<string, unknown> = {}) =>
+    op({
+      table: "litter_events",
+      payload: { id: "e", litter_id: "l1", event_type, quantity: 2, ...extra },
+    });
+
+  it("soma mortes, adoções e peso como o banco", () => {
+    const [l] = applyPendingLitterEvents(
+      [litter],
+      [
+        event("morte"),
+        event("transferencia_saida"),
+        event("transferencia_entrada", { quantity: 3 }),
+        event("pesagem", { quantity: 0, value: 4.2 }),
+      ],
+      0,
+    );
+    expect(l).toMatchObject({ deaths: 3, transfers_out: 2, transfers_in: 3, avg_weight: 4.2 });
+  });
+
+  it("o enviado conta só até a tela reler do servidor", () => {
+    const sent = { ...event("morte"), status: "enviado" as const, sentAt: 1000 };
+    expect(applyPendingLitterEvents([litter], [sent], 900)[0]!.deaths).toBe(3);
+    expect(applyPendingLitterEvents([litter], [sent], 1100)[0]).toBe(litter);
+  });
+
+  it("não soma o que o servidor recusou", () => {
+    const refused = { ...event("morte"), status: "erro" as const };
+    expect(applyPendingLitterEvents([litter], [refused], 0)[0]).toBe(litter);
+  });
+
+  it("leitão identificado morto sai da lista de vivos", () => {
+    const pigs = [
+      { id: "p1", status: "ativo" },
+      { id: "p2", status: "ativo" },
+    ];
+    expect(
+      applyPendingPigletDeaths(pigs, [event("morte", { piglet_id: "p2" })]).map((p) => p.status),
+    ).toEqual(["ativo", "morto"]);
   });
 });
