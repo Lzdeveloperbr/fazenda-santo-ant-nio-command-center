@@ -19,15 +19,7 @@ import {
   todayISO,
   type Sow,
 } from "@/lib/farm";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { LazyChart } from "@/components/farm/LazyChart";
 import { batchWeighErrors, filledWeights, missingFields, parseKg } from "@/lib/farm/sow-care";
 import {
   ageLabel,
@@ -407,29 +399,40 @@ export function SowHealthSummary({ sow }: { sow: Sow }) {
                 : ""}
             </p>
             {mine.length > 1 && (
-              <div className="mt-3 h-44">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={mine.map((w) => ({
-                      d: fmtDate(w.weighed_on).slice(0, 5),
-                      kg: Number(w.weight_kg),
-                    }))}
-                    margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis dataKey="d" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} domain={["dataMin - 10", "dataMax + 10"]} />
-                    <Tooltip formatter={(v) => [`${String(v).replace(".", ",")} kg`, "Peso"]} />
-                    <Line
-                      type="monotone"
-                      dataKey="kg"
-                      stroke="var(--primary)"
-                      strokeWidth={2.5}
-                      dot={{ r: 3 }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+              <LazyChart
+                className="mt-3 h-44"
+                render={({
+                  CartesianGrid,
+                  Line,
+                  LineChart,
+                  ResponsiveContainer,
+                  Tooltip,
+                  XAxis,
+                  YAxis,
+                }) => (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart
+                      data={mine.map((w) => ({
+                        d: fmtDate(w.weighed_on).slice(0, 5),
+                        kg: Number(w.weight_kg),
+                      }))}
+                      margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                      <XAxis dataKey="d" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} domain={["dataMin - 10", "dataMax + 10"]} />
+                      <Tooltip formatter={(v) => [`${String(v).replace(".", ",")} kg`, "Peso"]} />
+                      <Line
+                        type="monotone"
+                        dataKey="kg"
+                        stroke="var(--primary)"
+                        strokeWidth={2.5}
+                        dot={{ r: 3 }}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                )}
+              />
             )}
             <ul className="mt-3 divide-y text-sm">
               {[...mine]

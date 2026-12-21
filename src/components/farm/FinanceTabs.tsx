@@ -1,19 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { CheckCircle2, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
+import { LazyChart } from "@/components/farm/LazyChart";
 import { Field, FormDialog, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { CountBars, PeriodFilter, usePeriod } from "@/components/farm/PeriodFilter";
 import { Button } from "@/components/ui/button";
@@ -238,19 +229,23 @@ export function CashFlowTab() {
         Os dois nunca são somados.
       </p>
       <div className="panel h-80 p-4">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="mes" fontSize={11} />
-            <YAxis fontSize={11} tickFormatter={(v: number) => `${Math.round(v / 1000)}k`} />
-            <Tooltip formatter={(v: number) => brl(v)} />
-            <Legend />
-            <Bar dataKey="Entradas pagas" fill="hsl(150 45% 32%)" />
-            <Bar dataKey="Saídas pagas" fill="hsl(0 60% 50%)" />
-            <Bar dataKey="A receber" fill="hsl(150 45% 32% / .35)" />
-            <Bar dataKey="A pagar" fill="hsl(0 60% 50% / .35)" />
-          </BarChart>
-        </ResponsiveContainer>
+        <LazyChart
+          render={({ Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={rows}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="mes" fontSize={11} />
+                <YAxis fontSize={11} tickFormatter={(v: number) => `${Math.round(v / 1000)}k`} />
+                <Tooltip formatter={(v: number) => brl(v)} />
+                <Legend />
+                <Bar dataKey="Entradas pagas" fill="hsl(150 45% 32%)" />
+                <Bar dataKey="Saídas pagas" fill="hsl(0 60% 50%)" />
+                <Bar dataKey="A receber" fill="hsl(150 45% 32% / .35)" />
+                <Bar dataKey="A pagar" fill="hsl(0 60% 50% / .35)" />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        />
       </div>
       <div className="panel overflow-x-auto p-0">
         <table className="w-full min-w-[720px] text-sm">
