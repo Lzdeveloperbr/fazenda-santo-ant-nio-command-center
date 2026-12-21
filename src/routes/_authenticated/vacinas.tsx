@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -204,6 +205,13 @@ function MapaVacinas() {
     );
   }
 
+  // O mapa impresso fica na aba "Matrizes": abre essa aba antes de chamar a impressão
+  // (na aba "Próximas doses" a folha saía em branco).
+  const printMap = () => {
+    flushSync(() => setTab("vacinas"));
+    window.print();
+  };
+
   return (
     <div className="space-y-5">
       <div className="no-print">
@@ -216,7 +224,7 @@ function MapaVacinas() {
                 <Download className="mr-1 h-4 w-4" />
                 Planilha
               </Button>
-              <Button variant="outline" size="sm" onClick={() => window.print()}>
+              <Button variant="outline" size="sm" onClick={printMap} disabled={loading}>
                 <Printer className="mr-1 h-4 w-4" />
                 Imprimir
               </Button>
@@ -456,7 +464,7 @@ function MapaVacinas() {
                     ))}
                   </ul>
 
-                  <div className="print-area panel hidden overflow-x-auto md:block">
+                  <div className="print-area panel hidden overflow-x-auto md:block print:block">
                     <table className="w-full text-sm">
                       <thead className="border-b text-left text-xs text-muted-foreground">
                         <tr>

@@ -136,6 +136,15 @@ button { transition: transform .12s ease, background-color .2s ease, color .2s e
   body * { visibility: hidden; }
   .print-area, .print-area * { visibility: visible; }
   .print-area { position: absolute; inset: 0 auto auto 0; width: 100%; background: #fff; color: #000; }
+  /* O que não é a área marcada nem a contém também não ocupa espaço: sem folhas em branco no fim. */
+  body:has(.print-area) *:not(.print-area, .print-area *, :has(.print-area)) { display: none !important; }
   .no-print { display: none !important; }
   .label-card { break-inside: avoid; border: 1px solid #000 !important; }
+  /* A animação de entrada deixa um "transform" no conteúdo, que desloca a área impressa para
+     o lado do menu; no papel ela começa sempre na margem. */
+  main { transform: none !important; animation: none !important; }
+  /* Caixa de dica dos gráficos (vazia fora do toque) não vai para o papel. */
+  .recharts-tooltip-wrapper { display: none !important; }
+  /* Gráfico não fica cortado entre duas folhas (título junto com o gráfico). */
+  .panel:has([data-lazy-chart]), [data-lazy-chart] { break-inside: avoid; }
 }

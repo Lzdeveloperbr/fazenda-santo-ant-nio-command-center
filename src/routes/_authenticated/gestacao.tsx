@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Plus, Download, Printer, ChevronDown, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { LazyChart } from "@/components/farm/LazyChart";
+import { printWithCharts } from "@/components/farm/chart-kit";
 import { supabase } from "@/integrations/supabase/client";
 import { boarsQuery, pensQuery, breedingsQuery, diagnosesQuery, gestationEventsQuery, littersQuery, sowsQuery, fmtDate, fmtDec, todayISO, isCountedLitter, type Breeding, type Sow } from "@/lib/farm";
 import { addDays, cycleAlert, cycleDates, cycleStage, daysBetween, DEFAULT_CONFIG, farrowingWarning, PRIORITY_LABEL, PRIORITY_RANK, reproductiveIndicators, type GestationConfig } from "@/lib/farm/gestation";
@@ -403,8 +404,8 @@ function Indicators({ S, B, L, D, O, tag, boarName, cfg }: { S: Sow[]; B: Breedi
     "Perdas gestacionais": () => csv("Relatório de perdas gestacionais", ["Matriz", "Data", "Tipo", "Confirmada"], Op.map((o) => [tag(o.sow_id), fmtDate(o.event_date), OCC_LABEL[o.event_type], o.confirmed ? "Sim" : "Não"])),
     "Indicadores": () => csv("Indicadores reprodutivos", ["Indicador", "Valor", "Base"], [...counts.map(([a, b]) => [a, b, ""]), ...rates]),
   };
-  return <div className="space-y-5 print:space-y-3">
-    <section className="panel p-5"><div className="flex flex-wrap items-end gap-2"><Field label="Período"><select className={selectCls} value={period} onChange={(e) => setPeriod(e.target.value)}><option value="7">7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option><option value="182">6 meses</option><option value="365">12 meses</option><option value="custom">Personalizado</option></select></Field>{period === "custom" && <><Field label="De"><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-11" /></Field><Field label="Até"><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-11" /></Field></>}<Button variant="outline" className="h-11" onClick={() => window.print()}><Printer className="mr-1 h-4 w-4" />PDF / imprimir</Button></div>
+  return <div className="print-area space-y-5 print:space-y-3">
+    <section className="panel p-5"><div className="flex flex-wrap items-end gap-2 print:hidden"><Field label="Período"><select className={selectCls} value={period} onChange={(e) => setPeriod(e.target.value)}><option value="7">7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option><option value="182">6 meses</option><option value="365">12 meses</option><option value="custom">Personalizado</option></select></Field>{period === "custom" && <><Field label="De"><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-11" /></Field><Field label="Até"><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-11" /></Field></>}<Button variant="outline" className="h-11" onClick={() => void printWithCharts()}><Printer className="mr-1 h-4 w-4" />PDF / imprimir</Button></div>
       <p className="mt-3 text-xs text-muted-foreground">Fazenda Santo Antônio · período {fmtDate(start)} a {fmtDate(end)} · gerado em {new Date().toLocaleString("pt-BR")}</p>
       <div className="mt-3 flex flex-wrap gap-2 print:hidden">{Object.entries(reports).map(([k, fn]) => <Button key={k} size="sm" variant="secondary" onClick={fn}><Download className="mr-1 h-3.5 w-3.5" />{k} (CSV/Excel)</Button>)}</div></section>
     <div className="grid grid-cols-2 gap-3 md:grid-cols-5">{counts.map(([l, v]) => <div key={l} className="panel p-3"><p className="text-xs text-muted-foreground">{l}</p><p className="mt-1 text-2xl font-bold tabular-nums">{v}</p></div>)}</div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { loadChartKit, loadedChartKit, type ChartKit } from "./chart-kit";
+import { loadChartKit, loadedChartKit, SHOW_ALL_CHARTS, type ChartKit } from "./chart-kit";
 
 type Render = (kit: ChartKit) => ReactNode;
 
@@ -21,6 +21,18 @@ export function LazyChart({
   const [kit, setKit] = useState<ChartKit | null>(loadedChartKit);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (near) return;
+    // Impressão: todos os gráficos precisam estar desenhados, mesmo os que ainda não apareceram.
+    const show = () => setNear(true);
+    window.addEventListener(SHOW_ALL_CHARTS, show);
+    window.addEventListener("beforeprint", show);
+    return () => {
+      window.removeEventListener(SHOW_ALL_CHARTS, show);
+      window.removeEventListener("beforeprint", show);
+    };
+  }, [near]);
 
   useEffect(() => {
     const el = ref.current;
@@ -68,7 +80,11 @@ export function LazyChart({
   }, [failed]);
 
   return (
-    <div ref={ref} className={className}>
+    <div
+      ref={ref}
+      className={className}
+      data-lazy-chart={kit ? "pronto" : failed ? "falhou" : "carregando"}
+    >
       {kit ? (
         render(kit)
       ) : failed ? (
@@ -77,7 +93,7 @@ export function LazyChart({
           <button
             type="button"
             onClick={() => setAttempt((n) => n + 1)}
-            className="rounded-lg border border-border bg-background px-3 py-2 font-semibold text-foreground"
+            className="rounded-lg border border-border bg-background px-3 py-2 font-semibold text-foreground print:hidden"
           >
             Tentar de novo
           </button>
