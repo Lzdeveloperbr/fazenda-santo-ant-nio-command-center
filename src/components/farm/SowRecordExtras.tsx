@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { blockedLoad } from "@/lib/load-state";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Archive, ArchiveRestore, Camera, History, QrCode, Trash2, UserRound } from "lucide-react";
@@ -365,6 +366,8 @@ export function SowTimeline({
   const shown = filter ? items.filter((i) => i.kind === filter) : items;
   const loading =
     diagnoses.isLoading || gestation.isLoading || vaccines.isLoading || meds.isLoading;
+  // Alguma parte sem cópia no aparelho: não dizer "nenhum registro" e avisar que falta.
+  const incomplete = [diagnoses, gestation, vaccines, meds, heats, conditions].some(blockedLoad);
 
   return (
     <section className="panel p-4 sm:p-5">
@@ -391,8 +394,14 @@ export function SowTimeline({
         </div>
       )}
       {loading && <p className="mb-2 text-xs text-muted-foreground">Carregando registros…</p>}
+      {incomplete && (
+        <p role="status" className="mb-3 rounded-lg bg-warn/10 p-3 text-xs leading-5">
+          Parte do histórico ainda não carregou neste aparelho (sem internet ou sinal fraco): a
+          linha do tempo está incompleta.
+        </p>
+      )}
       {shown.length === 0 ? (
-        <Empty>Nenhum registro na linha do tempo.</Empty>
+        !loading && !incomplete && <Empty>Nenhum registro na linha do tempo.</Empty>
       ) : (
         <ol className="relative space-y-3 border-l border-border pl-5">
           {shown.map((i, n) => {

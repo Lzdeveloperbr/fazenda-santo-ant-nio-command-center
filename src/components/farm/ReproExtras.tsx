@@ -1,4 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { blockedLoad } from "@/lib/load-state";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Plus, ShieldAlert, ShieldCheck } from "lucide-react";
@@ -516,8 +518,15 @@ export function SowConditionSection({ sow }: { sow: Sow }) {
         <SectionTitle kicker="Gestação e nutrição" title="Condição corporal e alimentação" />
         <NewCondition sow={sow} />
       </div>
-      {records.isError ? (
-        <Empty>Indisponível: aplique a migration 0021 no banco.</Empty>
+      {records.data === undefined ? (
+        // Falta de internet não é falta de migration: só a tabela ausente pede atualização.
+        blockedLoad(records) ? (
+          <LoadProblem queries={[records]} what="a condição corporal e a alimentação" />
+        ) : records.isError ? (
+          <Empty>Indisponível: aplique a migration 0021 no banco.</Empty>
+        ) : (
+          <p className="text-sm text-muted-foreground">Carregando…</p>
+        )
       ) : list.length === 0 ? (
         <Empty>Nenhuma avaliação de condição corporal ou alimentação registrada.</Empty>
       ) : (

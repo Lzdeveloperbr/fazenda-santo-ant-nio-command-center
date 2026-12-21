@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
+import { useRouter, type AnyRoute } from "@tanstack/react-router";
 import {
   allSowsQuery,
   boarsQuery,
@@ -25,6 +25,8 @@ import {
   medicationsQuery,
   semenBatchesQuery,
   heatDetectionsQuery,
+  gestationEventsQuery,
+  sowConditionQuery,
 } from "@/lib/farm";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { restoreCache, saveCache } from "@/lib/offline/persist";
@@ -63,6 +65,8 @@ async function warmData(qc: QueryClient): Promise<boolean> {
     medicationsQuery,
     semenBatchesQuery,
     heatDetectionsQuery,
+    gestationEventsQuery,
+    sowConditionQuery,
     farmSettingsQuery,
   ];
   // Uma por vez, para não pesar no celular; tabela que ainda não existe no banco é só pulada.
@@ -148,6 +152,15 @@ export function OfflineData({ userId, paths }: { userId: string; paths: string[]
       for (const to of paths) {
         try {
           await router.preloadRoute({ to } as never);
+        } catch {
+          /* segue */
+        }
+      }
+      // Código das telas que não estão no menu, como a ficha da matriz aberta pelo QR do
+      // cartão: sem isso, ela não abria sem internet ("Esta tela não carregou").
+      for (const route of Object.values(router.routesById) as AnyRoute[]) {
+        try {
+          await router.loadRouteChunk(route);
         } catch {
           /* segue */
         }

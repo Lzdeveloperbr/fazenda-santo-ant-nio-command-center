@@ -1,4 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { LoadProblem } from "@/components/farm/LoadProblem";
+import { loadFailed } from "@/lib/load-state";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -350,6 +352,12 @@ export function SowHealthSummary({ sow }: { sow: Sow }) {
       cell: cellForColumn(R, sow.id, columnAliases(c, P), c, cycle, today),
     }));
   }, [protos.data, recs.data, breedings.data, litters.data, sow.id, today]);
+  // Sem cópia no aparelho, não dizer "sem aplicação" nem "nenhuma pesagem".
+  const reads = [weighings, protos, recs, breedings, litters];
+  if (loadFailed(...reads))
+    return <LoadProblem queries={reads} what="as vacinas e o peso desta matriz" />;
+  if (recs.isLoading || weighings.isLoading)
+    return <p className="panel p-5 text-sm text-muted-foreground">Carregando vacinas e peso…</p>;
   const tone = CELL_TONE;
   const first = mine[0],
     last = mine[mine.length - 1];
