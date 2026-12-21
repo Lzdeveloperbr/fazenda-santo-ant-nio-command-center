@@ -29,6 +29,7 @@ import {
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { restoreCache, saveCache } from "@/lib/offline/persist";
 import { isNetworkError } from "@/lib/errors";
+import { loadChartKit } from "@/components/farm/chart-kit";
 
 const WARM_KEY = "fsa-offline-warm";
 const WARM_EVERY = 30 * 60_000;
@@ -151,6 +152,8 @@ export function OfflineData({ userId, paths }: { userId: string; paths: string[]
           /* segue */
         }
       }
+      // Biblioteca de gráficos (só baixa quando o gráfico aparece): guarda para abrir sem sinal.
+      await loadChartKit().catch(() => undefined);
       // Inclui os arquivos já carregados antes do service worker assumir (primeira visita).
       const assets = performance
         .getEntriesByType("resource")

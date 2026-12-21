@@ -4,7 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { LazyChart } from "@/components/farm/LazyChart";
 import { ClipboardList, History, Stethoscope, AlertTriangle, AlertCircle, Info, CheckCircle2, ChevronDown, Search } from "lucide-react";
 import { litterAlerts, daysSince, type LitterAlert } from "@/lib/farm/litter-alerts";
 import { supabase } from "@/integrations/supabase/client";
@@ -112,7 +112,7 @@ function Maternidade() {
               <section className="panel p-4 sm:p-5 lg:col-span-2">
                 <SectionTitle kicker="Distribuição etária" title="Leitões por idade" />
                 <p className="mb-2 text-xs text-muted-foreground">Leitões pela conta de cada porca, por faixa de dias desde o parto.</p>
-                <div className="h-56"><ResponsiveContainer width="100%" height="100%"><BarChart data={ageGroups} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}><CartesianGrid stroke="var(--border)" vertical={false} strokeDasharray="4 5" /><XAxis dataKey="faixa" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} /><YAxis allowDecimals={false} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} /><Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 12 }} /><Bar dataKey="total" name="Leitões" fill="var(--ok)" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer></div>
+                <LazyChart className="h-56" render={({ Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%"><BarChart data={ageGroups} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}><CartesianGrid stroke="var(--border)" vertical={false} strokeDasharray="4 5" /><XAxis dataKey="faixa" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} /><YAxis allowDecimals={false} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} /><Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 12 }} /><Bar dataKey="total" name="Leitões" fill="var(--ok)" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer>} />
               </section>
               <section className="panel overflow-hidden lg:col-span-3">
                 <div className="flex items-center gap-2 border-b border-border px-4 py-4"><ClipboardList className="h-4 w-4 text-muted-foreground" /><div><h2 className="text-sm font-semibold">Resumo das leitegadas</h2><p className="text-xs text-muted-foreground">Conferência rápida da maternidade</p></div></div>

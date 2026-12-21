@@ -1,18 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { LazyChart } from "@/components/farm/LazyChart";
 import { AlertTriangle, BellRing } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { readAllOrEmpty } from "@/lib/pages";
@@ -440,60 +429,89 @@ export function DashboardCommand({ from, to, today }: { from: string; to: string
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
           <h2 className="mb-3 font-bold">Nascimentos, desmames e mortalidade (12 meses)</h2>
-          <div className="h-64">
-            <ResponsiveContainer>
-              <LineChart data={charts}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="mes" fontSize={11} />
-                <YAxis fontSize={11} allowDecimals={false} />
-                <Tooltip />
-                <Legend />
-                <Line
-                  dataKey="Nascidos vivos"
-                  stroke="hsl(150 45% 30%)"
-                  strokeWidth={2}
-                  dot={false}
-                />
-                <Line dataKey="Desmamados" stroke="hsl(200 60% 40%)" strokeWidth={2} dot={false} />
-                <Line
-                  dataKey="Mortes de leitões"
-                  stroke="hsl(0 60% 50%)"
-                  strokeWidth={2}
-                  dot={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          <LazyChart
+            className="h-64"
+            render={({
+              CartesianGrid,
+              Legend,
+              Line,
+              LineChart,
+              ResponsiveContainer,
+              Tooltip,
+              XAxis,
+              YAxis,
+            }) => (
+              <ResponsiveContainer>
+                <LineChart data={charts}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="mes" fontSize={11} />
+                  <YAxis fontSize={11} allowDecimals={false} />
+                  <Tooltip />
+                  <Legend />
+                  <Line
+                    dataKey="Nascidos vivos"
+                    stroke="hsl(150 45% 30%)"
+                    strokeWidth={2}
+                    dot={false}
+                  />
+                  <Line
+                    dataKey="Desmamados"
+                    stroke="hsl(200 60% 40%)"
+                    strokeWidth={2}
+                    dot={false}
+                  />
+                  <Line
+                    dataKey="Mortes de leitões"
+                    stroke="hsl(0 60% 50%)"
+                    strokeWidth={2}
+                    dot={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            )}
+          />
         </section>
         <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
           <h2 className="mb-3 font-bold">Consumo de ração e gastos com medicamentos (12 meses)</h2>
-          <div className="h-64">
-            <ResponsiveContainer>
-              <BarChart data={charts}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="mes" fontSize={11} />
-                <YAxis yAxisId="kg" fontSize={11} />
-                <YAxis
-                  yAxisId="rs"
-                  orientation="right"
-                  fontSize={11}
-                  tickFormatter={(v: number) => `${Math.round(v / 1000)}k`}
-                />
-                <Tooltip
-                  formatter={(v: number, n: string) =>
-                    n.startsWith("Gastos") ? brl(v) : `${v.toLocaleString("pt-BR")} kg`
-                  }
-                />
-                <Legend />
-                <Bar yAxisId="kg" dataKey="Ração consumida (kg)" fill="hsl(40 70% 45%)" />
-                <Bar
-                  yAxisId="rs"
-                  dataKey="Gastos com medicamentos/vacinas"
-                  fill="hsl(150 45% 30%)"
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <LazyChart
+            className="h-64"
+            render={({
+              Bar,
+              BarChart,
+              CartesianGrid,
+              Legend,
+              ResponsiveContainer,
+              Tooltip,
+              XAxis,
+              YAxis,
+            }) => (
+              <ResponsiveContainer>
+                <BarChart data={charts}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="mes" fontSize={11} />
+                  <YAxis yAxisId="kg" fontSize={11} />
+                  <YAxis
+                    yAxisId="rs"
+                    orientation="right"
+                    fontSize={11}
+                    tickFormatter={(v: number) => `${Math.round(v / 1000)}k`}
+                  />
+                  <Tooltip
+                    formatter={(v: number, n: string) =>
+                      n.startsWith("Gastos") ? brl(v) : `${v.toLocaleString("pt-BR")} kg`
+                    }
+                  />
+                  <Legend />
+                  <Bar yAxisId="kg" dataKey="Ração consumida (kg)" fill="hsl(40 70% 45%)" />
+                  <Bar
+                    yAxisId="rs"
+                    dataKey="Gastos com medicamentos/vacinas"
+                    fill="hsl(150 45% 30%)"
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          />
           <p className="mt-2 text-xs text-muted-foreground">
             Gastos = despesas pagas com categoria de medicamentos, vacinas ou farmácia.
           </p>

@@ -14,6 +14,7 @@ import { AutoSchedule } from "@/components/farm/AutoSchedule";
 import { SuisengSchedule } from "@/components/farm/SuisengSchedule";
 import { WeatherPanel, ThermalReference } from "@/components/farm/Ambience";
 import { Button } from "@/components/ui/button";
+import { LazyChart } from "@/components/farm/LazyChart";
 import { StrandedLitters } from "@/components/farm/StrandedLitters";
 import { PigletVaccineCard } from "@/components/farm/PigletVaccineCard";
 import { WeaningThursday } from "@/components/farm/WeaningThursday";
@@ -38,16 +39,6 @@ import {
   Wind,
   FileBarChart,
 } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import {
   addDaysISO,
   breedingsQuery,
@@ -638,60 +629,63 @@ function Dashboard() {
               {data.monthly.length === 0 ? (
                 <EmptyChart />
               ) : (
-                <div className="mt-5 h-[280px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={data.monthly}
-                      margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
-                    >
-                      <CartesianGrid
-                        stroke="var(--border)"
-                        strokeDasharray="4 5"
-                        vertical={false}
-                      />
-                      <XAxis
-                        dataKey="label"
-                        tickLine={false}
-                        axisLine={false}
-                        fontSize={11}
-                        stroke="var(--muted-foreground)"
-                      />
-                      <YAxis
-                        allowDecimals={false}
-                        tickLine={false}
-                        axisLine={false}
-                        fontSize={11}
-                        stroke="var(--muted-foreground)"
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          background: "var(--card)",
-                          border: "1px solid var(--border)",
-                          borderRadius: 12,
-                        }}
-                      />
-                      <Legend wrapperStyle={{ fontSize: 11, paddingTop: 12 }} />
-                      <Bar
-                        dataKey="bornAlive"
-                        name="Nascidos vivos"
-                        fill="#2F7650"
-                        radius={[5, 5, 0, 0]}
-                      />
-                      <Bar
-                        dataKey="stillborn"
-                        name="Natimortos"
-                        fill="#C17B55"
-                        radius={[5, 5, 0, 0]}
-                      />
-                      <Bar
-                        dataKey="weaned"
-                        name="Desmamados"
-                        fill="#5B8FA8"
-                        radius={[5, 5, 0, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <LazyChart
+                  className="mt-5 h-[280px]"
+                  render={({ Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={data.monthly}
+                          margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
+                        >
+                          <CartesianGrid
+                            stroke="var(--border)"
+                            strokeDasharray="4 5"
+                            vertical={false}
+                          />
+                          <XAxis
+                            dataKey="label"
+                            tickLine={false}
+                            axisLine={false}
+                            fontSize={11}
+                            stroke="var(--muted-foreground)"
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tickLine={false}
+                            axisLine={false}
+                            fontSize={11}
+                            stroke="var(--muted-foreground)"
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              background: "var(--card)",
+                              border: "1px solid var(--border)",
+                              borderRadius: 12,
+                            }}
+                          />
+                          <Legend wrapperStyle={{ fontSize: 11, paddingTop: 12 }} />
+                          <Bar
+                            dataKey="bornAlive"
+                            name="Nascidos vivos"
+                            fill="#2F7650"
+                            radius={[5, 5, 0, 0]}
+                          />
+                          <Bar
+                            dataKey="stillborn"
+                            name="Natimortos"
+                            fill="#C17B55"
+                            radius={[5, 5, 0, 0]}
+                          />
+                          <Bar
+                            dataKey="weaned"
+                            name="Desmamados"
+                            fill="#5B8FA8"
+                            radius={[5, 5, 0, 0]}
+                          />
+                        </BarChart>
+                      </ResponsiveContainer>
+                  )}
+                />
               )}
               <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
                 Consolidação pela data do parto. O gráfico não preenche meses sem registros com
