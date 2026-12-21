@@ -10,18 +10,14 @@ import { loadFailed } from "@/lib/load-state";
 import { FormDialog, SubmitRow, Field, selectCls } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { todayISO, fmtDate, sowsQuery, littersQuery, livePiglets } from "@/lib/farm";
+import { todayISO, fmtDate, sowsQuery, littersQuery, livePiglets, penDiaryQuery, recentFeedMovementsQuery } from "@/lib/farm";
 import { OUTCOME_MESSAGE, useOfflineSave } from "@/components/farm/OfflineSync";
 import { PenMap } from "@/components/farm/PenMap";
 import { friendlyError } from "@/lib/errors";
-import { readAll } from "@/lib/pages";
 
 const db = supabase as any;
 const pensQuery = { queryKey: ["farm_pens"], queryFn: async () => { const {data,error}=await db.from("farm_pens").select("*").order("sector").order("code"); if(error)throw error; return data??[]; } };
 const productsQuery = { queryKey: ["feed_products"], queryFn: async () => { const {data,error}=await db.from("feed_products").select("*").order("name"); if(error)throw error; return data??[]; } };
-// Em páginas: o último registro de cada baia vale mesmo se ela ficou dias sem anotação.
-const recordsQuery = { queryKey: ["pen_records"], queryFn: () => readAll<{ pen_id: string }>((a, b) => db.from("pen_records").select("*,farm_pens(code,sector),feed_products(name)").order("event_date",{ascending:false}).order("created_at",{ascending:false}).order("id").range(a, b), 3000) };
-const movementsQuery = { queryKey: ["feed_movements"], queryFn: async () => { const {data,error}=await db.from("feed_movements").select("*,feed_products(name),farm_pens(code)").order("movement_date",{ascending:false}).limit(100); if(error)throw error; return data??[]; } };
 const SECTORS = ["Gestação","Maternidade","Creche","Crescimento","Terminação","Reprodutores","Quarentena","Enfermaria"];
 const PREFIX:Record<string,string> = {"Gestação":"GES","Maternidade":"MAT","Creche":"CRE","Crescimento":"CRES","Terminação":"TERM","Reprodutores":"REP","Quarentena":"QUA","Enfermaria":"ENF"};
 const PHASES = ["Pré-inicial","Inicial","Crescimento","Terminação","Gestação","Lactação","Reprodutor","Outra"];
@@ -40,7 +36,7 @@ export const Route = createFileRoute("/_authenticated/baias")({
 
 function Baias() {
   const qc=useQueryClient();
-  const pens=useQuery(pensQuery), products=useQuery(productsQuery), records=useQuery(recordsQuery), movements=useQuery(movementsQuery);
+  const pens=useQuery(pensQuery), products=useQuery(productsQuery), records=useQuery(penDiaryQuery), movements=useQuery(recentFeedMovementsQuery);
   const [tab,setTab]=useState<"baias"|"mapa"|"caderno"|"racao"|"levantamento"|"equipe">("baias");
   const [inviteCode,setInviteCode]=useState("");
   const [inviteBusy,setInviteBusy]=useState(false);

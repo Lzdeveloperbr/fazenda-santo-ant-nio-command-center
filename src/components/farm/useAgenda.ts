@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { readAllOrEmpty } from "@/lib/pages";
 import {
   allSowsQuery,
+  batchSummaryQuery,
   breedingsQuery,
   financeQuery,
+  healthFollowUpsQuery,
   healthProtocolsQuery,
   littersQuery,
   medicationLotsQuery,
@@ -13,24 +13,11 @@ import {
   medicationsQuery,
   tasksQuery,
   vaccineScheduleQuery,
+  weaningSchedulesQuery,
 } from "@/lib/farm";
 import { farmSettingsQuery, DEFAULT_FARM_SETTINGS } from "@/lib/farm/farm-settings";
 import { buildAgenda } from "@/lib/farm/agenda";
 import { loadFailed } from "@/lib/load-state";
-
-const q = <T>(key: string, table: string, cols: string) => ({
-  queryKey: ["agenda", key],
-  staleTime: 60_000,
-  // De 1000 em 1000; tabela ainda inexistente (migration pendente) não derruba a agenda.
-  queryFn: (): Promise<T[]> =>
-    readAllOrEmpty<T>((a, b) =>
-      supabase
-        .from(table as never)
-        .select(cols)
-        .order("id")
-        .range(a, b),
-    ),
-});
 
 /** Carrega todas as fontes da agenda e monta os itens do intervalo. */
 export function useAgenda(from: string, to: string, today: string, enabled = true) {
@@ -44,33 +31,12 @@ export function useAgenda(from: string, to: string, today: string, enabled = tru
     meds = useQuery({ ...medicationsQuery, ...o });
   const protocols = useQuery({ ...healthProtocolsQuery, ...o, retry: false }),
     settings = useQuery({ ...farmSettingsQuery, ...o });
-  const plans = useQuery({
-    ...q<{ litter_id: string; weaning_date: string }>(
-      "plans",
-      "weaning_feed_schedules",
-      "litter_id,weaning_date",
-    ),
-    ...o,
-  });
+  const plans = useQuery({ ...weaningSchedulesQuery, ...o });
   // Mesmas leituras da conta das doses e do calendário automático (uma vez só por tela).
   const vacc = useQuery({ ...vaccineScheduleQuery, ...o });
   const medr = useQuery({ ...medicationScheduleQuery, ...o });
-  const hev = useQuery({
-    ...q<{ id: string; follow_up_date: string | null; clinical_signs: string; status: string }>(
-      "hev",
-      "health_events",
-      "id,follow_up_date,clinical_signs,status",
-    ),
-    ...o,
-  });
-  const batches = useQuery({
-    ...q<{ id: string; name: string; entry_date: string; status: string }>(
-      "batches",
-      "production_batches",
-      "id,name,entry_date,status",
-    ),
-    ...o,
-  });
+  const hev = useQuery({ ...healthFollowUpsQuery, ...o });
+  const batches = useQuery({ ...batchSummaryQuery, ...o });
   const all = [
     sows,
     breedings,

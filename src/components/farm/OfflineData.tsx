@@ -27,6 +27,22 @@ import {
   heatDetectionsQuery,
   gestationEventsQuery,
   sowConditionQuery,
+  batchEventsQuery,
+  batchSummaryQuery,
+  penDiaryQuery,
+  pigletDeathsQuery,
+  recentFeedMovementsQuery,
+  weaningSchedulesQuery,
+  healthFollowUpsQuery,
+  litterHealthQuery,
+  medicationLotsQuery,
+  medicationScheduleQuery,
+  vaccineScheduleQuery,
+  inventoryQuery,
+  issueReportsQuery,
+  productionBatchesQuery,
+  shiftHandoversQuery,
+  feedPlansQuery,
 } from "@/lib/farm";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { restoreCache, saveCache } from "@/lib/offline/persist";
@@ -68,6 +84,25 @@ async function warmData(qc: QueryClient): Promise<boolean> {
     gestationEventsQuery,
     sowConditionQuery,
     farmSettingsQuery,
+    // Telas do galpão: desmame, mortalidade e baias (que salvam registros sem internet).
+    weaningSchedulesQuery,
+    pigletDeathsQuery,
+    batchSummaryQuery,
+    batchEventsQuery,
+    penDiaryQuery,
+    recentFeedMovementsQuery,
+    feedPlansQuery,
+    // "O que fazer hoje" e a agenda, mesmo sem ter aberto antes.
+    vaccineScheduleQuery,
+    medicationScheduleQuery,
+    litterHealthQuery,
+    medicationLotsQuery,
+    healthFollowUpsQuery,
+    // Lotes, mutirão e passagem de turno.
+    productionBatchesQuery,
+    inventoryQuery,
+    shiftHandoversQuery,
+    issueReportsQuery,
   ];
   // Uma por vez, para não pesar no celular; tabela que ainda não existe no banco é só pulada.
   // Na primeira falha de rede para: com sinal fraco, insistir em todas as leituras só gasta
@@ -92,7 +127,16 @@ async function warmData(qc: QueryClient): Promise<boolean> {
  *   app vai para o fundo ou é fechado;
  * - com internet, de tempos em tempos, baixa os dados e as telas principais para o aparelho.
  */
-export function OfflineData({ userId, paths }: { userId: string; paths: string[] }) {
+export function OfflineData({
+  userId,
+  paths,
+  onRestored,
+}: {
+  userId: string;
+  paths: string[];
+  /** Avisa que a cópia do aparelho já foi procurada (e recolocada, se havia). */
+  onRestored?: (checked: boolean) => void;
+}) {
   const qc = useQueryClient();
   const router = useRouter();
   const restored = useRef(false);
@@ -110,6 +154,7 @@ export function OfflineData({ userId, paths }: { userId: string; paths: string[]
     void restoreCache(qc, userId).finally(() => {
       if (cancelled) return;
       restored.current = true;
+      onRestored?.(true);
       const unsub = qc.getQueryCache().subscribe(() => {
         // Grava quando as leituras param (2,5 s), mas nunca espera mais de 10 s: com dados
         // chegando sem parar, a cópia ficava sem ser gravada.
@@ -139,7 +184,7 @@ export function OfflineData({ userId, paths }: { userId: string; paths: string[]
       cancelled = true;
       cleanup();
     };
-  }, [qc, userId]);
+  }, [qc, userId, onRestored]);
 
   useEffect(() => {
     const warm = async () => {

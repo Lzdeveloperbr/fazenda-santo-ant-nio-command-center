@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { Download, Printer } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { LoadProblem } from "@/components/farm/LoadProblem";
 import { loadFailed } from "@/lib/load-state";
@@ -19,6 +18,7 @@ import {
   pigletsQuery,
   sowEventsQuery,
   SOW_EVENT_LABEL,
+  batchSummaryQuery,
 } from "@/lib/farm";
 import { maternityIndicators, mortalityRows, sumBy, type Indicator } from "@/lib/farm/maternity";
 import { downloadCsv } from "@/lib/export";
@@ -42,16 +42,6 @@ export const Route = createFileRoute("/_authenticated/mortalidade")({
   component: Mortalidade,
 });
 
-const batchesQuery = {
-  // Chave própria: aqui só vêm id, nome e fase; a tela de lotes guarda o lote inteiro.
-  queryKey: ["production_batches", "nomes"],
-  queryFn: async () => {
-    const { data, error } = await supabase.from("production_batches").select("id,name,phase");
-    if (error) throw error;
-    return data ?? [];
-  },
-};
-
 const fmt = (i: Indicator, digits = 1, unit = "") =>
   i.value === null
     ? "—"
@@ -67,7 +57,7 @@ function Mortalidade() {
   const piglets = useQuery(pigletsQuery),
     sowEvents = useQuery(sowEventsQuery),
     batchEvents = useQuery(batchEventsQuery),
-    batches = useQuery(batchesQuery);
+    batches = useQuery(batchSummaryQuery);
   // Mortes lançadas no geral (sem porca). Sem a tabela no banco, a ficha segue só com as da porca.
   const general = useQuery(pigletDeathsQuery);
   const loading = [sows, litters, events, pens].some((q) => q.isLoading);

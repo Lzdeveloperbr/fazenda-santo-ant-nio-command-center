@@ -8,9 +8,9 @@ import { loadFailed } from "@/lib/load-state";
 import { Button } from "@/components/ui/button";
 import { FeedPlans } from "@/components/farm/ReproExtras";
 
+import { recentFeedMovementsQuery } from "@/lib/farm";
 const db = supabase as any;
 const productsQuery = { queryKey: ["feed_products"], queryFn: async () => { const { data, error } = await db.from("feed_products").select("*").order("name"); if (error) throw error; return data ?? []; } };
-const movementsQuery = { queryKey: ["feed_movements", "estoque"], queryFn: async () => { const { data, error } = await db.from("feed_movements").select("*,feed_products(name)").order("movement_date", { ascending: false }).limit(30); if (error) throw error; return data ?? []; } };
 const PHASES: Record<string,string> = { "Pré-inicial":"Pré-inicial", "Inicial":"Inicial", "Crescimento":"Crescimento", "Terminação":"Terminação", "Gestação":"Gestação", "Lactação":"Lactação", "Reprodutor":"Reprodutor", "Outra":"Outra", pre_inicial:"Pré-inicial", inicial:"Inicial", crescimento:"Crescimento", terminacao:"Terminação", gestacao:"Gestação", lactacao:"Lactação", reprodutor:"Reprodutor", outro:"Outra" };
 
 export const Route = createFileRoute("/_authenticated/estoque")({ head: () => ({ meta: [
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/estoque")({ head: () => ({
 ] }), component: Estoque });
 
 function Estoque() {
- const products = useQuery(productsQuery), movements = useQuery(movementsQuery);
+ const products = useQuery(productsQuery), movements = useQuery({ ...recentFeedMovementsQuery, select: (rows) => rows.slice(0, 30) });
  const rows = products.data ?? [];
  const low = rows.filter((p:any) => Number(p.stock_kg) <= Number(p.minimum_stock_kg) && Number(p.minimum_stock_kg) > 0);
  const total = rows.reduce((n:number,p:any) => n + Number(p.stock_kg || 0), 0);

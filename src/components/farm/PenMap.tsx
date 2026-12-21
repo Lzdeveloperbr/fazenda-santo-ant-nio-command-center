@@ -1,51 +1,28 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { readAll } from "@/lib/pages";
 import { Empty } from "@/components/farm/Kpi";
+import { LoadProblem } from "@/components/farm/LoadProblem";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { fmtDate, littersQuery, livePiglets, pensQuery, sowsQuery, todayISO } from "@/lib/farm";
+import {
+  batchSummaryQuery,
+  fmtDate,
+  littersQuery,
+  livePiglets,
+  penDiaryQuery,
+  pensQuery,
+  sowsQuery,
+  todayISO,
+} from "@/lib/farm";
+import { loadFailed } from "@/lib/load-state";
 import { groupPens, PEN_STATE, penCells, type PenCell, type PenState } from "@/lib/farm/pen-map";
-
-const recordsQuery = {
-  queryKey: ["pen_records", "map"],
-  // As 3000 mais recentes, de 1000 em 1000 (o servidor não entrega mais que isso por vez).
-  queryFn: () =>
-    readAll<{
-      pen_id: string;
-      event_date: string;
-      animal_count: number | null;
-      record_type: string;
-      notes: string | null;
-    }>(
-      (a, b) =>
-        supabase
-          .from("pen_records")
-          .select("pen_id,event_date,animal_count,record_type,notes")
-          .order("event_date", { ascending: false })
-          .order("id")
-          .range(a, b),
-      3000,
-    ),
-};
-const batchesQuery = {
-  queryKey: ["production_batches", "map"],
-  queryFn: async () => {
-    const { data, error } = await supabase
-      .from("production_batches")
-      .select("name,pen,phase,current_headcount,status");
-    if (error) throw error;
-    return data ?? [];
-  },
-};
 
 /** Mapa 2D das instalações: setor › galpão/sala › baias, colorido pela ocupação. */
 export function PenMap() {
   const pens = useQuery(pensQuery),
     sows = useQuery(sowsQuery),
     litters = useQuery(littersQuery),
-    records = useQuery(recordsQuery),
-    batches = useQuery(batchesQuery);
+    records = useQuery(penDiaryQuery),
+    batches = useQuery(batchSummaryQuery);
   const [open, setOpen] = useState<PenCell | null>(null);
   const [filter, setFilter] = useState<PenState | "">("");
   const today = todayISO();
@@ -64,7 +41,11 @@ export function PenMap() {
   const counts = new Map<PenState, number>();
   for (const c of cells) counts.set(c.state, (counts.get(c.state) ?? 0) + 1);
 
-  if (pens.isLoading) return <p className="text-sm text-muted-foreground">Carregando baias…</p>;
+  // Sem porcas, leitegadas ou caderno, a baia cheia apareceria como "Livre" ou "sem registro".
+  if (loadFailed(pens, sows, litters, records))
+    return <LoadProblem queries={[pens, sows, litters, records]} what="o mapa das baias" />;
+  if ([pens, sows, litters, records].some((q) => q.isLoading))
+    return <p className="text-sm text-muted-foreground">Carregando baias…</p>;
   if (!cells.length)
     return <Empty>Nenhuma baia cadastrada. Use “Numerar baias” na aba Baias.</Empty>;
   const penRecords = open

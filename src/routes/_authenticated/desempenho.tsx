@@ -11,13 +11,12 @@ import { SectionTitle, Empty } from "@/components/farm/Kpi";
 import { FormDialog, SubmitRow, Field } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { todayISO, fmtDate, fmtDec } from "@/lib/farm";
+import { todayISO, fmtDate, fmtDec, productionBatchesQuery } from "@/lib/farm";
 import { friendlyError } from "@/lib/errors";
 import { loadFailed } from "@/lib/load-state";
 import { LoadProblem } from "@/components/farm/LoadProblem";
 
 const db = supabase as any;
-const batchesQuery = { queryKey: ["production_batches"], queryFn: async () => { const {data,error}=await db.from("production_batches").select("*").order("entry_date",{ascending:false}); if(error)throw error; return data??[]; } };
 // Pesagens e ração de 1000 em 1000 (o teto do servidor), para o GPD e a conversão não perderem registros.
 const weightsQuery = { queryKey: ["batch_weights"], queryFn: () => readAll<Database["public"]["Tables"]["batch_weights"]["Row"]>((a,b)=>db.from("batch_weights").select("*").order("weigh_date",{ascending:false}).order("id").range(a,b)) };
 // Ração dada aos lotes fica em batch_feed_movements (feed_movements é o estoque das baias e não tem lote).
@@ -27,7 +26,7 @@ const PHASES:Record<string,string>={creche:"Creche",crescimento:"Crescimento",te
 export const Route=createFileRoute("/_authenticated/desempenho")({head:()=>({meta:[{title:"Desempenho dos lotes | Fazenda Santo Antônio"},{name:"description",content:"Pesagens, evolução do peso médio e ganho médio diário por lote."},{property:"og:title",content:"Desempenho dos lotes | Fazenda Santo Antônio"},{property:"og:description",content:"Indicadores zootécnicos calculados a partir das pesagens registradas."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}]}),component:Desempenho});
 
 function Desempenho(){
- const qc=useQueryClient(); const batches=useQuery(batchesQuery); const weights=useQuery(weightsQuery); const feed=useQuery(feedQuery);
+ const qc=useQueryClient(); const batches=useQuery(productionBatchesQuery); const weights=useQuery(weightsQuery); const feed=useQuery(feedQuery);
  const refresh=()=>{qc.invalidateQueries({queryKey:["batch_weights"]});qc.invalidateQueries({queryKey:["production_batches"]});};
  const active=(batches.data??[]).filter((b:any)=>b.status==="ativo"); const rows=weights.data??[];
  const weighed=new Set(rows.map((w:any)=>w.batch_id)).size;

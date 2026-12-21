@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Plus, Users, Archive, Search, Activity, Filter } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SectionTitle, Empty } from "@/components/farm/Kpi";
-import { batchEventsQuery, todayISO } from "@/lib/farm";
+import { batchEventsQuery, productionBatchesQuery, todayISO } from "@/lib/farm";
 import { FormDialog, SubmitRow, Field, selectCls } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,12 +14,6 @@ import { loadFailed } from "@/lib/load-state";
 import { LoadProblem } from "@/components/farm/LoadProblem";
 
 const db = supabase as any;
-const batchesQuery = { queryKey: ["production_batches"], queryFn: async () => {
-  const { data, error } = await db.from("production_batches").select("*").order("entry_date", { ascending: false });
-  if (error) throw error;
-  return data ?? [];
-} };
-
 const PHASES: Record<string,string> = { creche:"Creche", crescimento:"Crescimento", terminacao:"Terminação", reprodutores:"Reprodutores", quarentena:"Quarentena" };
 
 export const Route = createFileRoute("/_authenticated/lotes")({
@@ -36,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/lotes")({
 
 function Lotes() {
   const qc = useQueryClient();
-  const q = useQuery(batchesQuery); const events = useQuery(batchEventsQuery);
+  const q = useQuery(productionBatchesQuery); const events = useQuery(batchEventsQuery);
   const [search, setSearch] = useState("");
   const [phaseFilter, setPhaseFilter] = useState("todas");
   const [statusFilter, setStatusFilter] = useState("todos");
@@ -69,7 +63,7 @@ function Lotes() {
         {events.data?.filter((e:any)=>e.batch_id===b.id).slice(0,3).map((e:any)=><p key={e.id} className="mt-1 text-[0.68rem] text-muted-foreground">{e.event_type==="morte"?"Mortalidade":e.event_type==="entrada"?"Entrada":"Saída"}: {e.quantity} · {new Date(e.event_date+"T12:00:00").toLocaleDateString("pt-BR")}</p>)}
         {b.status === "ativo" && <div className="mt-4 flex flex-wrap gap-2"><AdjustHeads batch={b} onDone={refresh}/><Button size="sm" variant="outline" onClick={async()=>{if(b.current_headcount>0){toast.error("Este lote ainda tem "+b.current_headcount+" animais. Registre a saída ou transferência antes de encerrá-lo.");return;}if(!confirm("Encerrar este lote sem animais restantes?"))return;const {error}=await db.from("production_batches").update({status:"encerrado"}).eq("id",b.id);if(error)toast.error(friendlyError(error));else{toast.success("Lote encerrado");refresh();}}}><Archive className="mr-1 h-3.5 w-3.5"/>Encerrar</Button></div>}
       </article>)}</div>}
-    <section className="space-y-3"><div className="flex items-center gap-2"><Activity className="h-4 w-4 text-primary"/><h2 className="font-semibold">Movimentações recentes dos lotes</h2></div>{events.data?.length?<div className="farm-surface divide-y divide-border/70">{events.data.slice(0,20).map((e:any)=><div key={e.id} className="flex items-center justify-between gap-3 p-3"><div className="min-w-0"><p className="text-sm font-medium">{batchesQuery.queryKey&&((q.data??[]).find((b:any)=>b.id===e.batch_id)?.name)||"Lote"}</p><p className="text-xs text-muted-foreground">{e.event_type==="morte"?"Mortalidade":e.event_type==="entrada"?"Entrada":"Saída / transferência"} · {new Date(e.event_date+"T12:00:00").toLocaleDateString("pt-BR")}</p>{e.notes&&<p className="truncate text-xs text-muted-foreground">{e.notes}</p>}</div><b className="shrink-0 font-mono text-sm">{e.event_type==="entrada"?"+":"−"}{e.quantity}</b></div>)}</div>:events.isLoading?<p className="label-tech">Carregando movimentações…</p>:<Empty>Nenhuma movimentação registrada.</Empty>}</section>
+    <section className="space-y-3"><div className="flex items-center gap-2"><Activity className="h-4 w-4 text-primary"/><h2 className="font-semibold">Movimentações recentes dos lotes</h2></div>{events.data?.length?<div className="farm-surface divide-y divide-border/70">{events.data.slice(0,20).map((e:any)=><div key={e.id} className="flex items-center justify-between gap-3 p-3"><div className="min-w-0"><p className="text-sm font-medium">{((q.data??[]).find((b:any)=>b.id===e.batch_id)?.name)||"Lote"}</p><p className="text-xs text-muted-foreground">{e.event_type==="morte"?"Mortalidade":e.event_type==="entrada"?"Entrada":"Saída / transferência"} · {new Date(e.event_date+"T12:00:00").toLocaleDateString("pt-BR")}</p>{e.notes&&<p className="truncate text-xs text-muted-foreground">{e.notes}</p>}</div><b className="shrink-0 font-mono text-sm">{e.event_type==="entrada"?"+":"−"}{e.quantity}</b></div>)}</div>:events.isLoading?<p className="label-tech">Carregando movimentações…</p>:<Empty>Nenhuma movimentação registrada.</Empty>}</section>
   </div>;
 }
 

@@ -69,7 +69,8 @@ export async function loadProductivityInput(today: string): Promise<Productivity
 
 export const productivityDataQuery = (today: string) =>
   queryOptions({
-    queryKey: ["produtividade", "dados", today],
+    // Sem a data na chave: a cópia do aparelho continua valendo no dia seguinte, sem internet.
+    queryKey: ["produtividade", "dados"],
     queryFn: () => loadProductivityInput(today),
     staleTime: 60_000,
   });

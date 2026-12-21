@@ -23,10 +23,6 @@ const SAME_QUERY: Record<string, string[]> = {
     "routes/_authenticated/baias.tsx",
     "routes/_authenticated/estoque.tsx",
   ],
-  '["production_batches"]': [
-    "routes/_authenticated/desempenho.tsx",
-    "routes/_authenticated/lotes.tsx",
-  ],
   '["vaccination_records","sow",sow.id]': [
     "components/farm/SowRecordExtras.tsx",
     "routes/_authenticated/matrizes.$sowId.tsx",

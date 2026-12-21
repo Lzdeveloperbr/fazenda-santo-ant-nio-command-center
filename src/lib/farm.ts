@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { readAll } from "@/lib/pages";
+import { readAll, readAllOrEmpty } from "@/lib/pages";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { isCountedLitter, livePiglets } from "@/lib/farm/litter-status";
@@ -296,6 +296,111 @@ export const penRecordsQuery = queryOptions({
         .select("*")
         .order("event_date", { ascending: false })
         .order("created_at", { ascending: false })
+        .order("id")
+        .range(a, b),
+    ),
+});
+
+// As leituras abaixo ficam aqui porque o aparelho as baixa para as telas abrirem sem internet
+// (src/components/farm/OfflineData.tsx).
+
+/** Caderno das baias, com o nome da baia e da ração. As 3000 anotações mais recentes. */
+export const penDiaryQuery = queryOptions({
+  queryKey: ["pen_records"],
+  queryFn: () =>
+    readAll<
+      PenRecord & {
+        farm_pens: { code: string; sector: string } | null;
+        feed_products: { name: string } | null;
+      }
+    >(
+      (a, b) =>
+        supabase
+          .from("pen_records")
+          .select("*,farm_pens(code,sector),feed_products(name)")
+          .order("event_date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(a, b),
+      3000,
+    ),
+});
+
+/** Últimas 100 entradas e saídas de ração. */
+export const recentFeedMovementsQuery = queryOptions({
+  queryKey: ["feed_movements"],
+  queryFn: async () => {
+    const { data, error } = await supabase
+      .from("feed_movements")
+      .select("*,feed_products(name),farm_pens(code)")
+      .order("movement_date", { ascending: false })
+      .limit(100);
+    if (error) throw error;
+    return data ?? [];
+  },
+});
+
+/** Lotes inteiros (telas de lotes e de desempenho). */
+export const productionBatchesQuery = queryOptions({
+  queryKey: ["production_batches"],
+  queryFn: () =>
+    readAll<Database["public"]["Tables"]["production_batches"]["Row"]>((a, b) =>
+      supabase
+        .from("production_batches")
+        .select("*")
+        .order("entry_date", { ascending: false })
+        .order("id")
+        .range(a, b),
+    ),
+});
+
+/** Lotes resumidos (agenda, mapa de baias e mortalidade): a tela de lotes guarda o lote inteiro. */
+export const batchSummaryQuery = queryOptions({
+  queryKey: ["production_batches", "resumo"],
+  queryFn: () =>
+    readAll<
+      Pick<
+        Database["public"]["Tables"]["production_batches"]["Row"],
+        "id" | "name" | "pen" | "phase" | "current_headcount" | "status" | "entry_date"
+      >
+    >((a, b) =>
+      supabase
+        .from("production_batches")
+        .select("id,name,pen,phase,current_headcount,status,entry_date")
+        .order("name")
+        .order("id")
+        .range(a, b),
+    ),
+});
+
+/** Retornos de ocorrências sanitárias (agenda). Tabela ausente vira lista vazia. */
+export const healthFollowUpsQuery = queryOptions({
+  queryKey: ["health_events", "agenda"],
+  staleTime: 60_000,
+  queryFn: () =>
+    readAllOrEmpty<
+      Pick<
+        Database["public"]["Tables"]["health_events"]["Row"],
+        "id" | "follow_up_date" | "clinical_signs" | "status"
+      >
+    >((a, b) =>
+      supabase
+        .from("health_events")
+        .select("id,follow_up_date,clinical_signs,status")
+        .order("id")
+        .range(a, b),
+    ),
+});
+
+/** Programação de ração do desmame. */
+export const weaningSchedulesQuery = queryOptions({
+  queryKey: ["weaning_feed_schedules"],
+  queryFn: () =>
+    readAll<Database["public"]["Tables"]["weaning_feed_schedules"]["Row"]>((a, b) =>
+      supabase
+        .from("weaning_feed_schedules")
+        .select("*")
+        .order("weaning_date", { ascending: false })
         .order("id")
         .range(a, b),
     ),
