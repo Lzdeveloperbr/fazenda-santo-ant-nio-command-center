@@ -342,6 +342,21 @@ describe("mapa de produção por semana", () => {
     expect(mondayOf("2026-12-20")).toBe("2026-12-14");
   });
 
+  it("virada 2026 → 2027: 2026 tem semana 53 (28/12 a 03/01) e o mapa atravessa o ano", () => {
+    expect(isoWeek("2026-12-28")).toEqual({ year: 2026, week: 53 });
+    expect(isoWeek("2027-01-03")).toEqual({ year: 2026, week: 53 });
+    expect(isoWeek("2027-01-04")).toEqual({ year: 2027, week: 1 });
+    expect(mondayOf("2027-01-01")).toBe("2026-12-28");
+    const map = productionMap(farm(), S, "2027-01-06", 2, 2);
+    expect(map.rows.map((r) => `${r.start} S${r.week}/${r.year}`)).toEqual([
+      "2026-12-21 S52/2026",
+      "2026-12-28 S53/2026",
+      "2027-01-04 S1/2027",
+      "2027-01-11 S2/2027",
+      "2027-01-18 S3/2027",
+    ]);
+  });
+
   it("soma o lançado nas semanas passadas e mostra o previsto nas próximas", () => {
     const today = "2026-12-16"; // quarta; semana de 14 a 20/12
     const d: ProductivityInput = {
