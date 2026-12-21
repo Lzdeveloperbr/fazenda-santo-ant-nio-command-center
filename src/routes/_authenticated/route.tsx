@@ -70,6 +70,10 @@ import { clearCache } from "@/lib/offline/persist";
 import { readQueue } from "@/lib/offline/queue";
 import { SyncStatus, useOnline } from "@/components/farm/OfflineSync";
 import { supabase } from "@/integrations/supabase/client";
+import { isAuthRetryableFetchError, type User } from "@supabase/supabase-js";
+import { storedUser } from "@/lib/stored-session";
+import { isNetworkError } from "@/lib/errors";
+import { OpeningScreen } from "@/components/farm/OpeningScreen";
 import { Wordmark, LogoMark } from "@/components/farm/Logo";
 import {
   CommandDialog,
@@ -83,24 +87,43 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
 
+/** Tempo máximo esperando o servidor conferir a conta antes de abrir com a sessão guardada. */
+const SERVER_WAIT_MS = 5000;
+
+/**
+ * Usuário para abrir o app. Com internet, o servidor confere a conta e, se recusar, volta ao
+ * login. Sem internet, ou se o servidor não responder em poucos segundos (sinal sem dados),
+ * abre com a sessão guardada no aparelho, mesmo com a chave de acesso vencida: antes a tela
+ * ficava em branco ou mandava para o login, que não funciona sem internet. O servidor continua
+ * conferindo cada leitura e gravação quando a conexão voltar.
+ */
+async function signedInUser(): Promise<User | null> {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return storedUser(supabase.auth);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const answer = await Promise.race([
+    supabase.auth.getUser().catch(() => null),
+    new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), SERVER_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (answer?.data.user) return answer.data.user;
+  if (answer && !isAuthRetryableFetchError(answer.error) && !isNetworkError(answer.error))
+    return null;
+  return storedUser(supabase.auth);
+}
+
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async () => {
-    // Sem internet, usa a sessão guardada no aparelho para abrir o app; o servidor
-    // continua validando cada leitura e gravação quando a conexão voltar.
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      const { data: s } = await supabase.auth.getSession();
-      if (s.session?.user) return { user: s.session.user };
-      throw redirect({ to: "/auth" });
-    }
-    const { data, error } = await supabase.auth.getUser();
-    if (!data.user && error && /fetch|network/i.test(error.message)) {
-      const { data: s } = await supabase.auth.getSession();
-      if (s.session?.user) return { user: s.session.user };
-    }
-    if (!data.user) throw redirect({ to: "/auth" });
-    return { user: data.user };
+  beforeLoad: async ({ preload }) => {
+    // Preparar as telas com antecedência (cópia para usar sem internet) não pergunta ao
+    // servidor de novo: eram ~40 conferências da conta a cada preparação. Cada leitura
+    // continua conferida pelo servidor.
+    const user = preload ? await storedUser(supabase.auth) : await signedInUser();
+    if (!user) throw redirect({ to: "/auth" });
+    return { user };
   },
+  pendingComponent: OpeningScreen,
   component: Shell,
 });
 const MENU_KEYWORDS: Record<string, string> = {
