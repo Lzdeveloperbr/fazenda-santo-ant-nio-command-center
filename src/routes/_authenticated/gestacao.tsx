@@ -7,6 +7,7 @@ import { Plus, Download, Printer, ChevronDown, ChevronLeft, ChevronRight, Pencil
 import { LazyChart } from "@/components/farm/LazyChart";
 import { printWithCharts } from "@/components/farm/chart-kit";
 import { supabase } from "@/integrations/supabase/client";
+import { downloadCsv } from "@/lib/export";
 import { boarsQuery, pensQuery, breedingsQuery, diagnosesQuery, gestationEventsQuery, littersQuery, sowsQuery, fmtDate, fmtDec, todayISO, isCountedLitter, type Breeding, type Sow } from "@/lib/farm";
 import { addDays, cycleAlert, cycleDates, cycleStage, daysBetween, DEFAULT_CONFIG, farrowingWarning, PRIORITY_LABEL, PRIORITY_RANK, reproductiveIndicators, type GestationConfig } from "@/lib/farm/gestation";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
@@ -49,11 +50,9 @@ const MORE_TABS = [["calendario", "Calendário"], ["vazias", "Vazias e descartad
 function useConfig(): GestationConfig {
   return useQuery(farmSettingsQuery).data?.gestation ?? DEFAULT_CONFIG;
 }
-function csv(name: string, header: string[], rows: (string | number | null | undefined)[][]) {
-  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const body = [`Fazenda Santo Antônio — ${name}`, `Gerado em ${new Date().toLocaleString("pt-BR")}`, "", header.map(esc).join(";"), ...rows.map((r) => r.map(esc).join(";"))].join("\n");
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + body], { type: "text/csv;charset=utf-8" })); a.download = `${name.toLowerCase().replace(/\s+/g, "-")}-${todayISO()}.csv`; a.click();
-}
+// Mesma planilha das outras telas: protege células que começam com "=" (fórmula no Excel),
+// números com vírgula e nome de arquivo sem acento.
+const csv = downloadCsv;
 const pct = (v: number | null) => (v == null ? "—" : `${fmtDec((v * 100))}%`);
 const num = (v: number | null, d = 1) => (v == null ? "—" : fmtDec(v, d));
 
