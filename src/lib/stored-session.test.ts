@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import { storedUser } from "./stored-session";
+import { forgetStoredSession, storedUser } from "./stored-session";
 
 // Endereço local que ninguém escuta: o teste nunca fala com um servidor de verdade.
 const URL_LOCAL = "http://127.0.0.1:9";
@@ -72,5 +72,30 @@ describe("storedUser (abrir sem internet com a sessão guardada)", () => {
     await expect(storedUser(c.auth)).resolves.toMatchObject({ id: "u1" });
     storage.removeItem(CHAVE);
     await expect(storedUser(c.auth)).resolves.toBeNull();
+  });
+});
+
+describe("forgetStoredSession (sair da conta sem internet)", () => {
+  it("apaga a sessão guardada sem usar a internet e avisa as telas que a conta saiu", async () => {
+    const storage = memoria();
+    const c = await cliente(storage);
+    const eventos: string[] = [];
+    c.auth.onAuthStateChange((evento) => void eventos.push(evento));
+    storage.setItem(CHAVE, vencida({ id: "u1" }));
+    storage.setItem(`${CHAVE}-code-verifier`, "v");
+    await forgetStoredSession(c.auth);
+    expect([...storage.itens.keys()]).toEqual([]);
+    await expect(storedUser(c.auth)).resolves.toBeNull();
+    expect(eventos).toContain("SIGNED_OUT");
+  });
+
+  it("sem a limpeza da biblioteca, apaga direto do armazenamento", async () => {
+    const storage = memoria();
+    storage.setItem(CHAVE, vencida({ id: "u1" }));
+    storage.setItem(`${CHAVE}-user`, JSON.stringify({ user: { id: "u1" } }));
+    storage.setItem("outra-coisa", "fica");
+    await forgetStoredSession({ storageKey: CHAVE, storage });
+    expect([...storage.itens.keys()]).toEqual(["outra-coisa"]);
+    await forgetStoredSession({}); // nada para apagar: não quebra
   });
 });

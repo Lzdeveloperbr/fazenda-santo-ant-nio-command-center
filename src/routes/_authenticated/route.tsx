@@ -71,7 +71,7 @@ import { readQueue } from "@/lib/offline/queue";
 import { SyncStatus, useOnline } from "@/components/farm/OfflineSync";
 import { supabase } from "@/integrations/supabase/client";
 import { isAuthRetryableFetchError, type User } from "@supabase/supabase-js";
-import { storedUser } from "@/lib/stored-session";
+import { forgetStoredSession, storedUser } from "@/lib/stored-session";
 import { isNetworkError } from "@/lib/errors";
 import { OpeningScreen } from "@/components/farm/OpeningScreen";
 import { Wordmark, LogoMark } from "@/components/farm/Logo";
@@ -528,7 +528,15 @@ function Shell() {
     await qc.cancelQueries();
     await clearCache(user.id);
     qc.clear();
-    await supabase.auth.signOut();
+    // Com internet, avisa o servidor (sem esperar mais que alguns segundos). A sessão guardada
+    // no aparelho é apagada de qualquer jeito: sem internet a saída falhava e o próximo a abrir
+    // o app neste celular entrava com a conta de quem saiu.
+    if (navigator.onLine)
+      await Promise.race([
+        supabase.auth.signOut().catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, SERVER_WAIT_MS)),
+      ]);
+    await forgetStoredSession(supabase.auth);
     navigate({ to: "/auth", replace: true });
   }
   const active = NAV.find((n) => path.startsWith(n.to));

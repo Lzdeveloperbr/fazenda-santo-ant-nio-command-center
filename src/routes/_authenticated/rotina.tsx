@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, MessageSquareWarning, Plus, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -93,10 +93,9 @@ function Handovers() {
   const perms = usePermissions();
   const list = useQuery(shiftHandoversQuery);
   const name = useNames();
-  const [me, setMe] = useState<string | null>(null);
-  useEffect(() => {
-    void supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
-  }, []);
+  // Usuário da sessão aberta (funciona sem internet; antes perguntava ao servidor e,
+  // com sinal fraco, o botão de confirmar recebimento sumia).
+  const me = Route.useRouteContext().user.id;
   const [busy, setBusy] = useState(false);
 
   async function create(e: FormEvent<HTMLFormElement>, close: () => void) {
