@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { australianEarTotals, buildAutomaticRationTimeline, decodeAustralianMark } from "./australian-marking";
+import { australianEarTotals, buildAutomaticRationTimeline, decodeAustralianMark, nextEarNumber } from "./australian-marking";
 
 describe("identificação australiana", () => {
   it("rejeita números fora da faixa e valores fracionários", () => {
@@ -39,5 +39,14 @@ describe("calendário automático de ração após o desmame", () => {
     const rows = buildAutomaticRationTimeline("2026-12-20");
     expect(rows[1]!.date).toBe("2027-01-04");
     expect(rows[5]!.date).toBe("2027-03-22");
+  });
+});
+
+describe("próximo número australiano", () => {
+  it("segue o maior usado e, depois de 1599, pega o primeiro livre", () => {
+    expect(nextEarNumber([])).toBe(1);
+    expect(nextEarNumber([3, null, 7])).toBe(8);
+    expect(nextEarNumber([1, 3, 1599])).toBe(2);
+    expect(nextEarNumber(Array.from({ length: 1599 }, (_, i) => i + 1))).toBeNull();
   });
 });

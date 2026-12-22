@@ -14,6 +14,8 @@ import {
   littersQuery,
   pensQuery,
   pigletsQuery,
+  activePigletsQuery,
+  deadPigletsQuery,
   profilesQuery,
   sowEventsQuery,
   sowsQuery,
@@ -51,6 +53,9 @@ import { loadChartKit } from "@/components/farm/chart-kit";
 
 const WARM_KEY = "fsa-offline-warm";
 const WARM_EVERY = 30 * 60_000;
+// A lista completa de leitões cresce a cada parto (vários MB depois de anos): para a cópia sem
+// internet, uma vez por dia basta. As telas de manejo usam a lista só dos vivos.
+const ALL_PIGLETS_EVERY = 24 * 60 * 60_000;
 
 /**
  * Baixa os dados principais para estarem no aparelho mesmo nas telas ainda não abertas.
@@ -69,6 +74,8 @@ async function warmData(qc: QueryClient): Promise<boolean> {
     pensQuery,
     boarsQuery,
     diagnosesQuery,
+    activePigletsQuery,
+    deadPigletsQuery,
     pigletsQuery,
     healthProtocolsQuery,
     sowVaccinationsQuery,
@@ -107,8 +114,10 @@ async function warmData(qc: QueryClient): Promise<boolean> {
   // Uma por vez, para não pesar no celular; tabela que ainda não existe no banco é só pulada.
   // Na primeira falha de rede para: com sinal fraco, insistir em todas as leituras só gasta
   // dados e faz as telas abertas voltarem para "Carregando" a cada nova tentativa.
+  const allPigletsAt = qc.getQueryState(pigletsQuery.queryKey)?.dataUpdatedAt ?? 0;
   for (const q of list) {
     if (!navigator.onLine) return false;
+    if (q === pigletsQuery && Date.now() - allPigletsAt < ALL_PIGLETS_EVERY) continue;
     try {
       await qc.prefetchQuery(q as never);
     } catch {

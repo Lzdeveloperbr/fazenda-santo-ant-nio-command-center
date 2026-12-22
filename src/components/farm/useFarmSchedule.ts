@@ -5,7 +5,7 @@ import {
   litterHealthQuery,
   littersQuery,
   pensQuery,
-  pigletsQuery,
+  activePigletsQuery,
   sowMedicationsOf,
   sowMedicationsQuery,
   sowsQuery,
@@ -51,7 +51,7 @@ export function useFarmSchedule() {
     retry: false,
   });
   const health = useQuery({ ...litterHealthQuery, select: useLitterHealthSelect(), retry: false });
-  const piglets = useQuery({ ...pigletsQuery, select: usePigletSelect(), retry: false });
+  const piglets = useQuery({ ...activePigletsQuery, select: usePigletSelect(), retry: false });
   const settings = useQuery({ ...farmSettingsQuery, retry: false });
   const pens = useQuery({ ...pensQuery, retry: false });
   const doseRecs = useQuery({

@@ -15,7 +15,7 @@ import {
   medicationLotsQuery,
   medicationsQuery,
   pensQuery,
-  pigletsQuery,
+  activePigletsQuery,
   sowEventsQuery,
   sowsQuery,
   stockItemsQuery,
@@ -75,7 +75,7 @@ export function DashboardCommand({ from, to, today }: { from: string; to: string
     events = useQuery(litterEventsQuery);
   const diagnoses = useQuery(diagnosesQuery),
     sowEvents = useQuery(sowEventsQuery),
-    piglets = useQuery(pigletsQuery),
+    piglets = useQuery(activePigletsQuery),
     settings = useQuery(farmSettingsQuery);
   const feeds = useQuery(feedProductsQuery),
     lots = useQuery(medicationLotsQuery),

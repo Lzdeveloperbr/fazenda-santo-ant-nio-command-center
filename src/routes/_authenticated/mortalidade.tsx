@@ -15,7 +15,7 @@ import {
   littersQuery,
   pensQuery,
   pigletDeathsQuery,
-  pigletsQuery,
+  deadPigletsQuery,
   sowEventsQuery,
   SOW_EVENT_LABEL,
   batchSummaryQuery,
@@ -54,7 +54,7 @@ function Mortalidade() {
     litters = useQuery(littersQuery),
     events = useQuery(litterEventsQuery),
     pens = useQuery(pensQuery);
-  const piglets = useQuery(pigletsQuery),
+  const piglets = useQuery(deadPigletsQuery),
     sowEvents = useQuery(sowEventsQuery),
     batchEvents = useQuery(batchEventsQuery),
     batches = useQuery(batchSummaryQuery);

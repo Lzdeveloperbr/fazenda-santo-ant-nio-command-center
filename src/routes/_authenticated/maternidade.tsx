@@ -8,7 +8,7 @@ import { LazyChart } from "@/components/farm/LazyChart";
 import { ClipboardList, History, Stethoscope, AlertTriangle, AlertCircle, Info, CheckCircle2, ChevronDown, Search } from "lucide-react";
 import { litterAlerts, daysSince, type LitterAlert } from "@/lib/farm/litter-alerts";
 import { supabase } from "@/integrations/supabase/client";
-import { sowsQuery, littersQuery, litterEventsQuery, pensQuery, pigletsQuery, profilesQuery, pigletDeathsQuery, livePiglets, fmtDate, fmtNum, todayISO, LITTER_EVENT_LABEL, type Litter, type LitterEvent } from "@/lib/farm";
+import { sowsQuery, littersQuery, litterEventsQuery, pensQuery, profilesQuery, pigletDeathsQuery, livePiglets, fmtDate, fmtNum, todayISO, LITTER_EVENT_LABEL, type Litter, type LitterEvent } from "@/lib/farm";
 import { recordAuthor } from "@/lib/farm/sow-profile";
 import { litterEventError } from "@/lib/farm/reproduction";
 import { SectionTitle, Empty } from "@/components/farm/Kpi";

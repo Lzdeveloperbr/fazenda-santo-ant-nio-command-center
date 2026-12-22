@@ -472,6 +472,33 @@ export const pigletsQuery = queryOptions({
     ),
 });
 
+/**
+ * Só os leitões vivos (os que ainda recebem manejo): telas do galpão e início. A lista completa
+ * cresce a cada parto e passa de vários MB depois de alguns anos.
+ */
+export const activePigletsQuery = queryOptions({
+  queryKey: ["piglet_identifications", "ativos"],
+  queryFn: () => pigletsByStatus("ativo"),
+});
+
+/** Só os leitões mortos (nome do leitão na tela de mortalidade). */
+export const deadPigletsQuery = queryOptions({
+  queryKey: ["piglet_identifications", "mortos"],
+  queryFn: () => pigletsByStatus("morto"),
+});
+
+function pigletsByStatus(status: string) {
+  return readAll<Piglet>((a, b) =>
+    supabase
+      .from("piglet_identifications")
+      .select("*")
+      .eq("status", status)
+      .order("australian_number", { ascending: false })
+      .order("id")
+      .range(a, b),
+  );
+}
+
 export type Supplier = Database["public"]["Tables"]["suppliers"]["Row"];
 export type StockItem = Database["public"]["Tables"]["stock_items"]["Row"];
 export type StockMovement = Database["public"]["Tables"]["stock_movements"]["Row"];

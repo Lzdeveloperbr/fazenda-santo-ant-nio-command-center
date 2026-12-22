@@ -13,7 +13,7 @@ import {
   litterHealthQuery,
   littersQuery,
   livePiglets,
-  pigletsQuery,
+  activePigletsQuery,
   sowsQuery,
   todayISO,
   type Litter,
@@ -68,7 +68,7 @@ export function LitterCareMap() {
     sows = useQuery(sowsQuery);
   // Com o que está só no aparelho: o que foi feito sem internet aparece como feito.
   const health = useQuery({ ...litterHealthQuery, select: useLitterHealthSelect() }),
-    piglets = useQuery({ ...pigletsQuery, select: usePigletSelect() });
+    piglets = useQuery({ ...activePigletsQuery, select: usePigletSelect() });
   const cols = useMemo(() => litterColumns(protos.data ?? []), [protos.data]);
   const names = useMemo(
     () =>

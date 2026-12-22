@@ -31,7 +31,7 @@ import {
   littersQuery,
   livePiglets,
   pensQuery,
-  pigletsQuery,
+  activePigletsQuery,
   recordWeaningGap,
   semenBatchesQuery,
   sowsQuery,
@@ -842,7 +842,7 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
   const litters = useQuery({ ...littersQuery, select: useLitterSelect() }),
     sows = useQuery(sowsQuery),
     pens = useQuery(pensQuery),
-    piglets = useQuery({ ...pigletsQuery, select: usePigletSelect() });
+    piglets = useQuery({ ...activePigletsQuery, select: usePigletSelect() });
   const tag = useMemo(() => new Map((sows.data ?? []).map((s) => [s.id, s.ear_tag])), [sows.data]);
   const nursing = (litters.data ?? []).filter((l) => l.status === "maternidade");
   const [f, setF] = useState({

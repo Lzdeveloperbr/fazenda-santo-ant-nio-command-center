@@ -6,7 +6,7 @@ import {
   changedLitters,
   COUNT_CHANGED,
   pensQuery,
-  pigletsQuery,
+  activePigletsQuery,
   recordWeaningGap,
   todayISO,
   type Litter,
@@ -302,7 +302,7 @@ export function EventAction({
 }
 
 function MortalityFields({ litterId }: { litterId: string }) {
-  const piglets = useQuery({ ...pigletsQuery, select: usePigletSelect() });
+  const piglets = useQuery({ ...activePigletsQuery, select: usePigletSelect() });
   const alive = (piglets.data ?? []).filter(
     (p) => p.litter_id === litterId && (p.status ?? "ativo") === "ativo",
   );

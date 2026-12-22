@@ -12,7 +12,7 @@ import {
   litterHealthQuery,
   littersQuery,
   livePiglets,
-  pigletsQuery,
+  activePigletsQuery,
   sowsQuery,
   todayISO,
 } from "@/lib/farm";
@@ -33,7 +33,7 @@ export function BulkIron({ compact }: { compact?: boolean }) {
   const sows = useQuery(sowsQuery);
   // Com o que está só no aparelho: ferro já dado sem internet não aparece de novo.
   const health = useQuery({ ...litterHealthQuery, select: useLitterHealthSelect(), retry: false });
-  const piglets = useQuery({ ...pigletsQuery, select: usePigletSelect(), retry: false });
+  const piglets = useQuery({ ...activePigletsQuery, select: usePigletSelect(), retry: false });
   const act = useOfflineAction();
   const [busy, setBusy] = useState(false);
   const [skip, setSkip] = useState<Set<string>>(new Set());
