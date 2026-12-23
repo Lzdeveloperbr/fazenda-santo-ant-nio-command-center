@@ -52,7 +52,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Registrar um parto",
     link: "/parto",
     steps: [
-      "Jeito rápido: toque em Parto na barra de baixo, digite o número da matriz, o dia e quantos nasceram vivos, natimortos, mumificados e quantos morreram depois. Se a matriz não existir, o sistema oferece cadastrar.",
+      "Jeito rápido: toque em Parto (na tela inicial ou na barra de baixo), digite o número da matriz, o dia e quantos nasceram vivos, natimortos, mumificados e quantos morreram depois. Se a matriz não existir, o sistema oferece cadastrar.",
       "Manejo guiado › Parto. Escolha o ciclo ativo da matriz.",
       "Informe data, horários, intercorrências e os números de nascidos vivos, natimortos e mumificados.",
       "Opcional: crie o prontuário de cada leitão (sexo, peso, colostro, ferro).",
@@ -65,7 +65,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Morte ou transferência de leitão",
     link: "/maternidade",
     steps: [
-      "Morte: na Maternidade (ou em Morte leitão, na tela inicial), toque em Registrar morte e diga quantos morreram, o dia e o motivo. Não precisa escolher a porca: entra no total da granja.",
+      "Morte: na tela inicial toque em Morte (ou, na Maternidade, em Registrar morte) e diga quantos morreram, o dia e o motivo. Não precisa escolher a porca: entra no total da granja.",
       "As mortes lançadas no geral não saem da conta de cada porca. No desmame, conte os leitões e lance quantos saíram: a diferença fica como perda daquela leitegada.",
       "Transferência: use Adoção ou Mais ações na leitegada. Se quiser ligar uma morte a uma porca, também está em Mais ações › Morte nesta porca.",
     ],
@@ -76,10 +76,11 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Registrar o desmame",
     link: "/manejo-guiado",
     steps: [
-      "Manejo guiado › Desmame. Escolha a leitegada.",
+      "Várias de uma vez: toque em Desmame na tela inicial e depois em “Desmamar de uma vez” (aparece quando há porcas da quinta de desmame). Confira quantos saíram de cada uma, desmarque quem fica e salve.",
+      "Uma porca só, com peso: Manejo guiado › Desmame. Escolha a leitegada.",
       "Conte e informe quantos leitões saíram (vem a conta da porca; diminua se morreu leitão lançado no geral).",
       "Informe machos, fêmeas, peso médio ou os pesos individuais e o destino.",
-      "A matriz volta para vazia e a tarefa de desmame da agenda é concluída.",
+      "A matriz volta para vazia e a tarefa de desmame da agenda é concluída. O desmame precisa de internet.",
     ],
   },
   {
@@ -119,7 +120,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     steps: [
       "Abra o app uma vez com internet depois de entrar: ele baixa os dados e as telas para o aparelho (leva alguns segundos).",
       "Sem internet, o app abre normalmente e mostra a última cópia dos dados. O ícone de nuvem cortada no topo avisa que está sem conexão.",
-      "Dá para lançar parto, mortes, nova matriz, pesagem, vacina e os eventos da maternidade. Tudo fica guardado no aparelho e vai sozinho quando a internet voltar, sem duplicar.",
+      "Dá para lançar parto, morte, adoção, ferro, vacina e remédio, matriz nova, peso, volta ao cio, diagnóstico, levar para a maternidade, movimento de lote, caderno da baia e mutirão. Fica guardado no aparelho e vai sozinho quando a internet voltar, sem repetir.",
+      "Desmame e cobertura precisam de internet: o app avisa na hora, e é só fazer de novo quando o sinal voltar.",
       "Se o servidor recusar algum lançamento, ele fica marcado no ícone do topo para você revisar ou tentar de novo.",
       "Ao sair da conta, a cópia dos dados é apagada do aparelho. Não limpe os dados do navegador com lançamentos pendentes.",
     ],
@@ -155,7 +157,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     link: "/farmacia-tabela",
     steps: [
       "Menu › Tabela da farmácia mostra cada remédio da granja: para que serve, via, se precisa de receita, carência e a dose orientada pelo veterinário.",
-      "O botão Adicionar produtos cadastra de uma vez os remédios identificados nas fotos da farmácia (os que já existem não são repetidos).",
+      "Quando faltam remédios identificados nas fotos da farmácia, o botão “Adicionar … produto(s)” cadastra todos de uma vez (os que já existem não são repetidos).",
       "A dose em mL é preenchida pelo veterinário (ou gerente/administrador) em Registrar dose, conforme a bula; fica gravada com o nome e a data.",
       "Use Imprimir para colar a tabela na farmácia. O sistema não indica dose: siga sempre a bula e o veterinário.",
     ],
@@ -202,7 +204,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     steps: [
       "Menu › Relatório geral (PDF). Toque em “Últimos 7 dias”, “Semana passada” ou escolha as datas em De e Até.",
       "O relatório traz resumo em texto, destaques, comparação com o período anterior e tabelas de reprodução, partos, maternidade, desmame, sanidade, ração, plantel e financeiro.",
-      "Toque em “Baixar PDF” ou em “Enviar (WhatsApp)”. Em “O que entra no relatório” dá para tirar áreas, como o financeiro.",
+      "Toque em “Baixar PDF” ou em “Enviar no WhatsApp”. Em “O que entra no relatório” dá para tirar áreas, como o financeiro.",
       "Só aparecem números lançados no sistema; o que não foi lançado aparece como “—”.",
     ],
   },
@@ -226,7 +228,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     link: "/relatorios",
     steps: [
       "Escolha o relatório e o período. Todos os números vêm dos registros da granja.",
-      "Exporte em Excel (.xlsx) ou CSV.",
+      "Baixe em PDF, Excel (.xlsx) ou CSV.",
     ],
   },
   {
