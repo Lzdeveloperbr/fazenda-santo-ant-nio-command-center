@@ -58,6 +58,13 @@ export const BACKUP_TABLES = [
 ] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 
+/**
+ * Coluna única de cada tabela. A cópia lê de 1000 em 1000 e, sem uma ordem fixa, o banco pode
+ * repetir um registro e pular outro entre uma página e a outra.
+ */
+export const backupOrder = (table: BackupTable) =>
+  table === "farm_settings" ? "farm_id" : table === "user_access" ? "user_id" : "id";
+
 export type BackupFile = {
   format: "fazenda-santo-antonio-backup";
   version: 1;

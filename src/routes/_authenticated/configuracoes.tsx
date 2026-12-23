@@ -18,7 +18,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { farmQuery, todayISO, type Farm } from "@/lib/farm";
 import { usePermissions } from "@/lib/access";
 import { download } from "@/lib/export";
-import { BACKUP_TABLES, buildBackup, verifyBackup } from "@/lib/backup";
+import {
+  BACKUP_TABLES,
+  backupOrder,
+  buildBackup,
+  verifyBackup,
+  type BackupTable,
+} from "@/lib/backup";
+import { readAll } from "@/lib/pages";
 import { friendlyError } from "@/lib/errors";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
@@ -177,17 +184,14 @@ function FarmData({ canEdit }: { canEdit: boolean }) {
   );
 }
 
-async function readAll(table: string) {
-  const rows: unknown[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
+function readTable(table: BackupTable) {
+  return readAll<unknown>((from, to) =>
+    supabase
       .from(table as any)
       .select("*")
-      .range(from, from + 999);
-    if (error) throw error;
-    rows.push(...(data ?? []));
-    if (!data || data.length < 1000) return rows;
-  }
+      .order(backupOrder(table))
+      .range(from, to),
+  );
 }
 
 function Backup() {
@@ -200,7 +204,7 @@ function Backup() {
     for (const [i, t] of BACKUP_TABLES.entries()) {
       setProgress(`Lendo ${i + 1} de ${BACKUP_TABLES.length}: ${t}`);
       try {
-        tables[t] = await readAll(t);
+        tables[t] = await readTable(t);
       } catch (e) {
         errors[t] =
           e instanceof Error ? e.message : String((e as { message?: string }).message ?? e);
