@@ -12,6 +12,7 @@ import { usePermissions } from "@/lib/access";
 import { friendlyError } from "@/lib/errors";
 import {
   changedLitters,
+  closeWeaningTask,
   COUNT_CHANGED,
   fmtDate,
   livePiglets,
@@ -164,6 +165,7 @@ export function BulkWeaning({
       );
       if (st.state === "na_fila") statusLater.push(tag(litter.sow_id));
       else if (st.state === "erro") statusFailed.push(`${tag(litter.sow_id)} (${st.message})`);
+      await closeWeaningTask(litter.id);
       done.push(tag(litter.sow_id));
     }
     setBusy(false);
@@ -171,6 +173,7 @@ export function BulkWeaning({
       qc.invalidateQueries({ queryKey: ["litters"] }),
       qc.invalidateQueries({ queryKey: ["litter_events"] }),
       qc.invalidateQueries({ queryKey: ["sows"] }),
+      qc.invalidateQueries({ queryKey: ["tasks"] }),
     ]);
     if (done.length) toast.success(`Desmame salvo: ${done.join(", ")}.`);
     if (statusLater.length)

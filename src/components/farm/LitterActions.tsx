@@ -7,6 +7,7 @@ import {
   COUNT_CHANGED,
   pensQuery,
   activePigletsQuery,
+  closeWeaningTask,
   recordWeaningGap,
   todayISO,
   type Litter,
@@ -211,6 +212,8 @@ export function EventAction({
                 if (qty < live) onDone();
                 return;
               }
+              await closeWeaningTask(l.id);
+              void qc.invalidateQueries({ queryKey: ["tasks"] });
               toast.success("Desmame salvo no servidor.");
               onDone();
               close();

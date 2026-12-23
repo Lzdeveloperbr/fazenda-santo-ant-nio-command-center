@@ -230,6 +230,19 @@ export async function recordWeaningGap(p: {
   return error;
 }
 
+/**
+ * O desmame lançado fora do passo a passo também conclui a tarefa "Desmame previsto" (criada no
+ * parto pelo passo a passo). Se não der, a tarefa só continua aberta para concluir à mão.
+ */
+export async function closeWeaningTask(litterId: string) {
+  await supabase
+    .from("tasks")
+    .update({ status: "concluida" })
+    .eq("litter_id", litterId)
+    .eq("status", "pendente")
+    .like("title", "Desmame previsto%");
+}
+
 export const COUNT_CHANGED =
   "A contagem de leitões mudou (lançamento novo ou aguardando internet).";
 
