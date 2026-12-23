@@ -238,7 +238,10 @@ export const COUNT_CHANGED =
  * (senão a diferença viraria "Faltaram no desmame" contando a mesma morte duas vezes).
  */
 export async function changedLitters(qc: QueryClient, shown: { id: string; live: number }[]) {
-  const fresh = await qc.fetchQuery({ ...littersQuery, staleTime: 0 });
+  // Sem sinal, o React Query deixaria a leitura esperando e o desmame sairia sozinho depois.
+  if (typeof navigator !== "undefined" && navigator.onLine === false)
+    throw new Error("O desmame precisa de internet para ser confirmado.");
+  const fresh = await qc.fetchQuery({ ...littersQuery, staleTime: 0, networkMode: "always" });
   return shown.filter((s) => {
     const l = fresh.find((x) => x.id === s.id);
     return !l || livePiglets(l) !== s.live;

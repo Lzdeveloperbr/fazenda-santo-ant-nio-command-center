@@ -24,6 +24,7 @@ import {
   type SowFarrowingCheck,
 } from "@/lib/farm/simple-farrowing";
 import { useOfflineBatch, usePendingQueue, type BatchOp } from "@/components/farm/OfflineSync";
+import { farrowingOnlyIf } from "@/lib/offline/pending";
 import { RegisterGeneralDeath } from "@/components/farm/GeneralDeaths";
 import { litterLosses } from "@/lib/farm/mortality";
 import { usePermissions } from "@/lib/access";
@@ -179,6 +180,7 @@ function Parto() {
           kind: "update",
           table: "sows",
           id: sowId,
+          onlyIf: farrowingOnlyIf(existing?.status),
           payload: { status: "lactante" },
           label: `Matriz ${tagLabel} lactante`,
         },

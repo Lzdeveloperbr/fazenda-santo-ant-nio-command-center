@@ -90,20 +90,21 @@ export const WAITING_LITTER =
   "Há um lançamento desta leitegada aguardando internet. Espere enviar (indicador no topo) antes do desmame.";
 
 /**
- * Antes do desmame: envia o que está guardado das leitegadas, para a conta do servidor bater com
- * a da tela. Devolve false se algo continua só no aparelho.
+ * Antes do desmame: envia o que está guardado das leitegadas (e a situação das porcas, ex.:
+ * "lactante" do parto), para a conta do servidor bater com a da tela. Devolve false se algo
+ * continua só no aparelho.
  */
 export function useSendBeforeWeaning() {
   const { user } = useRouteContext({ from: "/_authenticated" });
   const qc = useQueryClient();
   return useCallback(
-    async (litterIds: string[]) => {
+    async (litterIds: string[], sowIds: string[] = []) => {
       const waiting = () =>
         readQueue(localStorage, user.id).some(
           (o) =>
-            o.table === "litter_events" &&
             o.status === "pendente" &&
-            litterIds.includes(String(o.payload["litter_id"])),
+            ((o.table === "litter_events" && litterIds.includes(String(o.payload["litter_id"]))) ||
+              (o.table === "sows" && sowIds.includes(o.id))),
         );
       if (!waiting()) return true;
       const sent = await syncPending(user.id);

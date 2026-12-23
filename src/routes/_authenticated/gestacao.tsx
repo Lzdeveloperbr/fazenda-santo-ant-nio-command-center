@@ -19,6 +19,7 @@ import { loadFailed } from "@/lib/load-state";
 import { FormDialog, Field, SubmitRow, selectCls } from "@/components/farm/FormDialog";
 import { useOfflineSave } from "@/components/farm/OfflineSync";
 import { useCycleSelect, useSendBeforeBreeding, useSowSelect, WAITING_SOW } from "@/components/farm/usePendingCycles";
+import { farrowingOnlyIf } from "@/lib/offline/pending";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -258,6 +259,7 @@ function Farrowing({ cycles, tag, onDone, preset }: { cycles: Breeding[]; tag: (
   const saveOffline = useOfflineSave();
   const [busy, setBusy] = useState(false); const [n, setN] = useState({ total: 0, alive: 0, still: 0, mum: 0 }); const [ack, setAck] = useState(false);
   const pens = useQuery(pensQuery);
+  const sowList = useQuery(sowsQuery);
   const warn = farrowingWarning(n.total, n.alive, n.still, n.mum);
   return <FormDialog title="Registrar parto" trigger={preset ? <Button size="sm">Registrar parto</Button> : <Button variant="outline" className="h-11">Registrar parto</Button>}>{(close) => <form className="space-y-3" onSubmit={async (e) => {
     e.preventDefault(); const f = new FormData(e.currentTarget); const b = cycles.find((c) => c.id === f.get("cycle")); if (!b) return void toast.error("Selecione o ciclo."); const date = String(f.get("date"));
@@ -272,7 +274,7 @@ function Farrowing({ cycles, tag, onDone, preset }: { cycles: Breeding[]; tag: (
     // partes ficam guardadas no aparelho e vão sozinhas (antes, falhavam caladas e as mortes se perdiam).
     const later: string[] = [], failed: string[] = [];
     if (!error) {
-      const st = await saveOffline("sows", { status: "lactante" }, `Matriz ${tag(b.sow_id)} lactante`, "update", b.sow_id, { refresh: false });
+      const st = await saveOffline("sows", { status: "lactante" }, `Matriz ${tag(b.sow_id)} lactante`, "update", b.sow_id, { refresh: false, onlyIf: farrowingOnlyIf(sowList.data?.find((s) => s.id === b.sow_id)?.status) });
       if (st.state === "na_fila") later.push("a situação da porca"); else if (st.state === "erro") failed.push(`situação da porca (${st.message})`);
       if (deadAfter > 0 && data) {
         const d = await saveOffline("litter_events", { litter_id: data.id, event_type: "morte", quantity: deadAfter, event_date: date, note: "Morte após nascimento (registro do parto)" }, `${deadAfter} morte(s) após o parto da ${tag(b.sow_id)}`, "insert", undefined, { refresh: false });

@@ -91,7 +91,11 @@ export function BulkWeaning({
     const statusLater: string[] = [];
     const statusFailed: string[] = [];
     let fail: string | null = null;
-    if (!(await sendBeforeWeaning(chosen.map((x) => x.litter.id)))) {
+    const ready = await sendBeforeWeaning(
+      chosen.map((x) => x.litter.id),
+      chosen.map((x) => x.litter.sow_id),
+    );
+    if (!ready) {
       setBusy(false);
       toast.error(WAITING_LITTER);
       return;

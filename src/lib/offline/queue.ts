@@ -41,10 +41,10 @@ export type QueuedOp = {
   group?: string;
   /**
    * Só para alterações: aplica apenas se a linha ainda tiver esses valores (ex.: status
-   * "lactante"; null = coluna ainda vazia), para um envio atrasado não desfazer o que foi
-   * registrado depois.
+   * "lactante"; uma lista = um deles; null = coluna ainda vazia), para um envio atrasado não
+   * desfazer o que foi registrado depois.
    */
-  onlyIf?: Record<string, string | null>;
+  onlyIf?: Record<string, string | null | string[]>;
   /** Só para alterações de várias linhas (ex.: todos os leitões de uma leitegada), sem o id. */
   match?: { column: string; value: string };
   payload: Record<string, unknown>;
@@ -56,6 +56,8 @@ export type QueuedOp = {
   status: "pendente" | "erro" | "enviado";
   sentAt?: number;
   error?: string;
+  /** Não mudou nada porque a ficha já tinha sido alterada antes: aparece para a pessoa conferir. */
+  stale?: boolean;
 };
 
 /** Quanto tempo um item enviado continua contando nas listas (até os dados novos chegarem). */
@@ -63,7 +65,21 @@ export const SENT_KEEP_MS = 10 * 60_000;
 
 export type Storage = { getItem(k: string): string | null; setItem(k: string, v: string): void };
 export type RemoteError = { code?: string; message: string; details?: string | null };
-export type Remote = (op: QueuedOp) => Promise<{ error: RemoteError | null }>;
+/** `stale`: alteração com condição que não mudou nenhuma linha e a linha não tem os novos valores. */
+export type Remote = (op: QueuedOp) => Promise<{ error: RemoteError | null; stale?: boolean }>;
+
+/** Texto quando uma alteração com condição não muda nada (na hora e no envio atrasado). */
+export const STALE_SAVE =
+  "Não mudou: a ficha já tinha sido alterada antes (ou seu perfil não permite). Atualize a tela e confira.";
+export const STALE_SYNC = "A ficha já tinha sido alterada antes deste envio. Confira na tela.";
+
+/** Alteração que não pegou nenhuma linha: se a linha já tem esses valores, está salva. */
+export function alreadyApplied(
+  payload: Record<string, unknown>,
+  row: Record<string, unknown> | null | undefined,
+) {
+  return !!row && Object.entries(payload).every(([k, v]) => (row[k] ?? null) === (v ?? null));
+}
 
 /**
  * "Já existe" por causa do próprio id: o registro já tinha chegado ao servidor (reenvio), então
@@ -169,11 +185,12 @@ export function enqueue(
   writeQueue(storage, op.userId, list);
 }
 
-export function discard(storage: Storage, userId: string, id: string) {
+/** Tira só este item (outras alterações da mesma porca ou ciclo continuam na fila). */
+export function discard(storage: Storage, userId: string, op: QueuedOp) {
   writeQueue(
     storage,
     userId,
-    readQueue(storage, userId).filter((o) => o.id !== id),
+    readQueue(storage, userId).filter((o) => !sameOp(o, op)),
   );
 }
 
@@ -225,7 +242,7 @@ export async function syncQueue(
     }
     const failedGroups = new Set(
       readQueue(storage, userId)
-        .filter((o) => o.status === "erro" && o.group)
+        .filter((o) => o.status === "erro" && !o.stale && o.group)
         .map((o) => o.group!),
     );
     for (const op of readQueue(storage, userId)) {
@@ -249,15 +266,20 @@ export async function syncQueue(
         break;
       }
       let error: RemoteError | null;
+      let stale: boolean | undefined;
       try {
-        ({ error } = await remote(op));
+        ({ error, stale } = await remote(op));
       } catch (e) {
         error = { message: e instanceof Error ? e.message : String(e) };
       }
       const list = readQueue(storage, userId);
       const idx = list.findIndex((o) => sameOp(o, op));
       if (idx < 0) continue;
-      if (!error || (op.kind === "insert" && isAlreadySaved(error))) {
+      if (!error && stale) {
+        // Não mudou nada: fica para a pessoa conferir, sem segurar o resto do lançamento.
+        list[idx] = { ...list[idx]!, status: "erro", stale: true, error: STALE_SYNC };
+        failed++;
+      } else if (!error || (op.kind === "insert" && isAlreadySaved(error))) {
         if (keepSent) list[idx] = { ...list[idx]!, status: "enviado", sentAt: Date.now() };
         else list.splice(idx, 1);
         sent++;
@@ -284,19 +306,18 @@ export async function syncQueue(
   return { sent, failed, remaining: waiting(), stoppedOffline };
 }
 
-export function retry(storage: Storage, userId: string, id: string) {
+/** Volta a enviar este item (e o que ficou esperando no mesmo grupo); o já enviado não repete. */
+export function retry(storage: Storage, userId: string, op: QueuedOp) {
   writeQueue(
     storage,
     userId,
-    (() => {
-      const list = readQueue(storage, userId);
-      const group = list.find((o) => o.id === id)?.group;
-      return list.map((o) =>
-        o.id === id || (group && o.group === group)
-          ? { ...o, status: "pendente" as const, error: undefined }
-          : o,
-      ) as QueuedOp[];
-    })(),
+    readQueue(storage, userId).map((o) => {
+      if (o.status !== "erro" || !(sameOp(o, op) || (op.group && o.group === op.group))) return o;
+      const next: QueuedOp = { ...o, status: "pendente" };
+      delete next.error;
+      delete next.stale;
+      return next;
+    }),
   );
 }
 
@@ -304,7 +325,7 @@ export type SaveOutcome =
   | { state: "salvo" }
   /** `slow`: o servidor não respondeu a tempo (sinal fraco); pode até já ter gravado. */
   | { state: "na_fila"; slow?: true }
-  | { state: "erro"; message: string; code?: string };
+  | { state: "erro"; message: string; code?: string; stale?: true };
 
 /** Com sinal fraco, quanto tempo esperar a resposta de uma inclusão antes de guardar no aparelho. */
 export const SLOW_SAVE_MS = 15_000;
@@ -357,6 +378,7 @@ export async function saveOrQueue(
     return { state: "na_fila" };
   }
   let error: RemoteError | null;
+  let stale: boolean | undefined;
   try {
     const res = await sendWithin(
       remote,
@@ -367,11 +389,12 @@ export async function saveOrQueue(
       enqueue(storage, op);
       return { state: "na_fila", slow: true };
     }
-    ({ error } = res);
+    ({ error, stale } = res);
   } catch (e) {
     error = { message: e instanceof Error ? e.message : String(e) };
   }
-  if (!error) return { state: "salvo" };
+  if (!error)
+    return stale ? { state: "erro", message: STALE_SAVE, stale: true } : { state: "salvo" };
   if (isNetworkError(error)) {
     enqueue(storage, op);
     return { state: "na_fila" };
@@ -397,12 +420,14 @@ export function filterUpdate<Q extends UpdateFilter<Q>>(
   op: Pick<QueuedOp, "id" | "match" | "onlyIf">,
 ): Q {
   let q = query.eq(op.match?.column ?? "id", op.match?.value ?? op.id);
-  for (const [k, v] of Object.entries(op.onlyIf ?? {})) q = v === null ? q.is(k, null) : q.eq(k, v);
+  for (const [k, v] of Object.entries(op.onlyIf ?? {}))
+    q = v === null ? q.is(k, null) : Array.isArray(v) ? q.in(k, v) : q.eq(k, v);
   return q;
 }
 export type UpdateFilter<Q> = {
   eq: (column: string, value: string) => Q;
   is: (column: string, value: null) => Q;
+  in: (column: string, values: string[]) => Q;
 };
 
 export type NewOp = Omit<QueuedOp, "attempts" | "status" | "createdAt">;

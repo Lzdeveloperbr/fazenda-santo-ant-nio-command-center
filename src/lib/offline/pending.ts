@@ -25,16 +25,27 @@ type Filter = Pick<QueuedOp, "id" | "match" | "onlyIf">;
 function matches(row: Record<string, unknown>, op: Filter) {
   return (
     row[op.match?.column ?? "id"] === (op.match?.value ?? op.id) &&
-    Object.entries(op.onlyIf ?? {}).every(([k, v]) => (v === null ? row[k] == null : row[k] === v))
+    Object.entries(op.onlyIf ?? {}).every(([k, v]) =>
+      v === null ? row[k] == null : Array.isArray(v) ? v.includes(String(row[k])) : row[k] === v,
+    )
   );
+}
+
+/**
+ * Ainda não está nos dados do servidor: não enviado, ou enviado depois da última leitura
+ * (`readAt`). Sem isso, um envio antigo cobriria o que veio depois (ex.: o desmame).
+ */
+function stillLocal(o: QueuedOp, readAt: number) {
+  return o.status !== "erro" && !(o.status === "enviado" && (o.sentAt ?? 0) <= readAt);
 }
 
 /** Alterações aguardando envio aplicadas às linhas, na ordem em que foram feitas. */
 export function applyPendingUpdates<T extends Record<string, unknown>>(
   rows: T[],
   ops: QueuedOp[],
+  readAt = 0,
 ): T[] {
-  const updates = ops.filter((o) => o.kind === "update" && o.status !== "erro");
+  const updates = ops.filter((o) => o.kind === "update" && stillLocal(o, readAt));
   if (!updates.length) return rows;
   return rows.map((r) =>
     updates.reduce<T>((row, o) => (matches(row, o) ? { ...row, ...o.payload } : row), r),
@@ -56,13 +67,17 @@ export type CycleRow = {
  * O que o banco fará com os ciclos ao receber o que está só no aparelho (mesmas regras dos
  * gatilhos de diagnóstico e de eventos da matriz), para o manejo feito sem internet sair da lista.
  */
-export function applyPendingCycles<T extends CycleRow>(cycles: T[], ops: QueuedOp[]): T[] {
+export function applyPendingCycles<T extends CycleRow>(
+  cycles: T[],
+  ops: QueuedOp[],
+  readAt = 0,
+): T[] {
   let out = cycles;
   const change = (match: (c: T) => boolean, patch: Partial<CycleRow>) => {
     out = out.map((c) => (match(c) ? { ...c, ...patch } : c));
   };
   for (const op of ops) {
-    if (op.status === "erro") continue;
+    if (!stillLocal(op, readAt)) continue;
     const p = op.payload;
     if (op.table === "breedings") {
       out = applyPendingUpdates(out, [op]);
@@ -161,6 +176,14 @@ export function applyPendingPigletDeaths<T extends { id: string; status: string 
       .filter(Boolean),
   );
   return dead.size ? piglets.map((p) => (dead.has(p.id) ? { ...p, status: "morto" } : p)) : piglets;
+}
+
+/**
+ * No parto a porca vira lactante. Um envio atrasado não desfaz o que veio depois (desmame, venda,
+ * morte): só muda se ela estiver como o aparelho viu, ou ainda coberta/gestante.
+ */
+export function farrowingOnlyIf(before: string | undefined) {
+  return { status: [...new Set([before ?? "vazia", "coberta", "gestante"])] };
 }
 
 /** Marcação nos leitões identificados ativos que ainda não têm a data (ferro, castração). */

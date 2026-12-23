@@ -6,6 +6,7 @@ import {
   applyPendingPigletDeaths,
   applyPendingUpdates,
   asVaccine,
+  farrowingOnlyIf,
   hasUnmarked,
   pendingCycleOps,
   pendingRows,
@@ -187,5 +188,28 @@ describe("leitegadas com o que foi lançado sem internet", () => {
     expect(
       applyPendingPigletDeaths(pigs, [event("morte", { piglet_id: "p2" })]).map((p) => p.status),
     ).toEqual(["ativo", "morto"]);
+  });
+});
+
+describe("parto guardado sem internet", () => {
+  const lactante = op({
+    id: "s1",
+    kind: "update",
+    table: "sows",
+    payload: { status: "lactante" },
+    onlyIf: farrowingOnlyIf("vazia"),
+  });
+  const sow = (status: string) => [{ id: "s1", status }];
+
+  it("vale para a porca como o aparelho viu ou ainda coberta/gestante", () => {
+    for (const status of ["vazia", "coberta", "gestante"])
+      expect(applyPendingUpdates(sow(status), [lactante])[0]!.status).toBe("lactante");
+    expect(applyPendingUpdates(sow("descartada"), [lactante])[0]!.status).toBe("descartada");
+  });
+
+  it("enviado não cobre o que foi lido depois (ex.: desmame)", () => {
+    const sent = { ...lactante, status: "enviado" as const, sentAt: 1000 };
+    expect(applyPendingUpdates(sow("vazia"), [sent], 900)[0]!.status).toBe("lactante");
+    expect(applyPendingUpdates(sow("vazia"), [sent], 1100)[0]!.status).toBe("vazia");
   });
 });

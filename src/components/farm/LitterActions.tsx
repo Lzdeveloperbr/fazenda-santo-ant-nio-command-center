@@ -161,7 +161,7 @@ export function EventAction({
                 toast.error("O desmame precisa de conexão com a internet para ser confirmado.");
                 return;
               }
-              if (!(await sendBeforeWeaning([l.id]))) {
+              if (!(await sendBeforeWeaning([l.id], [l.sow_id]))) {
                 setBusy(false);
                 toast.error(WAITING_LITTER);
                 return;

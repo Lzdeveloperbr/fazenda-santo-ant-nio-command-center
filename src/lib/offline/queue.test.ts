@@ -3,6 +3,8 @@ import {
   enqueueMany as enqueueManyG,
   readQueue as readQ,
   retry as retryG,
+  alreadyApplied,
+  STALE_SYNC,
   syncQueue as syncQ,
 } from "./queue";
 import {
@@ -96,9 +98,9 @@ describe("fila offline", () => {
       status: "erro",
       error: "Saldo insuficiente",
     });
-    retry(s, "u1", "b");
+    retry(s, "u1", readQueue(s, "u1")[0]!);
     expect(readQueue(s, "u1")[0]?.status).toBe("pendente");
-    discard(s, "u1", "b");
+    discard(s, "u1", readQueue(s, "u1")[0]!);
     expect(readQueue(s, "u1")).toEqual([]);
   });
   it("para no primeiro erro de rede sem perder nada", async () => {
@@ -188,7 +190,7 @@ describe("fila offline: lançamentos em sequência (matriz → parto → mortes)
       "Algum valor está fora do permitido. Confira os números e as datas.",
     );
     expect(left[1]!.error).toMatch(/anterior/);
-    retryG(st, "u", "l1");
+    retryG(st, "u", readQ(st, "u")[0]!);
     expect(readQ(st, "u").every((o) => o.status === "pendente")).toBe(true);
     const r2 = await syncQ(st, "u", async () => ({ error: null }));
     expect(r2).toMatchObject({ sent: 2, remaining: 0 });
@@ -462,18 +464,95 @@ describe("fila offline: vários registros e marcações nos leitões", () => {
   });
   it("o filtro da alteração: id ou outra coluna; vazio vira 'is null'", () => {
     const calls: string[] = [];
-    const q: { eq: (c: string, v: string) => typeof q; is: (c: string, v: null) => typeof q } = {
+    const q: {
+      eq: (c: string, v: string) => typeof q;
+      is: (c: string, v: null) => typeof q;
+      in: (c: string, v: string[]) => typeof q;
+    } = {
       eq: (c, v) => (calls.push(`${c}=${v}`), q),
       is: (c) => (calls.push(`${c} is null`), q),
+      in: (c, v) => (calls.push(`${c} in ${v.join("|")}`), q),
     };
     filterUpdate(q, { id: "x", onlyIf: { status: "lactante" } });
     filterUpdate(q, mark("m"));
+    filterUpdate(q, { id: "y", onlyIf: { status: ["vazia", "gestante"] } });
     expect(calls).toEqual([
       "id=x",
       "status=lactante",
       "litter_id=l1",
       "status=ativo",
       "iron_date is null",
+      "id=y",
+      "status in vazia|gestante",
     ]);
+  });
+});
+
+describe("fila offline: o mesmo alvo em vários itens e alteração que não muda nada", () => {
+  const sowUpdate = (payload: Record<string, unknown>, label: string) =>
+    op("s1", { kind: "update", table: "sows", payload, label });
+
+  it("descartar e tentar de novo valem só para o item escolhido", async () => {
+    const s = mem();
+    enqueue(s, sowUpdate({ pen_id: "p2" }, "Baia"));
+    enqueue(s, sowUpdate({ status: "lactante" }, "Lactante"));
+    // A baia é recusada e a internet cai antes do segundo envio.
+    await syncQueue(s, "u1", async (o) =>
+      o.label === "Baia"
+        ? { error: { code: "P0001", message: "Baia lotada" } }
+        : { error: { message: "Failed to fetch" } },
+    );
+    discard(s, "u1", readQueue(s, "u1")[0]!);
+    expect(readQueue(s, "u1").map((o) => [o.label, o.status])).toEqual([["Lactante", "pendente"]]);
+  });
+
+  it("tentar de novo não repete o que já foi enviado", async () => {
+    const s = mem();
+    enqueueManyG(s, [
+      { ...sowUpdate({ pen_id: "p2" }, "Baia"), group: "g" },
+      { ...sowUpdate({ status: "lactante" }, "Lactante"), group: "g" },
+    ]);
+    await syncQueue(
+      s,
+      "u1",
+      async (o) =>
+        o.label === "Lactante" ? { error: { code: "P0001", message: "não" } } : { error: null },
+      true,
+      true,
+    );
+    retry(s, "u1", readQueue(s, "u1")[1]!);
+    expect(readQueue(s, "u1").map((o) => o.status)).toEqual(["enviado", "pendente"]);
+  });
+
+  it("não mudou nada: fica para conferir e não segura o resto", async () => {
+    const s = mem();
+    enqueueManyG(s, [
+      { ...sowUpdate({ pen_id: "p2" }, "Baia"), group: "g" },
+      { ...sowUpdate({ status: "lactante" }, "Lactante"), group: "g" },
+    ]);
+    const r = await syncQueue(s, "u1", async (o) =>
+      o.label === "Baia" ? { error: null, stale: true } : { error: null },
+    );
+    expect(r).toMatchObject({ sent: 1, failed: 1 });
+    expect(readQueue(s, "u1")).toMatchObject([
+      { label: "Baia", status: "erro", stale: true, error: STALE_SYNC },
+    ]);
+  });
+
+  it("na hora, avisa em vez de dizer que salvou", async () => {
+    const out = await saveOrQueue(
+      mem(),
+      sowUpdate({ pen_id: "p2" }, "Baia"),
+      async () => ({ error: null, stale: true }),
+      true,
+    );
+    expect(out).toMatchObject({ state: "erro", stale: true });
+  });
+
+  it("já com os novos valores conta como salvo", () => {
+    expect(alreadyApplied({ status: "lactante" }, { status: "lactante" })).toBe(true);
+    expect(alreadyApplied({ heat_notes: null }, { heat_notes: null })).toBe(true);
+    expect(alreadyApplied({ pen_id: "p2" }, { pen_id: "p1" })).toBe(false);
+    expect(alreadyApplied({ pen_id: "p2" }, null)).toBe(false);
   });
 });

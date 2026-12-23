@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Button } from "@/components/ui/button";
 import { friendlyError } from "@/lib/errors";
 import {
+  alreadyApplied,
   discard,
   enqueueMany,
   filterUpdate,
@@ -21,6 +22,7 @@ import {
   sendWithin,
   SLOW,
   SLOW_SAVE_MS,
+  STALE_SAVE,
   syncQueue,
   type NewOp,
   type OfflineTable,
@@ -33,19 +35,49 @@ import {
 } from "@/lib/offline/queue";
 
 type R = Promise<{ error: RemoteError | null }>;
-interface Filtered extends R, UpdateFilter<Filtered> {}
+type Rows = Promise<{ data: unknown[] | null; error: RemoteError | null }>;
+interface Filtered extends R, UpdateFilter<Filtered> {
+  select: (columns: string) => Rows;
+}
+type Lookup = {
+  eq: (
+    column: string,
+    value: string,
+  ) => {
+    maybeSingle: () => Promise<{
+      data: Record<string, unknown> | null;
+      error: RemoteError | null;
+    }>;
+  };
+};
 const from = (name: OfflineTable) =>
   supabase.from(name as never) as unknown as {
     insert: (v: unknown, o?: { defaultToNull?: boolean }) => R;
     upsert: (v: unknown, o: { onConflict?: string }) => R;
     update: (v: unknown) => Filtered;
+    select: (columns: string) => Lookup;
   };
 const remote: Remote = async (op) => {
   const table = from(op.table);
   if (op.kind === "upsert")
     return table.upsert(op.payload, op.onConflict ? { onConflict: op.onConflict } : {});
-  if (op.kind === "insert") return table.insert(op.payload);
-  return filterUpdate(table.update(op.payload), op);
+  if (op.kind === "insert") {
+    const res = await table.insert(op.payload);
+    if (!res.error || isNetworkError(res.error) || isAlreadySaved(res.error)) return res;
+    // Reenvio do que já tinha chegado pode ser barrado por uma regra antes do "já existe" (ex.: a
+    // conta de leitões já baixada). Se o registro está lá, está salvo.
+    const found = await table.select("id").eq("id", op.id).maybeSingle();
+    if (found.error) return isNetworkError(found.error) ? { error: found.error } : res;
+    return found.data ? { error: null } : res;
+  }
+  // Marcações em várias linhas (só preenchem o que está vazio): zero linhas é normal.
+  if (!op.onlyIf || op.match) return filterUpdate(table.update(op.payload), op);
+  // Alteração com condição: "nenhuma linha mudou" não pode contar como salvo sem conferir.
+  const res = await filterUpdate(table.update(op.payload), op).select("id");
+  if (res.error || res.data?.length) return { error: res.error };
+  const now = await table.select(Object.keys(op.payload).join(",")).eq("id", op.id).maybeSingle();
+  if (now.error) return { error: now.error };
+  return { error: null, stale: !alreadyApplied(op.payload, now.data) };
 };
 /** Envia agora o que está guardado (ex.: antes de uma gravação que depende disso). */
 export const syncPending = (userId: string) =>
@@ -55,7 +87,7 @@ export const syncPending = (userId: string) =>
 const insertMany: Senders["many"] = async (name, rows) =>
   await from(name).insert(rows, { defaultToNull: false });
 
-export type BatchOp = Pick<QueuedOp, "kind" | "table" | "payload" | "label"> & {
+export type BatchOp = Pick<QueuedOp, "kind" | "table" | "payload" | "label" | "onlyIf"> & {
   id?: string;
   onConflict?: string;
 };
@@ -89,6 +121,7 @@ export function useOfflineBatch() {
       for (let i = 0; i < full.length; i++) {
         const op = full[i]!;
         let error: RemoteError | null;
+        let stale: boolean | undefined;
         try {
           const res = await sendWithin(
             remote,
@@ -100,10 +133,11 @@ export function useOfflineBatch() {
             if (i > 0) void qc.invalidateQueries();
             return { state: "na_fila", slow: true };
           }
-          ({ error } = res);
+          ({ error, stale } = res);
         } catch (e) {
           error = { message: e instanceof Error ? e.message : String(e) };
         }
+        if (!error && stale) toast.warning(`${op.label}: ${STALE_SAVE}`);
         // "Já existe" só conta como salvo quando é o próprio registro (mesmo id); brinco ou
         // ciclo repetido é recusa e precisa aparecer para a pessoa.
         if (!error || (op.kind === "insert" && isAlreadySaved(error))) continue;
@@ -181,7 +215,7 @@ export function useOfflineSave() {
       kind: "insert" | "update" = "insert",
       targetId?: string,
       /** refresh: false não recarrega as telas (para passos de uma ação maior, que recarrega no fim). */
-      opts: { refresh?: boolean; onlyIf?: Record<string, string | null> } = {},
+      opts: { refresh?: boolean; onlyIf?: QueuedOp["onlyIf"] } = {},
     ): Promise<SaveOutcome> => {
       const id = kind === "update" ? targetId! : String(payload["id"] ?? crypto.randomUUID());
       const outcome = await saveOrQueue(
@@ -199,6 +233,8 @@ export function useOfflineSave() {
         navigator.onLine,
       );
       if (outcome.state === "salvo" && opts.refresh !== false) await qc.invalidateQueries();
+      // A tela mostrava um valor antigo: busca o atual.
+      if (outcome.state === "erro" && outcome.stale) void qc.invalidateQueries();
       // Recusa do banco em texto claro (as regras da granja já vêm em português e passam direto).
       if (outcome.state === "erro") return { ...outcome, message: friendlyError(outcome) };
       return outcome;
@@ -283,7 +319,7 @@ export function SyncStatus() {
       }
       if (r.failed)
         toast.error(
-          `${r.failed} registro(s) foram recusados pelo servidor. Revise no indicador de sincronização.`,
+          `${r.failed} registro(s) não foram aplicados pelo servidor. Revise no indicador de sincronização.`,
         );
       if (manual && !r.sent && !r.failed && r.stoppedOffline)
         toast.message("Ainda sem conexão com o servidor.");
@@ -344,32 +380,37 @@ export function SyncStatus() {
               </p>
               {o.status === "erro" && (
                 <>
-                  <p className="mt-1 text-destructive">Recusado pelo servidor: {o.error}</p>
+                  <p className="mt-1 text-destructive">
+                    {o.stale ? "Não foi aplicado" : "Recusado pelo servidor"}: {o.error}
+                  </p>
                   <div className="mt-1 flex gap-1">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 px-2 text-xs"
-                      onClick={() => retry(localStorage, user.id, o.id)}
-                    >
-                      <RefreshCw className="mr-1 h-3 w-3" />
-                      Tentar de novo
-                    </Button>
+                    {!o.stale && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => retry(localStorage, user.id, o)}
+                      >
+                        <RefreshCw className="mr-1 h-3 w-3" />
+                        Tentar de novo
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="ghost"
                       className="h-7 px-2 text-xs"
                       onClick={() => {
                         if (
+                          o.stale ||
                           confirm(
                             "Descartar este registro feito sem conexão? Ele não foi salvo no servidor.",
                           )
                         )
-                          discard(localStorage, user.id, o.id);
+                          discard(localStorage, user.id, o);
                       }}
                     >
                       <Trash2 className="mr-1 h-3 w-3" />
-                      Descartar
+                      {o.stale ? "Entendi" : "Descartar"}
                     </Button>
                   </div>
                 </>

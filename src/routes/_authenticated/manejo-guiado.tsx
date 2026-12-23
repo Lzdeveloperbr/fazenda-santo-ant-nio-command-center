@@ -187,6 +187,7 @@ function BreedingFlow({ onDone }: { onDone: DoneFn }) {
   const cfg = settings.data ?? DEFAULT_FARM_SETTINGS;
   const [weanFirst, setWeanFirst] = useState(true);
   const saveOffline = useOfflineSave();
+  const sendBeforeWeaning = useSendBeforeWeaning();
   const [f, setF] = useState({
     sowId: param("matriz"),
     date: today,
@@ -243,6 +244,19 @@ function BreedingFlow({ onDone }: { onDone: DoneFn }) {
         setError("A data da cobertura é antes do parto da leitegada.");
         return;
       }
+      // Mesmos cuidados do desmame: internet, o que está guardado vai antes e a conta confere.
+      const stop = (message: string) => {
+        setBusy(false);
+        setError(message);
+      };
+      if (!navigator.onLine) return stop("O desmame precisa de internet para ser confirmado.");
+      if (!(await sendBeforeWeaning([nursing.id], [nursing.sow_id]))) return stop(WAITING_LITTER);
+      try {
+        if ((await changedLitters(qc, [{ id: nursing.id, live: nursingLive }])).length)
+          return stop(`${COUNT_CHANGED} Confira a contagem e confirme de novo.`);
+      } catch (err) {
+        return stop(errMsg(err));
+      }
       const w = await supabase.from("litter_events").insert({
         litter_id: nursing.id,
         event_type: "desmame",
@@ -265,7 +279,8 @@ function BreedingFlow({ onDone }: { onDone: DoneFn }) {
         nursing.sow_id,
         { refresh: false, onlyIf: { status: "lactante" } },
       );
-      if (st.state !== "salvo") {
+      // "Não mudou" (já não estava lactante): o cadastro da cobertura decide se pode.
+      if (st.state !== "salvo" && !(st.state === "erro" && st.stale)) {
         setBusy(false);
         void qc.invalidateQueries();
         setError(
@@ -889,9 +904,13 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
       setError(err);
       return;
     }
+    if (!navigator.onLine) {
+      setError("O desmame precisa de internet para ser confirmado.");
+      return;
+    }
     setBusy(true);
     setError(null);
-    if (!(await sendBeforeWeaning([f.litterId]))) {
+    if (!(await sendBeforeWeaning([f.litterId], l ? [l.sow_id] : []))) {
       setBusy(false);
       setError(WAITING_LITTER);
       return;

@@ -6,7 +6,7 @@ import { useCallback, useMemo } from "react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { syncPending, useQueuedOps } from "@/components/farm/OfflineSync";
-import type { Breeding, Sow } from "@/lib/farm";
+import { breedingsQuery, sowsQuery, type Breeding, type Sow } from "@/lib/farm";
 import { applyPendingCycles, applyPendingUpdates, pendingCycleOps } from "@/lib/offline/pending";
 import { readQueue } from "@/lib/offline/queue";
 
@@ -20,13 +20,15 @@ export function useCycleSelect() {
       [...updates, ...diagnoses, ...events].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     [updates, diagnoses, events],
   );
-  return useCallback((rows: Breeding[]) => applyPendingCycles(rows, ops), [ops]);
+  const readAt = useQueryClient().getQueryState(breedingsQuery.queryKey)?.dataUpdatedAt ?? 0;
+  return useCallback((rows: Breeding[]) => applyPendingCycles(rows, ops, readAt), [ops, readAt]);
 }
 
 /** Para o `sowsQuery` (baia nova ainda não enviada). */
 export function useSowSelect() {
   const ops = useQueuedOps("sows");
-  return useCallback((rows: Sow[]) => applyPendingUpdates(rows, ops), [ops]);
+  const readAt = useQueryClient().getQueryState(sowsQuery.queryKey)?.dataUpdatedAt ?? 0;
+  return useCallback((rows: Sow[]) => applyPendingUpdates(rows, ops, readAt), [ops, readAt]);
 }
 
 export const WAITING_SOW =
