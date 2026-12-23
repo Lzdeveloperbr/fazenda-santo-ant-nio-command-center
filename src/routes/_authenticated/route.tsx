@@ -9,6 +9,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getArea, type Area } from "@/lib/area";
+import { guardSignedRequests } from "@/lib/signed-requests";
 import {
   IdCard,
   Pill,
@@ -116,6 +117,8 @@ async function signedInUser(): Promise<User | null> {
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ preload }) => {
+    // Depois de muito tempo sem internet, nenhum pedido ao banco sai sem a conta.
+    guardSignedRequests(supabase);
     // Preparar as telas com antecedência (cópia para usar sem internet) não pergunta ao
     // servidor de novo: eram ~40 conferências da conta a cada preparação. Cada leitura
     // continua conferida pelo servidor.

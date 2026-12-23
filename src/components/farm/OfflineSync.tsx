@@ -58,6 +58,10 @@ const from = (name: OfflineTable) =>
     select: (columns: string) => Lookup;
   };
 const remote: Remote = async (op) => {
+  // Só envia com a conta de quem guardou. Sem a conta (chave vencida) o banco responderia "nada
+  // mudou" e o registro pareceria tratado: fica na fila até a conta voltar.
+  const { data } = await supabase.auth.getSession();
+  if (data.session?.user.id !== op.userId) return { error: { message: "Failed to fetch" } };
   const table = from(op.table);
   if (op.kind === "upsert")
     return table.upsert(op.payload, op.onConflict ? { onConflict: op.onConflict } : {});
