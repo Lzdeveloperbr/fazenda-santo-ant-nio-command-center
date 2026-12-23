@@ -796,10 +796,24 @@ function PStat({
 function ModuleGrid() {
   const perms = usePermissions();
   const canWrite = !!perms?.canWrite;
+  // Parto vai direto para o lançamento rápido (não exige cobertura registrada); o passo a passo
+  // completo continua no menu e num link da própria tela.
   const flows = [
-    { label: "Parto", aria: "Registrar parto", icon: Baby, search: { fluxo: "parto" } },
-    { label: "Cobertura", aria: "Registrar cobertura", icon: HeartHandshake, search: { fluxo: "cobertura" } },
-    { label: "Desmame", aria: "Registrar desmame", icon: PackageCheck, search: { fluxo: "desmame" } },
+    { label: "Parto", aria: "Registrar parto", icon: Baby, to: "/parto", search: undefined },
+    {
+      label: "Cobertura",
+      aria: "Registrar cobertura",
+      icon: HeartHandshake,
+      to: "/manejo-guiado",
+      search: { fluxo: "cobertura" },
+    },
+    {
+      label: "Desmame",
+      aria: "Registrar desmame",
+      icon: PackageCheck,
+      to: "/manejo-guiado",
+      search: { fluxo: "desmame" },
+    },
   ] as const;
   const modules = [
     { to: "/vacinas", label: "Vacinas", icon: Syringe },
@@ -817,7 +831,7 @@ function ModuleGrid() {
             {flows.map((f) => (
               <Link
                 key={f.label}
-                to="/manejo-guiado"
+                to={f.to}
                 search={f.search as never}
                 aria-label={f.aria}
                 className="tile transition-colors hover:border-primary/40 hover:bg-accent/40"

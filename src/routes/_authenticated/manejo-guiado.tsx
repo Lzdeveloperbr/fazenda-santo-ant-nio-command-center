@@ -38,6 +38,8 @@ import {
   todayISO,
 } from "@/lib/farm";
 import { farmSettingsQuery, DEFAULT_FARM_SETTINGS } from "@/lib/farm/farm-settings";
+import { BulkWeaning } from "@/components/farm/BulkWeaning";
+import { DEFAULT_WEANING_AGE, nextWeekday, weaningList } from "@/lib/farm/weaning-day";
 import { daysBetween } from "@/lib/farm/gestation";
 import {
   breedingErrors,
@@ -860,6 +862,10 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
     piglets = useQuery({ ...activePigletsQuery, select: usePigletSelect() });
   const tag = useMemo(() => new Map((sows.data ?? []).map((s) => [s.id, s.ear_tag])), [sows.data]);
   const nursing = (litters.data ?? []).filter((l) => l.status === "maternidade");
+  // As da quinta de hoje (ou de uma quinta que já passou) saem de uma vez, sem o passo a passo.
+  const settings = useQuery({ ...farmSettingsQuery, retry: false });
+  const minAge = settings.data?.weaningAgeDays ?? DEFAULT_WEANING_AGE;
+  const ripe = weaningList(nursing, today, minAge).filter((x) => livePiglets(x.litter) > 0);
   const [f, setF] = useState({
     litterId: param("leitegada"),
     date: today,
@@ -977,172 +983,191 @@ function WeaningFlow({ onDone }: { onDone: DoneFn }) {
     });
   }
   return (
-    <Wizard
-      busy={busy}
-      error={error}
-      finishLabel="Registrar desmame"
-      onFinish={finish}
-      steps={[
-        {
-          title: "Leitegada",
-          validate: () =>
-            f.litterId
-              ? live > 0
-                ? null
-                : "A leitegada não tem leitões vivos registrados."
-              : "Escolha a leitegada.",
-          content:
-            nursing.length === 0 ? (
-              <Empty>Nenhuma leitegada em maternidade.</Empty>
-            ) : (
-              <Field label="Matriz / leitegada *">
-                <select className={selectCls} value={f.litterId} onChange={set("litterId")}>
-                  <option value="">Selecione…</option>
-                  {nursing.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {tag.get(x.sow_id) ?? "?"} · parto {fmtDate(x.farrowing_date)} ·{" "}
-                      {livePiglets(x)} leitões · {daysBetween(x.farrowing_date, today)} dias
-                    </option>
-                  ))}
-                </select>
-              </Field>
+    <>
+      {ripe.length > 0 && (
+        <section className="panel p-4">
+          <h2 className="font-bold">Vai desmamar várias?</h2>
+          <p className="text-xs text-muted-foreground">
+            {nextWeekday(today) === today
+              ? `Desmame de hoje (quinta): ${ripe.length} porca(s).`
+              : `${ripe.length} porca(s) já passaram da quinta de desmame.`}{" "}
+            Confira quantos saíram de cada uma e salve de uma vez.
+          </p>
+          <BulkWeaning
+            litters={ripe}
+            tag={(id) => tag.get(id) ?? "?"}
+            title="Desmamar de uma vez"
+            button="Desmamar de uma vez"
+          />
+        </section>
+      )}
+      <Wizard
+        busy={busy}
+        error={error}
+        finishLabel="Registrar desmame"
+        onFinish={finish}
+        steps={[
+          {
+            title: "Leitegada",
+            validate: () =>
+              f.litterId
+                ? live > 0
+                  ? null
+                  : "A leitegada não tem leitões vivos registrados."
+                : "Escolha a leitegada.",
+            content:
+              nursing.length === 0 ? (
+                <Empty>Nenhuma leitegada em maternidade.</Empty>
+              ) : (
+                <Field label="Matriz / leitegada *">
+                  <select className={selectCls} value={f.litterId} onChange={set("litterId")}>
+                    <option value="">Selecione…</option>
+                    {nursing.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {tag.get(x.sow_id) ?? "?"} · parto {fmtDate(x.farrowing_date)} ·{" "}
+                        {livePiglets(x)} leitões · {daysBetween(x.farrowing_date, today)} dias
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              ),
+          },
+          {
+            title: "Quantidade e destino",
+            validate: () => weaningErrors({ ...form, weights: [], avgWeight: null }, today),
+            content: (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <p className="sm:col-span-2 rounded-lg bg-muted/60 p-3 text-sm">
+                  A conta da porca tem <b>{live}</b> leitões
+                  {l ? `, com ${daysBetween(l.farrowing_date, f.date || today)} dias de idade` : ""}.
+                  Conte os que estão saindo. Se forem menos (mortes lançadas no geral), a diferença
+                  fica lançada nesta leitegada como "Faltaram no desmame".
+                </p>
+                <Field label="Leitões que saíram *">
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={live || undefined}
+                    placeholder={live ? String(live) : ""}
+                    value={f.weaned}
+                    onChange={set("weaned")}
+                    className="h-12 text-lg"
+                  />
+                </Field>
+                <Field label="Data *">
+                  <Input
+                    type="date"
+                    max={today}
+                    value={f.date}
+                    onChange={set("date")}
+                    className="h-12"
+                  />
+                </Field>
+                <Field label="Responsável">
+                  <Input value={f.responsible} onChange={set("responsible")} className="h-12" />
+                </Field>
+                <Field label="Machos">
+                  <Input
+                    type="number"
+                    min={0}
+                    value={f.males}
+                    onChange={set("males")}
+                    className="h-12"
+                  />
+                </Field>
+                <Field label="Fêmeas">
+                  <Input
+                    type="number"
+                    min={0}
+                    value={f.females}
+                    onChange={set("females")}
+                    className="h-12"
+                  />
+                </Field>
+                <Field label="Destino">
+                  <select className={selectCls} value={f.destination} onChange={set("destination")}>
+                    {["Creche da granja", "Venda", "Outra granja", "Outro"].map((d) => (
+                      <option key={d}>{d}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Baia de destino">
+                  <select className={selectCls} value={f.penId} onChange={set("penId")}>
+                    <option value="">Não informada</option>
+                    {(pens.data ?? []).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code} · {p.sector}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
             ),
-        },
-        {
-          title: "Quantidade e destino",
-          validate: () => weaningErrors({ ...form, weights: [], avgWeight: null }, today),
-          content: (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <p className="sm:col-span-2 rounded-lg bg-muted/60 p-3 text-sm">
-                A conta da porca tem <b>{live}</b> leitões
-                {l ? `, com ${daysBetween(l.farrowing_date, f.date || today)} dias de idade` : ""}.
-                Conte os que estão saindo. Se forem menos (mortes lançadas no geral), a diferença
-                fica lançada nesta leitegada como "Faltaram no desmame".
-              </p>
-              <Field label="Leitões que saíram *">
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={live || undefined}
-                  placeholder={live ? String(live) : ""}
-                  value={f.weaned}
-                  onChange={set("weaned")}
-                  className="h-12 text-lg"
-                />
-              </Field>
-              <Field label="Data *">
-                <Input
-                  type="date"
-                  max={today}
-                  value={f.date}
-                  onChange={set("date")}
-                  className="h-12"
-                />
-              </Field>
-              <Field label="Responsável">
-                <Input value={f.responsible} onChange={set("responsible")} className="h-12" />
-              </Field>
-              <Field label="Machos">
-                <Input
-                  type="number"
-                  min={0}
-                  value={f.males}
-                  onChange={set("males")}
-                  className="h-12"
-                />
-              </Field>
-              <Field label="Fêmeas">
-                <Input
-                  type="number"
-                  min={0}
-                  value={f.females}
-                  onChange={set("females")}
-                  className="h-12"
-                />
-              </Field>
-              <Field label="Destino">
-                <select className={selectCls} value={f.destination} onChange={set("destination")}>
-                  {["Creche da granja", "Venda", "Outra granja", "Outro"].map((d) => (
-                    <option key={d}>{d}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Baia de destino">
-                <select className={selectCls} value={f.penId} onChange={set("penId")}>
-                  <option value="">Não informada</option>
-                  {(pens.data ?? []).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.code} · {p.sector}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-          ),
-        },
-        {
-          title: "Pesos",
-          validate: () => weaningErrors(form, today),
-          content: (
-            <div className="space-y-3">
-              <Field label="Peso médio (kg) — ou preencha os pesos individuais">
-                <Input inputMode="decimal" value={f.avg} onChange={set("avg")} className="h-12" />
-              </Field>
-              {alivePigs.length > 0 && (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {alivePigs.map((p) => (
-                    <label key={p.id} className="text-xs">
-                      Nº {p.piglet_number}
-                      {p.australian_number ? ` (${p.australian_number})` : ""}
-                      <Input
-                        inputMode="decimal"
-                        value={weights[p.id] ?? ""}
-                        onChange={(e) => setWeights({ ...weights, [p.id]: e.target.value })}
-                        className="h-10"
-                      />
-                    </label>
-                  ))}
-                </div>
-              )}
-              <p className="text-sm text-muted-foreground">
-                Peso médio que será gravado:{" "}
-                <b>
-                  {(() => {
-                    const a = weaningAverage(
-                      num(f.avg),
-                      wList.map((w) => w.weight),
-                    );
-                    return a === null ? "não informado" : `${String(a).replace(".", ",")} kg`;
-                  })()}
-                </b>
-              </p>
-            </div>
-          ),
-        },
-        {
-          title: "Confirmar",
-          validate: () => weaningErrors(form, today),
-          content: (
-            <div className="space-y-3">
-              <Field label="Observações">
-                <Textarea value={f.notes} onChange={set("notes")} rows={2} />
-              </Field>
-              <dl className="grid grid-cols-2 gap-2 rounded-xl bg-muted/60 p-3 text-sm">
-                <dt className="text-muted-foreground">Matriz</dt>
-                <dd className="font-semibold">{l ? tag.get(l.sow_id) : "—"}</dd>
-                <dt className="text-muted-foreground">Leitões</dt>
-                <dd>
-                  {weaned} ({f.males || 0} M · {f.females || 0} F)
-                  {weaned < live ? ` · conta da porca: ${live}` : ""}
-                </dd>
-                <dt className="text-muted-foreground">Destino</dt>
-                <dd>{f.destination}</dd>
-              </dl>
-            </div>
-          ),
-        },
-      ]}
-    />
+          },
+          {
+            title: "Pesos",
+            validate: () => weaningErrors(form, today),
+            content: (
+              <div className="space-y-3">
+                <Field label="Peso médio (kg) — ou preencha os pesos individuais">
+                  <Input inputMode="decimal" value={f.avg} onChange={set("avg")} className="h-12" />
+                </Field>
+                {alivePigs.length > 0 && (
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {alivePigs.map((p) => (
+                      <label key={p.id} className="text-xs">
+                        Nº {p.piglet_number}
+                        {p.australian_number ? ` (${p.australian_number})` : ""}
+                        <Input
+                          inputMode="decimal"
+                          value={weights[p.id] ?? ""}
+                          onChange={(e) => setWeights({ ...weights, [p.id]: e.target.value })}
+                          className="h-10"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <p className="text-sm text-muted-foreground">
+                  Peso médio que será gravado:{" "}
+                  <b>
+                    {(() => {
+                      const a = weaningAverage(
+                        num(f.avg),
+                        wList.map((w) => w.weight),
+                      );
+                      return a === null ? "não informado" : `${String(a).replace(".", ",")} kg`;
+                    })()}
+                  </b>
+                </p>
+              </div>
+            ),
+          },
+          {
+            title: "Confirmar",
+            validate: () => weaningErrors(form, today),
+            content: (
+              <div className="space-y-3">
+                <Field label="Observações">
+                  <Textarea value={f.notes} onChange={set("notes")} rows={2} />
+                </Field>
+                <dl className="grid grid-cols-2 gap-2 rounded-xl bg-muted/60 p-3 text-sm">
+                  <dt className="text-muted-foreground">Matriz</dt>
+                  <dd className="font-semibold">{l ? tag.get(l.sow_id) : "—"}</dd>
+                  <dt className="text-muted-foreground">Leitões</dt>
+                  <dd>
+                    {weaned} ({f.males || 0} M · {f.females || 0} F)
+                    {weaned < live ? ` · conta da porca: ${live}` : ""}
+                  </dd>
+                  <dt className="text-muted-foreground">Destino</dt>
+                  <dd>{f.destination}</dd>
+                </dl>
+              </div>
+            ),
+          },
+        ]}
+      />
+    </>
   );
 }

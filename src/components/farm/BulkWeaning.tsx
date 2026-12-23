@@ -19,6 +19,7 @@ import {
   recordWeaningGap,
   todayISO,
 } from "@/lib/farm";
+import { nextWeekday } from "@/lib/farm/weaning-day";
 
 type Lit = { id: string; sow_id: string; farrowing_date: string; status: string } & Parameters<
   typeof livePiglets
@@ -116,6 +117,8 @@ export function BulkWeaning({
       toast.error(friendlyError(e));
       return;
     }
+    // No histórico, "de quinta" só quando a data é mesmo uma quinta.
+    const kind = nextWeekday(date) === date ? "Desmame de quinta" : "Desmame";
     // Uma por vez: se uma falhar, as anteriores ficam gravadas e a tela diz qual parou.
     for (const { litter } of chosen) {
       const n = outOf(litter);
@@ -142,8 +145,8 @@ export function BulkWeaning({
         responsible: opt("responsible"),
         note:
           n < live
-            ? `Desmame de quinta (lançamento em lote). Conta da porca: ${live}; saíram ${n}.`
-            : "Desmame de quinta (lançamento em lote).",
+            ? `${kind} (lançamento em lote). Conta da porca: ${live}; saíram ${n}.`
+            : `${kind} (lançamento em lote).`,
       } as never);
       if (error) {
         fail = `${tag(litter.sow_id)}: ${friendlyError(error)}${n < live ? ` A diferença (${live - n}) já ficou lançada; desmame essa porca de novo.` : ""}`;

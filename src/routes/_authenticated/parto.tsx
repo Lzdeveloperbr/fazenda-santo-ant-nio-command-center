@@ -305,6 +305,13 @@ function Parto() {
           <Baby className="mr-2 h-5 w-5" />
           {busy ? "Salvando…" : "Salvar parto"}
         </Button>
+        <p className="text-center text-xs text-muted-foreground">
+          Quer anotar peso e sexo de cada leitão?{" "}
+          <Link to="/manejo-guiado" search={{ fluxo: "parto" } as never} className="underline">
+            Use o passo a passo
+          </Link>{" "}
+          (precisa da cobertura registrada).
+        </p>
       </form>
 
       <section className="space-y-3">
