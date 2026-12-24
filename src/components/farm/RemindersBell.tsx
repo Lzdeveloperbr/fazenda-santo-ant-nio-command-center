@@ -7,12 +7,12 @@ import { useAgenda } from "@/components/farm/useAgenda";
 import { addDaysISO, fmtDate, todayISO } from "@/lib/farm";
 import { AGENDA_KIND_LABEL, overdue } from "@/lib/farm/agenda";
 
-/** Lembretes dentro do aplicativo: atrasados e itens de hoje, calculados dos registros. */
+/** Lembretes dentro do aplicativo: o que ficou de antes e os itens de hoje, dos registros. */
 export function RemindersBell({ className }: { className: string }) {
   const today = todayISO();
   const { items } = useAgenda(addDaysISO(today, -60), today, today);
   const late = overdue(items, today);
-  const now = items.filter((i) => i.date === today && !i.done);
+  const now = items.filter((i) => i.date === today && !i.done && !i.carriedFrom);
   const count = late.length + now.length;
   const supported = typeof window !== "undefined" && "Notification" in window;
   const [perm, setPerm] = useState(supported ? Notification.permission : "unsupported");
@@ -86,17 +86,27 @@ export function RemindersBell({ className }: { className: string }) {
         </div>
         <div className="max-h-80 overflow-y-auto p-2">
           {count === 0 ? (
-            <p className="p-3 text-sm text-muted-foreground">Nada atrasado nem para hoje.</p>
+            <p className="p-3 text-sm text-muted-foreground">Nada para hoje.</p>
           ) : (
             <ul className="space-y-1">
               {late.map((i) => (
-                <li key={i.id} className="rounded-lg bg-destructive/5 text-xs">
-                  <Link to={i.href} className="block min-h-11 rounded-lg p-2 hover:bg-destructive/10">
-                  <span className="font-semibold text-destructive">
-                    Atrasado · {fmtDate(i.date)}
-                  </span>{" "}
-                  · {AGENDA_KIND_LABEL[i.kind]}
-                  <p className="font-medium text-foreground">{i.title}</p>
+                <li
+                  key={i.id}
+                  className={`rounded-lg text-xs ${i.carriedFrom ? "bg-warn/5" : "bg-destructive/5"}`}
+                >
+                  <Link
+                    to={i.href}
+                    className={`block min-h-11 rounded-lg p-2 ${i.carriedFrom ? "hover:bg-warn/10" : "hover:bg-destructive/10"}`}
+                  >
+                    <span
+                      className={`font-semibold ${i.carriedFrom ? "text-warn" : "text-destructive"}`}
+                    >
+                      {i.carriedFrom
+                        ? `Hoje · era para ${fmtDate(i.carriedFrom).slice(0, 5)}`
+                        : `Atrasado · ${fmtDate(i.date)}`}
+                    </span>{" "}
+                    · {AGENDA_KIND_LABEL[i.kind]}
+                    <p className="font-medium text-foreground">{i.title}</p>
                   </Link>
                 </li>
               ))}

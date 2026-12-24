@@ -19,7 +19,7 @@ describe("aviso do aparelho", () => {
   });
   it("texto", () => {
     expect(notificationText(2, 1)).toBe(
-      "Manejos: 2 atrasados e 1 para hoje. Toque para abrir a agenda.",
+      "Manejos: 3 para hoje (2 de antes). Toque para abrir a agenda.",
     );
     expect(notificationText(0, 3)).toBe("Manejos: 3 para hoje. Toque para abrir a agenda.");
   });

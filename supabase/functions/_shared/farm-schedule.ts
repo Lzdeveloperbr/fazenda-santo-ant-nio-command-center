@@ -1,7 +1,7 @@
 // Carrega os registros da granja e monta o calendário automático (manejos previstos).
 // Usado pelo bot do WhatsApp (resumo do dia) e pela agenda do celular. Recebe o cliente
 // do banco com a chave de serviço, então SEMPRE filtra pela granja informada.
-import { autoSchedule, isMaternityPen, type AutoItem } from "./auto-schedule.ts";
+import { autoSchedule, carryOver, isMaternityPen, type AutoItem } from "./auto-schedule.ts";
 import { readAll, type PageError } from "./pages.ts";
 import { recordedDoseItems, type RecordedDose } from "./recorded-doses.ts";
 
@@ -146,9 +146,13 @@ export async function loadFarmSchedule(
     sows: sows as never,
     litters: litters as never,
   });
-  const items = [...auto, ...doses].sort(
-    (a, b) =>
-      a.date.localeCompare(b.date) || a.who.localeCompare(b.who, "pt-BR", { numeric: true }),
+  // O que ficou sem fazer passa para hoje (desmame: próxima quinta), como na tela inicial.
+  const items = carryOver(
+    [...auto, ...doses].sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) || a.who.localeCompare(b.who, "pt-BR", { numeric: true }),
+    ),
+    day,
   );
   return { items, protocols: protos, tag };
 }

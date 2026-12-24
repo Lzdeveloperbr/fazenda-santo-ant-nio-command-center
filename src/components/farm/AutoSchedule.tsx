@@ -30,11 +30,18 @@ import {
 } from "@/components/farm/QuickCycleActions";
 import { BulkIron } from "@/components/farm/BulkIron";
 import { groupByTitle } from "@/lib/farm/schedule-blocks";
-import { type AutoAction, type AutoItem, type DoseMark } from "@/lib/farm/auto-schedule";
+import {
+  CARRY_DAYS,
+  carryOver,
+  type AutoAction,
+  type AutoItem,
+  type DoseMark,
+} from "@/lib/farm/auto-schedule";
 import { isVaccineItem, withDoseNote, withDueDoses } from "@/lib/farm/vaccine-doses";
 
-/** Vacina atrasada continua na lista por até 30 dias (depois disso, confira no mapa de vacinas). */
-const DOSE_LATE_DAYS = 30;
+/** "era para 21/12": o que ficou sem fazer e passou para hoje (desmame: para a quinta). */
+const wasFor = (i: AutoItem) => `era para ${fmtDate(i.carriedFrom!).slice(0, 5)}`;
+const CARRIED_TONE = "bg-warn/10 text-warn border-warn/30";
 
 const TONE: Record<AutoItem["status"], string> = {
   atrasado: "bg-destructive/10 text-destructive border-destructive/30",
@@ -42,11 +49,11 @@ const TONE: Record<AutoItem["status"], string> = {
   proximo: "bg-muted text-muted-foreground border-border",
 };
 const SHORT = { cobertura: "Cobrir", parto: "Pariu", desmame: "Desmamar" } as const;
-/** Cobrir aparece desde o aviso; parto e desmame só no dia ou atrasados. */
+/** Cobrir aparece desde o aviso; parto e desmame só no dia ou quando ficaram para trás. */
 const showShortcut = (
   i: AutoItem,
 ): i is AutoItem & { shortcut: NonNullable<AutoItem["shortcut"]> } =>
-  !!i.shortcut && (i.shortcut.fluxo === "cobertura" || i.status !== "proximo");
+  !!i.shortcut && (i.shortcut.fluxo === "cobertura" || i.status !== "proximo" || !!i.carriedFrom);
 const LABEL: Record<AutoItem["status"], string> = {
   atrasado: "Atrasado",
   hoje: "Hoje",
@@ -149,7 +156,7 @@ export function AutoSchedule({
   home = false,
 }: {
   only?: AutoItem["href"];
-  /** Tela inicial: só o que é para hoje/atrasado; desmame fica no cartão da quinta. */
+  /** Tela inicial: só o que é para hoje; desmame fica no cartão da quinta. */
   home?: boolean;
 }) {
   const qc = useQueryClient();
@@ -161,8 +168,9 @@ export function AutoSchedule({
   const [showNext, setShowNext] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
-  const { base, doses } = schedule.build(14, 7);
-  const items = (doses ? withDueDoses(base, doses, today, 14, DOSE_LATE_DAYS) : base)
+  const { base, doses } = schedule.build(14, CARRY_DAYS);
+  // O que ficou sem fazer passa para hoje (desmame: para a próxima quinta), até ser registrado.
+  const items = carryOver(doses ? withDueDoses(base, doses, today, 14, CARRY_DAYS) : base, today)
     // Vacina de porca abre o mapa de vacinas, mas também aparece na gestação.
     .filter((i) => !only || i.href === only || (only === "/gestacao" && i.href === "/vacinas"))
     .filter((i) => !home || i.shortcut?.fluxo !== "desmame");
@@ -346,8 +354,8 @@ export function AutoSchedule({
       {sows.data && cycles.data && litters.data && (
         <div className="mt-3 grid grid-cols-3 gap-2" aria-label="Resumo dos manejos nesta janela">
           {[
-            { label: "Atrasados", count: due.filter((i) => i.status === "atrasado").length, tone: "text-destructive" },
-            { label: "Hoje", count: due.filter((i) => i.status === "hoje").length, tone: "text-primary" },
+            { label: "Ficaram de antes", count: due.filter((i) => i.carriedFrom).length, tone: "text-warn" },
+            { label: "De hoje", count: due.filter((i) => !i.carriedFrom).length, tone: "text-primary" },
             { label: "Próximos 14 dias", count: upcoming.length, tone: "text-foreground" },
           ].map((x) => (
             <div key={x.label} className="rounded-xl bg-muted px-2 py-2.5 text-center">
@@ -358,8 +366,9 @@ export function AutoSchedule({
         </div>
       )}
       <p className="mt-2 text-[11px] text-muted-foreground">
-        Mostra até 14 dias à frente; vacina atrasada fica aqui por 30 dias. Só conta como feito
-        depois de registrar.
+        O que não for feito passa para o dia seguinte (desmame: para a quinta seguinte), até você
+        registrar. Depois de {CARRY_DAYS} dias sem registro, sai da lista. Mostra até 14 dias à
+        frente.
       </p>
       {only !== "/gestacao" && (
         <div className="mt-3 empty:hidden">
@@ -368,9 +377,7 @@ export function AutoSchedule({
       )}
       {blocks.length === 0 ? (
         <p className="mt-4 rounded-xl bg-muted p-4 text-sm text-muted-foreground">
-          {home
-            ? "Nenhum manejo previsto para hoje ou atrasado nesta janela."
-            : "Nada atrasado nem para hoje neste setor."}
+          {home ? "Nenhum manejo para hoje." : "Nada para hoje neste setor."}
         </p>
       ) : (
         <ul className="mt-4 space-y-3">
@@ -393,11 +400,11 @@ export function AutoSchedule({
                       <span className="rounded-full bg-muted px-2 text-xs font-semibold text-muted-foreground">
                         {b.items.length}
                       </span>
-                      {b.late > 0 && (
+                      {b.carried > 0 && (
                         <span
-                          className={`rounded-full border px-2 text-[10px] font-semibold ${TONE.atrasado}`}
+                          className={`rounded-full border px-2 text-[10px] font-semibold ${CARRIED_TONE}`}
                         >
-                          {b.late === b.items.length ? "Atrasado" : `${b.late} atrasado(s)`}
+                          {b.carried === b.items.length ? "De antes" : `${b.carried} de antes`}
                         </span>
                       )}
                     </p>
@@ -414,10 +421,14 @@ export function AutoSchedule({
                         <Link to={i.href} className="min-h-11 min-w-0 flex-1 basis-36 py-0.5">
                           <span className="text-sm font-semibold">{i.who}</span>
                           <span
-                            className={`text-xs ${i.status === "atrasado" ? "text-destructive" : "text-muted-foreground"}`}
+                            className={`text-xs ${i.carriedFrom ? "font-medium text-warn" : "text-muted-foreground"}`}
                           >
                             {" · "}
-                            {i.status === "hoje" ? "hoje" : fmtDate(i.date).slice(0, 5)}
+                            {i.carriedFrom
+                              ? wasFor(i)
+                              : i.status === "hoje"
+                                ? "hoje"
+                                : fmtDate(i.date).slice(0, 5)}
                           </span>
                           {!b.detail && (
                             <span className="block text-xs text-muted-foreground">{i.detail}</span>
@@ -508,7 +519,9 @@ export function AutoSchedule({
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold">{i.title}</p>
                       <p className="text-xs text-muted-foreground">
-                        {i.who} · {i.detail}
+                        {i.who}
+                        {i.carriedFrom && <b className="font-medium text-warn"> · {wasFor(i)}</b>} ·{" "}
+                        {i.detail}
                       </p>
                     </div>
                     {!(showShortcut(i) && canWrite) && (
@@ -526,7 +539,7 @@ export function AutoSchedule({
         <Button
           variant="ghost"
           className="mt-3 min-h-11 w-full"
-          onClick={() => downloadCsv("Manejos previstos", ["Data estimada", "Situação", "Animal", "Manejo", "Orientação"], items.map((i) => [fmtDate(i.date), LABEL[i.status], i.who, i.title, i.detail]))}
+          onClick={() => downloadCsv("Manejos previstos", ["Data", "Situação", "Animal", "Manejo", "Orientação"], items.map((i) => [fmtDate(i.date), i.carriedFrom ? `${LABEL[i.status]} (${wasFor(i)})` : LABEL[i.status], i.who, i.title, i.detail]))}
         >
           <Download className="mr-2 h-4 w-4" /> Baixar lista de manejos
         </Button>

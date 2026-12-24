@@ -13,8 +13,7 @@ export function shouldNotify(o: {
 }
 
 export function notificationText(late: number, dueToday: number) {
-  const parts: string[] = [];
-  if (late) parts.push(`${late} atrasado${late > 1 ? "s" : ""}`);
-  if (dueToday) parts.push(`${dueToday} para hoje`);
-  return `Manejos: ${parts.join(" e ")}. Toque para abrir a agenda.`;
+  // O que ficou sem fazer passa para hoje: conta junto, com quantos são de antes.
+  const before = late ? ` (${late} de antes)` : "";
+  return `Manejos: ${late + dueToday} para hoje${before}. Toque para abrir a agenda.`;
 }

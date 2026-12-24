@@ -2,6 +2,7 @@
  * Vacina dos leitões numa faixa de idade (padrão: 7 a 10 dias de vida).
  * Calculado só das leitegadas e das vacinas registradas; nada é gravado aqui.
  */
+import { CARRY_DAYS } from "./auto-schedule";
 import { addDays, daysBetween } from "./gestation";
 
 export type PigletVaccineConfig = { name: string; from: number; to: number };
@@ -44,7 +45,7 @@ const norm = (s: string) =>
 /**
  * Leitegadas na maternidade, com leitões vivos, que ainda não têm esta vacina:
  * - "hoje": dentro da faixa;
- * - "atrasada": passou da faixa há até 7 dias;
+ * - "atrasada": passou da faixa e segue para o dia seguinte até ser vacinada (até 30 dias);
  * - "proxima": entra na faixa nos próximos 3 dias.
  */
 export function pigletVaccineList<L extends Lit>(
@@ -64,7 +65,7 @@ export function pigletVaccineList<L extends Lit>(
     const age = daysBetween(l.farrowing_date, today);
     const day = addDays(l.farrowing_date, cfg.from);
     if (age >= cfg.from && age <= cfg.to) out.push({ litter: l, age, status: "hoje", day });
-    else if (age > cfg.to && age <= cfg.to + 7)
+    else if (age > cfg.to && age <= cfg.to + CARRY_DAYS)
       out.push({ litter: l, age, status: "atrasada", day });
     else if (age < cfg.from && age >= cfg.from - 3)
       out.push({ litter: l, age, status: "proxima", day });

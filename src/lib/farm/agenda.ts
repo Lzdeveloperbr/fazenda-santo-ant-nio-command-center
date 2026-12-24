@@ -2,8 +2,10 @@
  * Agenda unificada da granja. Tudo é derivado de registros e parâmetros;
  * nada aqui é gravado. Previsões vêm marcadas como `estimated`.
  */
-import { addDays, type GestationConfig } from "./gestation";
+import { CARRY_DAYS, carriedDate, isWeaningTitle } from "./auto-schedule";
+import { addDays, daysBetween, type GestationConfig } from "./gestation";
 import { latestApplications, readDoseNote } from "./vaccine-doses";
+import { nextWeekday, weaningDateFor } from "./weaning-day";
 
 export type AgendaKind =
   | "cobertura"
@@ -58,6 +60,8 @@ export type AgendaItem = {
   href: AgendaRoute;
   taskId?: string;
   sowId?: string | undefined;
+  /** Dia em que era para ter sido feito (passou para hoje; desmame: para a próxima quinta). */
+  carriedFrom?: string | undefined;
 };
 
 export type AgendaSettings = {
@@ -131,6 +135,7 @@ export type AgendaInput = {
     status: string;
     sector: string | null;
     sow_id: string | null;
+    litter_id?: string | null;
   }[];
   finance: {
     id: string;
@@ -154,6 +159,25 @@ export type AgendaInput = {
 };
 
 const inRange = (d: string, from: string, to: string) => d >= from && d <= to;
+
+/** "Desmame previsto" (criada no parto) segue a quinta do desmame, como o resto do app. */
+const isAutoWeaning = (title: string) => /^desmame previsto/i.test(title);
+
+/**
+ * Dia em que uma tarefa aberta aparece: o dela ou, se não foi feita, hoje (desmame: a próxima
+ * quinta). `null` quando não há o que fazer (sem data, encerrada ou leitegada já desmamada).
+ */
+export function taskDay(
+  t: { title: string; due_date: string | null; status: string; litter_id?: string | null },
+  today: string,
+  weanedOut: ReadonlySet<string>,
+): string | null {
+  if (!t.due_date || t.status === "concluida" || t.status === "cancelada") return null;
+  const auto = isAutoWeaning(t.title);
+  if (auto && t.litter_id && weanedOut.has(t.litter_id)) return null;
+  const due = auto ? nextWeekday(t.due_date) : t.due_date;
+  return carriedDate(due, today, isWeaningTitle(t.title));
+}
 
 /** Datas de um protocolo a partir da data-base, com repetições até `to`. */
 export function protocolDates(
@@ -181,8 +205,21 @@ export function buildAgenda(
   today: string,
 ): AgendaItem[] {
   const out: AgendaItem[] = [];
+  /** O que ficou sem fazer passa para hoje; desmame, para a próxima quinta. Nada é gravado. */
+  const carry = (i: AgendaItem): AgendaItem => {
+    if (i.done || i.date >= today) return i;
+    const weaning = i.kind === "desmame" || (i.kind === "tarefa" && isWeaningTitle(i.title));
+    const moves =
+      weaning ||
+      i.kind === "tarefa" ||
+      i.kind === "conta" ||
+      i.kind === "revisao" ||
+      (i.kind === "vacina" && daysBetween(i.date, today) <= CARRY_DAYS);
+    return moves ? { ...i, carriedFrom: i.date, date: carriedDate(i.date, today, weaning) } : i;
+  };
   const push = (i: AgendaItem) => {
-    if (inRange(i.date, from, to)) out.push(i);
+    const item = carry(i);
+    if (inRange(item.date, from, to)) out.push(item);
   };
   const g = s.gestation;
   const active = input.breedings.filter((b) => b.cycle_status === "ativo");
@@ -278,7 +315,8 @@ export function buildAgenda(
     if (l.status === "maternidade") {
       const plan = planned.get(l.id);
       const date =
-        plan ?? (s.weaningAgeDays !== null ? addDays(l.farrowing_date, s.weaningAgeDays) : null);
+        plan ??
+        (s.weaningAgeDays !== null ? weaningDateFor(l.farrowing_date, s.weaningAgeDays) : null);
       if (date)
         push({
           id: `dp-${l.id}`,
@@ -287,7 +325,7 @@ export function buildAgenda(
           title: `Desmame previsto · ${tag}`,
           detail: plan
             ? "Data definida em Marcação e desmame."
-            : `Idade de desmame configurada: ${s.weaningAgeDays} dias.`,
+            : `Primeira quinta com ${s.weaningAgeDays} dias de vida.`,
           estimated: true,
           done: false,
           href: "/maternidade",
@@ -346,20 +384,26 @@ export function buildAgenda(
         href: "/sanidade",
       });
 
-  for (const t of input.tasks)
-    if (t.due_date)
-      push({
-        id: `tk-${t.id}`,
-        date: t.due_date,
-        kind: "tarefa",
-        title: t.title,
-        detail: t.sector ?? undefined,
-        estimated: false,
-        done: t.status === "concluida",
-        href: "/tarefas",
-        taskId: t.id,
-        sowId: t.sow_id ?? undefined,
-      });
+  const weanedOut = new Set(
+    input.litters.filter((l) => l.status !== "maternidade").map((l) => l.id),
+  );
+  for (const t of input.tasks) {
+    if (!t.due_date || t.status === "cancelada") continue;
+    const auto = isAutoWeaning(t.title);
+    push({
+      id: `tk-${t.id}`,
+      date: auto ? nextWeekday(t.due_date) : t.due_date,
+      kind: "tarefa",
+      title: t.title,
+      detail: t.sector ?? undefined,
+      estimated: false,
+      // Leitegada já desmamada: a tarefa de desmame já foi cumprida.
+      done: t.status === "concluida" || (auto && !!t.litter_id && weanedOut.has(t.litter_id)),
+      href: "/tarefas",
+      taskId: t.id,
+      sowId: t.sow_id ?? undefined,
+    });
+  }
   for (const f of input.finance)
     if (f.status === "pendente" && f.due_date)
       push({
@@ -453,12 +497,17 @@ export function buildAgenda(
   );
 }
 
-/** Pendências vencidas (não concluídas, data anterior a hoje, não estimadas). */
+/**
+ * Pendências de dias anteriores: as que passaram para hoje e as antigas que ficaram para trás
+ * (vacina há mais de 30 dias).
+ */
 export function overdue(items: AgendaItem[], today: string) {
-  return items.filter(
-    (i) =>
-      !i.done &&
+  return items.filter((i) => {
+    if (i.done) return false;
+    if (i.carriedFrom) return i.date <= today;
+    return (
       i.date < today &&
-      (i.kind === "tarefa" || i.kind === "conta" || i.kind === "revisao" || i.kind === "vacina"),
-  );
+      (i.kind === "tarefa" || i.kind === "conta" || i.kind === "revisao" || i.kind === "vacina")
+    );
+  });
 }

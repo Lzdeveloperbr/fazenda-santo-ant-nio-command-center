@@ -7,6 +7,9 @@ import { LoadProblem } from "@/components/farm/LoadProblem";
 import { litterLosses } from "@/lib/farm/mortality";
 import { isActiveSowStatus } from "@/lib/farm/reproduction";
 import { deathsByMonth, litterMortality, sowProductivity, weaningForecast } from "@/lib/farm/insights";
+import { taskDay } from "@/lib/farm/agenda";
+import { isWeaningTitle } from "@/lib/farm/auto-schedule";
+import { nextWeekday } from "@/lib/farm/weaning-day";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 
 export const Route = createFileRoute("/_authenticated/inteligencia")({
@@ -40,8 +43,19 @@ function Inteligencia() {
       if (b.pregnancy_check === "pendente" && addDaysISO(b.breeding_date, 21) <= horizon) items.push({ date: addDaysISO(b.breeding_date, 21), kind: "Diagnóstico", label: `Verificar retorno ao cio · ${sow.ear_tag}`, tone: "text-info", sowId: sow.id });
       if (b.expected_farrowing <= horizon) items.push({ date: b.expected_farrowing, kind: "Parto previsto", label: sow.ear_tag, tone: "text-cyan", sowId: sow.id });
     }
-    for (const w of weaningForecast(litters.data ?? [], addDaysISO)) if (w.expected <= horizon) items.push({ date: w.expected, kind: "Desmame previsto", label: `${tag.get(w.sowId) ?? "?"} · ${w.piglets} leitões`, tone: "text-ok", sowId: w.sowId });
-    for (const t of tasks.data ?? []) if (t.status !== "concluida" && t.due_date && t.due_date <= horizon) items.push({ date: t.due_date, kind: "Tarefa", label: t.title, tone: t.due_date < today ? "text-destructive" : "text-warn", sowId: t.sow_id });
+    // Desmame às quintas: o que não saiu vai para a próxima.
+    for (const w of weaningForecast(litters.data ?? [], addDaysISO)) {
+      const date = nextWeekday(w.expected < today ? today : w.expected);
+      if (date <= horizon) items.push({ date, kind: "Desmame previsto", label: `${tag.get(w.sowId) ?? "?"} · ${w.piglets} leitões`, tone: "text-ok", sowId: w.sowId });
+    }
+    const weanedOut = new Set((litters.data ?? []).filter((l) => l.status !== "maternidade").map((l) => l.id));
+    for (const t of tasks.data ?? []) {
+      const day = taskDay(t, today, weanedOut);
+      if (!day) continue;
+      // Tarefa de desmame vai para a quinta; as outras mantêm a data original na lista de antes.
+      const date = isWeaningTitle(t.title) ? day : t.due_date!;
+      if (date <= horizon) items.push({ date, kind: "Tarefa", label: t.title, tone: "text-warn", sowId: t.sow_id });
+    }
     return items.sort((a, b) => a.date.localeCompare(b.date));
   }, [breedings.data, sows.data, litters.data, tasks.data, tag, horizon, today]);
   const overdue = calendar.filter((c) => c.date < today);
@@ -64,8 +78,8 @@ function Inteligencia() {
     <div className="space-y-6">
       <SectionTitle kicker="Inteligência operacional" title="Central de pendências e previsões" />
       <section className="panel p-4 sm:p-5">
-        <SectionTitle kicker="Atenção agora" title={`Atrasados (${overdue.length})`} />
-        {overdue.length === 0 ? <Empty>Nada atrasado nos registros.</Empty> : <CalList items={overdue} />}
+        <SectionTitle kicker="Atenção agora" title={`Ficaram de dias anteriores (${overdue.length})`} />
+        {overdue.length === 0 ? <Empty>Nada pendente de dias anteriores.</Empty> : <CalList items={overdue} />}
       </section>
       <section className="panel p-4 sm:p-5">
         <SectionTitle kicker="Próximos 30 dias" title="Calendário reprodutivo e de manejo" />

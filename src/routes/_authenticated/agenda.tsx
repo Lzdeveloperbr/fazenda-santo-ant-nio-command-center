@@ -201,7 +201,8 @@ function Agenda() {
           <p className="text-xs text-muted-foreground">
             Itens marcados como <b>previsão</b> são calculados pelos parâmetros da granja (Gestação
             › Configurações) e não substituem a observação. Diagnóstico, transferência e desmame só
-            aparecem se o prazo estiver configurado.
+            aparecem se o prazo estiver configurado. Tarefa, conta, revisão ou vacina não feita
+            passa para o dia seguinte; o desmame, para a quinta seguinte.
           </p>
           {holidays.length > 0 && (
             <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
@@ -397,6 +398,11 @@ function AgendaRow({ item, today }: { item: AgendaItem; today: string }) {
             </span>
           )}
           {late && <span className="text-[.68rem] font-bold text-destructive">atrasado</span>}
+          {item.carriedFrom && !item.done && (
+            <span className="text-[.68rem] font-bold text-warn">
+              era para {fmtDate(item.carriedFrom).slice(0, 5)}
+            </span>
+          )}
           <span className={`font-semibold ${item.done ? "line-through" : ""}`}>{item.title}</span>
         </p>
         {item.detail && <p className="mt-0.5 text-xs text-muted-foreground">{item.detail}</p>}

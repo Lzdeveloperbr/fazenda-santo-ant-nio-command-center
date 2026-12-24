@@ -90,7 +90,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     link: "/agenda",
     steps: [
       "A agenda junta tarefas, previsões de parto, diagnósticos e desmames calculados pelas datas registradas.",
-      "O sino no topo mostra o que está atrasado ou vence hoje.",
+      "O sino no topo mostra o que é para hoje, incluindo o que ficou sem fazer.",
+      "O que não for feito passa para o dia seguinte; o desmame, para a quinta seguinte.",
     ],
   },
   {
@@ -180,7 +181,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     link: "/painel",
     steps: [
       "No topo da tela inicial aparece a lista do dia: ferro e vacinas dos leitões, vacinas das porcas, desmames, diagnósticos, partos previstos e tarefas.",
-      "O que está atrasado vem primeiro, em vermelho. Toque no item para abrir a tela e registrar.",
+      "O que não for feito passa para o dia seguinte até ser registrado (desmame: quinta seguinte). Vem primeiro na lista, com a data em que era para ter sido feito. Toque no item para abrir a tela e registrar.",
       "A lista sai dos registros e dos protocolos do veterinário. Quando não há nada para fazer, o quadro não aparece.",
     ],
   },

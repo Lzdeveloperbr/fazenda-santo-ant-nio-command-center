@@ -16,6 +16,7 @@ describe("vacina dos leitões 7 a 10 dias", () => {
     lit("d10", "2026-11-24"),
     lit("d11", "2026-11-23"),
     lit("d18", "2026-11-16"),
+    lit("d41", "2026-10-24"),
     lit("d5", "2026-11-29"),
     lit("d2", "2026-12-02"),
     lit("feita", "2026-11-26"),
@@ -28,13 +29,13 @@ describe("vacina dos leitões 7 a 10 dias", () => {
   ];
   const r = pigletVaccineList(litters, vacs, live, T, DEFAULT_PIGLET_VACCINE);
   const by = (s: string) => r.filter((x) => x.status === s).map((x) => x.litter.id);
-  it("separa hoje, atrasada e próxima", () => {
+  it("separa hoje, a que ficou de antes (até 30 dias) e próxima", () => {
     expect(by("hoje")).toEqual(["d10", "d7"]);
-    expect(by("atrasada")).toEqual(["d11"]);
+    expect(by("atrasada")).toEqual(["d18", "d11"]);
     expect(by("proxima")).toEqual(["d5"]);
   });
   it("tira as já vacinadas, sem leitões, desmamadas e longe da faixa", () => {
     const ids = r.map((x) => x.litter.id);
-    for (const x of ["feita", "morta", "desm", "d18", "d2"]) expect(ids).not.toContain(x);
+    for (const x of ["feita", "morta", "desm", "d41", "d2"]) expect(ids).not.toContain(x);
   });
 });

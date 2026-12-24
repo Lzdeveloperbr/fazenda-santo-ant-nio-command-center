@@ -17,6 +17,9 @@ export function scheduleToEvents(
     const holiday = holidayOn(i.date);
     const description = [
       i.detail,
+      i.carriedFrom
+        ? `Era para ${i.carriedFrom.split("-").reverse().join("/")} e ainda não foi registrado.`
+        : null,
       reference
         ? "Data de referência: confirme o protocolo com o veterinário antes de aplicar."
         : null,

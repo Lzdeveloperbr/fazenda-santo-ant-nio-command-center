@@ -16,6 +16,7 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  já existem no projeto
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { askedThursday, weaningAnswer } from "../_shared/weaning-answer.ts";
+import { CARRY_DAYS } from "../_shared/auto-schedule.ts";
 import { loadFarmSchedule } from "../_shared/farm-schedule.ts";
 import { readAll } from "../_shared/pages.ts";
 import {
@@ -632,12 +633,16 @@ async function weaningReply(contactId: string, farmId: string | null, text: stri
   return { ok: true, text: weaningAnswer(rows, askedThursday(text, day), day, typeof age === "number" ? age : null) };
 }
 
-/** Manejos de hoje e atrasados pelo calendário automático (mesma regra da tela inicial). */
+/**
+ * Manejos de hoje pelo calendário automático (mesma regra da tela inicial): o que ficou sem fazer
+ * entra hoje; o desmame não feito vai para a próxima quinta.
+ */
 async function todayPlan(farmId: string, day: string): Promise<string> {
-  const { items } = await loadFarmSchedule(db, farmId, day, 0, 30);
-  if (!items.length) return "📅 *Calendário automático*: nada para hoje nem atrasado.";
+  const all = (await loadFarmSchedule(db, farmId, day, 0, CARRY_DAYS)).items;
+  const items = all.filter((i) => i.date <= day);
+  if (!items.length) return "📅 *Calendário automático*: nada para hoje.";
   const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-  const lines = items.slice(0, 25).map((i) => `• ${i.status === "atrasado" ? `⚠️ ${br(i.date)}` : "hoje"} — ${i.title}: ${i.who.replace(/^(Matriz|Leitegada da|Leitoa) /, "")}`);
+  const lines = items.slice(0, 25).map((i) => `• ${i.title}: ${i.who.replace(/^(Matriz|Leitegada da|Leitoa) /, "")}${i.carriedFrom ? ` (era para ${br(i.carriedFrom)})` : ""}`);
   return `📅 *Manejos de hoje* (${items.length}):\n${lines.join("\n")}${items.length > 25 ? `\n… e mais ${items.length - 25} no app.` : ""}`;
 }
 

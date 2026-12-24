@@ -4,7 +4,12 @@ import { AlertTriangle, CalendarDays, ChevronRight } from "lucide-react";
 import { addDaysISO, fmtDate, littersQuery, livePiglets, sowsQuery, todayISO } from "@/lib/farm";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { BulkWeaning } from "@/components/farm/BulkWeaning";
-import { DEFAULT_WEANING_AGE, nextWeekday, weaningList } from "@/lib/farm/weaning-day";
+import {
+  DEFAULT_WEANING_AGE,
+  nextWeekday,
+  weaningDateFor,
+  weaningList,
+} from "@/lib/farm/weaning-day";
 import { holidayKind, holidayOn } from "@/lib/farm/holidays";
 import { useLitterSelect } from "@/components/farm/usePendingHealth";
 
@@ -51,8 +56,8 @@ export function WeaningThursday() {
               : `Desmame de quinta-feira, ${fmtDate(day).slice(0, 5)}`}
           </h2>
           <p className="text-xs text-muted-foreground">
-            Leitegadas com {minAge} dias ou mais na quinta. As mais novas ficam para a quinta
-            seguinte.
+            Leitegadas com {minAge} dias ou mais na quinta. As mais novas, e as que não forem
+            desmamadas, ficam para a quinta seguinte.
           </p>
         </div>
         <span className="rounded-full bg-primary/15 px-2.5 py-1 text-sm font-bold text-primary">
@@ -97,7 +102,13 @@ export function WeaningThursday() {
                     <b>{livePiglets(litter)} leitões</b>
                     <span className="block text-xs text-muted-foreground">
                       {age} dias na quinta · parto {fmtDate(litter.farrowing_date)}
-                      {age > minAge + 7 ? " · passou da quinta anterior" : ""}
+                      {weaningDateFor(litter.farrowing_date, minAge) < day && (
+                        <b className="font-medium text-warn">
+                          {" "}
+                          · era para{" "}
+                          {fmtDate(weaningDateFor(litter.farrowing_date, minAge)).slice(0, 5)}
+                        </b>
+                      )}
                     </span>
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />

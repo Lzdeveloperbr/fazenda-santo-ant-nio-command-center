@@ -4,6 +4,7 @@
 // link: o banco guarda só o resumo SHA-256 dele (tabela calendar_feeds, migration 0035).
 // Só leitura: nada é gravado além da hora da última leitura do link.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { CARRY_DAYS } from "../_shared/auto-schedule.ts";
 import { scheduleToEvents } from "../_shared/farm-calendar.ts";
 import { loadFarmSchedule } from "../_shared/farm-schedule.ts";
 import { buildIcs } from "../_shared/ics.ts";
@@ -49,7 +50,7 @@ Deno.serve(async (req) => {
       new Date(),
     );
     const [{ items, protocols }, farm] = await Promise.all([
-      loadFarmSchedule(db, feed.farm_id, day, 60, 7),
+      loadFarmSchedule(db, feed.farm_id, day, 60, CARRY_DAYS),
       db.from("farms").select("name").eq("id", feed.farm_id).maybeSingle(),
     ]);
     const ics = buildIcs({

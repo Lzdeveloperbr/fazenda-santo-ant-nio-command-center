@@ -4,7 +4,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Plus, Check, Archive, ClipboardCheck, Droplets, Wheat, HeartPulse, ClipboardList, Thermometer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { tasksQuery, profilesQuery, sowsQuery, PRIORITY, fmtDate, todayISO, type Task } from "@/lib/farm";
+import { tasksQuery, profilesQuery, sowsQuery, littersQuery, PRIORITY, fmtDate, todayISO, type Task } from "@/lib/farm";
+import { taskDay } from "@/lib/farm/agenda";
 import { SectionTitle, Empty } from "@/components/farm/Kpi";
 import { LoadProblem } from "@/components/farm/LoadProblem";
 import { loadFailed } from "@/lib/load-state";
@@ -35,6 +36,16 @@ function Tarefas() {
   const [sectorFilter,setSectorFilter] = useState("todos");
   const [who, setWho] = useState("todos");
   const today = todayISO();
+  const litters = useQuery(littersQuery);
+  // "Desmame previsto" de leitegada que já saiu da maternidade não precisa mais ser feito.
+  const weanedOut = new Set(
+    (litters.data ?? []).filter((l) => l.status !== "maternidade").map((l) => l.id),
+  );
+  const open = (tasks.data ?? []).filter((t) => !["concluida", "cancelada"].includes(t.status));
+  const forToday = open.filter((t) => {
+    const day = taskDay(t, today, weanedOut);
+    return day !== null && day <= today;
+  });
   const refresh = () => qc.invalidateQueries({ queryKey: ["tasks"] });
   const name = (id: string | null) => profiles.data?.find((p) => p.id === id)?.display_name ?? "—";
 
@@ -73,8 +84,8 @@ function Tarefas() {
       <SectionTitle kicker="Rotina da granja" title="Tarefas" action={<div className="flex gap-2"><QuickRoutine onDone={refresh}/><NewTask profiles={profiles.data ?? []} onDone={refresh} /></div>} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <div className="panel p-3"><p className="text-xs text-muted-foreground">Abertas</p><p className="mt-1 text-2xl font-bold tabular-nums">{tasks.isLoading ? "…" : (tasks.data??[]).filter(t=>!["concluida","cancelada"].includes(t.status)).length}</p></div>
-        <div className="panel p-3"><p className="text-xs text-muted-foreground">Para hoje</p><p className="mt-1 text-2xl font-bold tabular-nums">{tasks.isLoading ? "…" : (tasks.data??[]).filter(t=>!["concluida","cancelada"].includes(t.status)&&t.due_date===today).length}</p></div>
-        <div className="panel p-3"><p className="text-xs text-muted-foreground">Atrasadas</p><p className="mt-1 text-2xl font-bold tabular-nums text-destructive">{tasks.isLoading ? "…" : (tasks.data??[]).filter(t=>!["concluida","cancelada"].includes(t.status)&&t.due_date&&t.due_date<today).length}</p></div>
+        <div className="panel p-3"><p className="text-xs text-muted-foreground">Para hoje</p><p className="mt-1 text-2xl font-bold tabular-nums">{tasks.isLoading ? "…" : forToday.length}</p></div>
+        <div className="panel p-3"><p className="text-xs text-muted-foreground">Ficaram de antes</p><p className="mt-1 text-2xl font-bold tabular-nums text-warn">{tasks.isLoading ? "…" : forToday.filter(t=>t.due_date!<today).length}</p></div>
         <div className="panel p-3"><p className="text-xs text-muted-foreground">Concluídas</p><p className="mt-1 text-2xl font-bold tabular-nums">{tasks.isLoading ? "…" : (tasks.data??[]).filter(t=>t.status==="concluida").length}</p></div>
         <div className="panel p-3"><p className="text-xs text-muted-foreground">Canceladas</p><p className="mt-1 text-2xl font-bold tabular-nums">{tasks.isLoading ? "…" : (tasks.data??[]).filter(t=>t.status==="cancelada").length}</p></div>
       </div>
@@ -99,8 +110,17 @@ function Tarefas() {
         <ul className="space-y-2">
           {list.map((t) => {
             const late = !["concluida", "cancelada"].includes(t.status) && t.due_date && t.due_date < today;
+            const day = late ? taskDay(t, today, weanedOut) : null;
+            // Não feita: passa para hoje (desmame: para a próxima quinta).
+            const when = !late
+              ? `Prevista ${fmtDate(t.due_date)}`
+              : day === null
+                ? `Prevista ${fmtDate(t.due_date)} · leitegada já desmamada, pode concluir`
+                : day > today
+                  ? `Prevista ${fmtDate(t.due_date)} · fica para quinta ${fmtDate(day).slice(0, 5)}`
+                  : `Era para ${fmtDate(t.due_date)} · passou para hoje`;
             return (
-              <li key={t.id} className={`panel flex items-center gap-3 p-3 ${late ? "border-destructive/50" : ""}`}>
+              <li key={t.id} className={`panel flex items-center gap-3 p-3 ${late && day !== null ? "border-warn/50" : ""}`}>
                 {!["concluida", "cancelada"].includes(t.status) && (
                   <button onClick={() => complete(t)} aria-label="Concluir" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border text-muted-foreground hover:border-ok hover:text-ok-glow">
                     <Check className="h-5 w-5" />
@@ -112,7 +132,7 @@ function Tarefas() {
                     <span className={PRIORITY[t.priority]?.tone}>● {PRIORITY[t.priority]?.label}</span>
                     {t.sector && <span>{t.sector}</span>}
                     <span>{name(t.assignee_id)}</span>
-                    <span className={late ? "text-destructive" : ""}>{t.status === "concluida" ? `Concluída ${fmtDate(t.completed_at)}` : t.status === "cancelada" ? "Cancelada" : `Prevista ${fmtDate(t.due_date)}`}</span>
+                    <span className={late && day !== null ? "text-warn" : ""}>{t.status === "concluida" ? `Concluída ${fmtDate(t.completed_at)}` : t.status === "cancelada" ? "Cancelada" : when}</span>
                   </p>
                 </div>
                 {!["concluida", "cancelada"].includes(t.status) && <button onClick={() => cancel(t)} aria-label="Cancelar tarefa" className="p-2 text-muted-foreground hover:text-destructive"><Archive className="h-4 w-4" /></button>}

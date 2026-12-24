@@ -7,7 +7,11 @@
  */
 // Compartilhado entre o app (src/lib/farm/auto-schedule.ts reexporta) e o bot do WhatsApp:
 // sem dependências, para rodar no navegador e no Deno.
-import { addDaysISO as addDays, weaningThursday as weaningDateFor } from "./weaning-answer.ts";
+import {
+  addDaysISO as addDays,
+  nextThursday,
+  weaningThursday as weaningDateFor,
+} from "./weaning-answer.ts";
 import {
   distinctShots,
   followingDose,
@@ -144,7 +148,40 @@ export type AutoItem = {
   diagnose?: { breedingId: string; sowId: string; breedingDate: string };
   /** Observação do retorno ao cio deste ciclo. */
   heat?: { breedingId: string; sowId: string; breedingDate: string };
+  /** Dia em que era para ter sido feito (passou para hoje; desmame: para a próxima quinta). */
+  carriedFrom?: string;
 };
+
+/** Até quantos dias um manejo sem registro continua passando para o dia seguinte. */
+export const CARRY_DAYS = 30;
+
+/**
+ * O que não foi feito no dia passa para o dia seguinte, e assim por diante, até ser registrado.
+ * O desmame passa para a próxima quinta, o dia de desmame da granja. Nada é gravado: muda só o
+ * dia em que o lembrete aparece, e a data original continua à vista.
+ */
+export function carriedDate(date: string, today: string, weaning = false): string {
+  if (date >= today) return date;
+  return weaning ? nextThursday(today) : today;
+}
+
+/** Tarefa de desmame pelo título ("Desmame previsto · 123", "Desmamar a 123"). */
+export const isWeaningTitle = (title: string) => /^\s*desmam/i.test(title);
+
+/** Aplica a regra de passar para o dia seguinte nos itens do calendário automático. */
+export function carryOver(items: AutoItem[], today: string): AutoItem[] {
+  return items
+    .map((i): AutoItem => {
+      if (i.date >= today) return i;
+      const date = carriedDate(i.date, today, i.shortcut?.fluxo === "desmame");
+      return { ...i, date, carriedFrom: i.date, status: date === today ? "hoje" : "proximo" };
+    })
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        (a.carriedFrom ?? a.date).localeCompare(b.carriedFrom ?? b.date),
+    );
+}
 
 type Cycle = {
   id: string;
@@ -283,7 +320,9 @@ export function autoSchedule(
       (m) => m.sow_id === c.sow_id && m.administration_start >= c.breeding_date,
     );
     for (const s of SOW_STEPS) {
-      if (s.key === "cio" && c.heat_check !== "pendente") continue;
+      // Com o diagnóstico feito, observar o cio não faz mais sentido.
+      if (s.key === "cio" && (c.heat_check !== "pendente" || c.pregnancy_check !== "pendente"))
+        continue;
       if (s.key === "diag" && c.pregnancy_check !== "pendente") continue;
       if (s.key === "mat") {
         const pen = opts.sows?.find((x) => x.id === c.sow_id)?.pen_id;
@@ -574,7 +613,7 @@ export function autoSchedule(
       "Matriz " + tag(sowId),
       "/gestacao",
       undefined,
-      14, // continua aparecendo até duas semanas: porca sem cobertura chama atenção
+      Math.max(back, 14), // ao menos duas semanas: porca sem cobertura chama atenção
       { fluxo: "cobertura", matriz: sowId },
     );
   }

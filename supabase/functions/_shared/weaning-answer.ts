@@ -58,8 +58,10 @@ export function weaningAnswer(
     return `${head}\nNenhuma leitegada na idade de desmame.${next ? `\nPróximo desmame: quinta ${br(next)}.` : ""}\n${rule}`;
   }
   const total = due.reduce((s, l) => s + Math.max(0, l.alive), 0);
-  const lines = due.map(
-    (l) => `• ${l.tag} — ${Math.max(0, l.alive)} leitões, ${l.age} dias${weaningThursday(l.farrowing_date, age) < day ? " (atrasado)" : ""}`,
-  );
+  // Não desmamada na quinta dela: entra na quinta seguinte, com a data em que era para sair.
+  const lines = due.map((l) => {
+    const was = weaningThursday(l.farrowing_date, age);
+    return `• ${l.tag} — ${Math.max(0, l.alive)} leitões, ${l.age} dias${was < day ? ` (era para ${br(was)})` : ""}`;
+  });
   return `${head}: ${due.length} porca(s), ${total} leitões\n${lines.join("\n")}\n${rule}\nPara registrar: "desmamei a ${due[0]!.tag}".`;
 }

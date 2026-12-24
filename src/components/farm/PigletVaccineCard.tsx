@@ -15,6 +15,7 @@ import {
   sowsQuery,
   todayISO,
 } from "@/lib/farm";
+import { addDays } from "@/lib/farm/gestation";
 import {
   DEFAULT_PIGLET_VACCINE,
   getPigletVaccineConfig,
@@ -75,7 +76,7 @@ export function PigletVaccineCard() {
     const first = list[0];
     if (!allowed || !first) return;
     setBusy(list.length > 1 ? "todas" : first.litter.id);
-    const items = list.map(({ litter }) => {
+    const items = list.map(({ litter, age }) => {
       const n = livePiglets(litter);
       // 2ª dose / reforço pelo protocolo (ou pelo intervalo já usado), como nos outros registros.
       const plan = doses.plan({
@@ -102,7 +103,7 @@ export function PigletVaccineCard() {
             animals_vaccinated: n,
             protocol_reference: cfg.name,
             notes: doseNotes(
-              `Leitões com ${cfg.from} a ${cfg.to} dias · marcado na tela inicial.`,
+              `Leitões com ${age} dias · marcado na tela inicial.`,
               plan,
               next,
             ),
@@ -168,8 +169,8 @@ export function PigletVaccineCard() {
               <span className="min-w-0 flex-1">
                 <span className="font-mono text-lg font-bold">{tag(r.litter.sow_id)}</span>
                 {r.status === "atrasada" && (
-                  <span className="ml-2 rounded-full border border-destructive/40 bg-destructive/10 px-2 text-[10px] font-semibold text-destructive">
-                    Atrasada
+                  <span className="ml-2 rounded-full border border-warn/30 bg-warn/10 px-2 text-[10px] font-semibold text-warn">
+                    era até {fmtDate(addDays(r.litter.farrowing_date, cfg.to)).slice(0, 5)}
                   </span>
                 )}
                 <span className="block text-xs text-muted-foreground">

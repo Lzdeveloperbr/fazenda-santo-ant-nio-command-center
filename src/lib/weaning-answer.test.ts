@@ -36,7 +36,10 @@ describe("desmame de quinta no WhatsApp", () => {
     );
     expect(txt).toContain("03/12* (amanhã)");
     expect(txt).toContain("2 porca(s), 21 leitões");
-    expect(txt).toMatch(/140 — 10 leitões, 28 dias \(atrasado\)\n• 131 — 11 leitões, 21 dias\n/);
+    // A que não saiu na quinta dela entra na seguinte, com a data em que era para sair.
+    expect(txt).toMatch(
+      /140 — 10 leitões, 28 dias \(era para 26\/11\)\n• 131 — 11 leitões, 21 dias\n/,
+    );
     expect(txt).not.toContain("150");
   });
 

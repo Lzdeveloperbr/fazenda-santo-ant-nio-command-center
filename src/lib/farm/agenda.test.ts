@@ -85,7 +85,8 @@ describe("agenda", () => {
     expect(dg).toMatchObject({ date: "2026-11-29", estimated: true });
     expect(items.find((i) => i.kind === "transferencia")?.date).toBe("2027-02-19");
     expect(items.find((i) => i.kind === "parto" && i.estimated)?.date).toBe("2027-02-23");
-    expect(items.find((i) => i.id === "dp-l1")?.date).toBe("2026-12-01");
+    // Parto em 10/11 + 21 dias = terça 01/12: o desmame é na quinta.
+    expect(items.find((i) => i.id === "dp-l1")?.date).toBe("2026-12-03");
   });
   it("data de desmame planejada tem prioridade sobre a idade configurada", () => {
     const items = buildAgenda(
@@ -132,5 +133,49 @@ describe("agenda", () => {
   it("tarefas e contas atrasadas viram pendência", () => {
     const items = buildAgenda(base, S, "2026-11-01", "2026-11-30", "2026-11-25");
     expect(overdue(items, "2026-11-25").map((i) => i.id)).toEqual(["tk-t1"]);
+  });
+  it("o que ficou sem fazer passa para hoje; desmame para a quinta", () => {
+    const task = (id: string, title: string, due: string, more: object = {}) => ({
+      id,
+      title,
+      due_date: due,
+      status: "pendente",
+      sector: null,
+      sow_id: null,
+      ...more,
+    });
+    // sexta, 27/11
+    const today = "2026-11-27";
+    const items = buildAgenda(
+      {
+        ...base,
+        tasks: [
+          task("limpar", "Limpar baias", "2026-11-20"),
+          task("quinta", "Desmame previsto · M-2", "2026-11-24", { litter_id: "l1" }),
+          task("feito", "Desmame previsto · M-1", "2026-11-20", { litter_id: "l0" }),
+          task("cancelada", "Pintar cerca", "2026-11-20", { status: "cancelada" }),
+        ],
+        litters: [
+          ...base.litters,
+          {
+            id: "l0",
+            sow_id: "s1",
+            farrowing_date: "2026-10-20",
+            status: "desmamada",
+            weaning_date: "2026-11-19",
+          },
+        ],
+      },
+      S,
+      today,
+      "2026-12-31",
+      today,
+    );
+    const by = (id: string) => items.find((i) => i.id === id);
+    expect(by("tk-limpar")).toMatchObject({ date: today, carriedFrom: "2026-11-20" });
+    expect(by("tk-quinta")).toMatchObject({ date: "2026-12-03", carriedFrom: "2026-11-26" });
+    expect(by("tk-feito")).toBeUndefined();
+    expect(by("tk-cancelada")).toBeUndefined();
+    expect(overdue(items, today).map((i) => i.id)).toEqual(["tk-limpar"]);
   });
 });

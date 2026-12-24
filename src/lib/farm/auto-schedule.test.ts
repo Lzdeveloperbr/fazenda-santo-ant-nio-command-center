@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { autoSchedule, cycleTimeline, isMaternityPen } from "./auto-schedule";
+import {
+  autoSchedule,
+  CARRY_DAYS,
+  carriedDate,
+  carryOver,
+  cycleTimeline,
+  isMaternityPen,
+  isWeaningTitle,
+} from "./auto-schedule";
 
 const tag = () => "10";
 describe("calendário automático", () => {
@@ -297,5 +305,63 @@ describe("vermífugo e vacina pré-parto de referência", () => {
   });
   it("vacina pré-parto segue a gestação configurada", () => {
     expect(get("c-vac", { gestationDays: 118 })?.date).toBe("2026-11-25");
+  });
+});
+
+describe("o que não foi feito passa para o dia seguinte", () => {
+  // Parto na sexta 04/12; ferro no 3º dia (07/12); desmame na quinta 31/12 (27 dias).
+  const lit = { id: "l", sow_id: "s", farrowing_date: "2026-12-04", status: "maternidade" };
+  const on = (today: string) =>
+    carryOver(autoSchedule([], [lit], tag, today, 14, CARRY_DAYS), today);
+  const ferro = (today: string) => on(today).find((i) => i.id === "l-ferro");
+
+  it("no dia seguinte aparece como de hoje, com a data em que era para ter sido feito", () => {
+    expect(ferro("2026-12-07")).toMatchObject({ date: "2026-12-07", status: "hoje" });
+    expect(ferro("2026-12-07")?.carriedFrom).toBeUndefined();
+    for (const today of ["2026-12-08", "2026-12-25"])
+      expect(ferro(today)).toMatchObject({
+        date: today,
+        status: "hoje",
+        carriedFrom: "2026-12-07",
+      });
+  });
+  it("sai da lista depois de 30 dias sem registro", () => {
+    expect(ferro("2027-01-07")).toBeUndefined();
+  });
+  it("desmame não feito vai para a quinta seguinte, não para o dia seguinte", () => {
+    const wean = (today: string) => on(today).find((i) => i.id === "l-desmame");
+    expect(wean("2026-12-31")).toMatchObject({ date: "2026-12-31", status: "hoje" });
+    expect(wean("2027-01-01")).toMatchObject({
+      date: "2027-01-07",
+      status: "proximo",
+      carriedFrom: "2026-12-31",
+    });
+    expect(wean("2027-01-07")).toMatchObject({ date: "2027-01-07", status: "hoje" });
+    expect(wean("2027-01-08")?.date).toBe("2027-01-14");
+  });
+  it("mostra primeiro o que ficou há mais tempo", () => {
+    const list = on("2026-12-10").filter((i) => i.status === "hoje");
+    expect(list.map((i) => i.carriedFrom)).toEqual(["2026-12-07", "2026-12-09"]);
+  });
+  it("vale para tarefas de desmame pelo título", () => {
+    expect(isWeaningTitle("Desmame previsto · 123")).toBe(true);
+    expect(isWeaningTitle("Desmamar a 123")).toBe(true);
+    expect(isWeaningTitle("Lavar baia após o desmame")).toBe(false);
+    expect(carriedDate("2026-12-31", "2027-01-01", true)).toBe("2027-01-07");
+    expect(carriedDate("2026-12-31", "2027-01-01")).toBe("2027-01-01");
+    expect(carriedDate("2027-01-09", "2027-01-01")).toBe("2027-01-09");
+  });
+  it("não pede observar o cio depois do diagnóstico", () => {
+    const c = {
+      id: "c",
+      sow_id: "s",
+      breeding_date: "2026-11-01",
+      cycle_status: "ativo",
+      pregnancy_check: "positivo",
+      heat_check: "pendente",
+    };
+    expect(autoSchedule([c], [], tag, "2026-12-02", 14, CARRY_DAYS).map((i) => i.id)).not.toContain(
+      "c-cio",
+    );
   });
 });

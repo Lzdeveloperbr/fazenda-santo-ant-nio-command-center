@@ -222,7 +222,7 @@ export function DashboardCommand({ from, to, today }: { from: string; to: string
     return r.key === "vazia" || r.key === "desmamada" || r.key === "cio_identificado";
   });
   const late = overdue(past.items, today);
-  const todayItems = agenda.items.filter((i) => !i.done);
+  const todayItems = agenda.items.filter((i) => !i.done && !i.carriedFrom);
   type A = {
     key: string;
     tone: "alta" | "media";
@@ -235,7 +235,7 @@ export function DashboardCommand({ from, to, today }: { from: string; to: string
           {
             key: "late",
             tone: "alta" as const,
-            text: `${late.length} pendência(s) atrasada(s): ${[...new Set(late.map((i) => AGENDA_KIND_LABEL[i.kind]))].join(", ")}`,
+            text: `${late.length} pendência(s) de dias anteriores: ${[...new Set(late.map((i) => AGENDA_KIND_LABEL[i.kind]))].join(", ")}`,
             to: "/agenda" as const,
           },
         ]

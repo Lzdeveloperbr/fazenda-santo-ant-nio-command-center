@@ -58,6 +58,7 @@ import {
 import { deathsBetween, generalSince } from "@/lib/farm/mortality";
 import { RegisterGeneralDeath } from "@/components/farm/GeneralDeaths";
 import { isActiveSowStatus } from "@/lib/farm/reproduction";
+import { taskDay } from "@/lib/farm/agenda";
 import { usePermissions } from "@/lib/access";
 import { LoadProblem } from "@/components/farm/LoadProblem";
 import { loadFailed } from "@/lib/load-state";
@@ -176,8 +177,16 @@ function Dashboard() {
       (cycle) => cycle.expected_farrowing && cycle.expected_farrowing < today,
     );
     const maternity = litterRows.filter((litter) => litter.status === "maternidade");
-    const openTasks = taskRows.filter((task) => task.status !== "concluida");
-    const overdueTasks = openTasks.filter((task) => task.due_date && task.due_date < today);
+    const openTasks = taskRows.filter((task) => !["concluida", "cancelada"].includes(task.status));
+    // Para hoje: as do dia e as que ficaram de antes (desmame fica para a quinta).
+    const weanedOut = new Set(
+      (litters.data ?? []).filter((l) => l.status !== "maternidade").map((l) => l.id),
+    );
+    const todayTasks = openTasks.filter((task) => {
+      const day = taskDay(task, today, weanedOut);
+      return day !== null && day <= today;
+    });
+    const carriedTasks = todayTasks.filter((task) => task.due_date! < today);
     // Mortes lançadas neste mês (pela data da morte): na porca + no geral, cada uma uma vez.
     const counted = new Set(litterRows.map((litter) => litter.id));
     const deathsThisMonth = deathsBetween(
@@ -231,7 +240,8 @@ function Dashboard() {
       weaned: litterRows.reduce((total, litter) => total + (litter.weaned ?? 0), 0),
       deathsThisMonth,
       openTasks,
-      overdueTasks,
+      todayTasks,
+      carriedTasks,
       monthly: [...monthly.values()].slice(-8).map((row) => ({
         ...row,
         label: row.month.slice(5, 7) + "/" + row.month.slice(0, 4),
@@ -349,8 +359,8 @@ function Dashboard() {
             <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
               <ClipboardList className="h-4 w-4 text-warn" /> Pendências
             </span>
-            <span className={`mt-2 block text-3xl font-semibold tracking-tight tabular-nums ${data.overdueTasks.length ? "text-destructive" : ""}`}>{data.overdueTasks.length}</span>
-            <span className="mt-1 block text-xs text-muted-foreground">atrasadas · {data.openTasks.length} em aberto</span>
+            <span className={`mt-2 block text-3xl font-semibold tracking-tight tabular-nums ${data.carriedTasks.length ? "text-warn" : ""}`}>{data.todayTasks.length}</span>
+            <span className="mt-1 block text-xs text-muted-foreground">para hoje · {data.openTasks.length} em aberto</span>
           </Link>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 sm:px-5">
@@ -467,11 +477,11 @@ function Dashboard() {
             href="/maternidade"
           />
           <Metric
-            label="Tarefas atrasadas"
-            value={data.overdueTasks.length}
+            label="Tarefas para hoje"
+            value={data.todayTasks.length}
             hint={`${data.openTasks.length} em aberto`}
-            icon={<AlertTriangle />}
-            tone="red"
+            icon={<ClipboardList />}
+            tone="blue"
             href="/tarefas"
           />
         </div>

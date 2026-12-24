@@ -1,5 +1,5 @@
 /**
- * "O que fazer hoje": junta, sem repetir, o que vence hoje ou está atrasado.
+ * "O que fazer hoje": junta, sem repetir, o que vence hoje e o que ficou de dias anteriores.
  * - manejos e tarefas da agenda (cio, diagnóstico, parto, desmame, vacina com próxima dose anotada…);
  * - ferro, vacinas e manejos dos leitões pelos protocolos de leitegada;
  * - vacinas das porcas pelos protocolos de matriz.
@@ -12,6 +12,8 @@ export type TodayItem = {
   title: string;
   detail: string | null;
   daysLate: number;
+  /** Dia em que era para ter sido feito, quando ficou de antes. */
+  since?: string | undefined;
   href: string;
 };
 
@@ -24,6 +26,7 @@ type Agenda = {
   done: boolean;
   href: string;
   sowId?: string | undefined;
+  carriedFrom?: string | undefined;
 };
 type LitterCellIn = {
   litterId: string;
@@ -88,7 +91,8 @@ export function buildTodayList(input: {
       group,
       title: a.title,
       detail: a.detail ?? null,
-      daysLate: late(a.date, today),
+      daysLate: late(a.carriedFrom ?? a.date, today),
+      since: a.carriedFrom ?? (a.date < today ? a.date : undefined),
       href: a.href,
     });
   }
@@ -108,6 +112,7 @@ export function buildTodayList(input: {
       title,
       detail,
       daysLate: late(c.due, today),
+      since: c.due < today ? c.due : undefined,
       href: "/vacinas",
     });
   }
@@ -122,6 +127,7 @@ export function buildTodayList(input: {
       title: `Vacinar a ${c.sowTag} com ${c.colName}`,
       detail: "pelo protocolo do veterinário",
       daysLate: late(c.due, today),
+      since: c.due < today ? c.due : undefined,
       href: "/vacinas",
     });
   }
