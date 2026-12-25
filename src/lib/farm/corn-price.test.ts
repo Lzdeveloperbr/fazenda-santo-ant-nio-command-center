@@ -1,28 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { parseCepeaWidget, parseNoticiasAgricolas } from "./corn-price";
+import { parseCepeaWidget } from "./corn-price";
 
 const today = "2026-12-25";
 
+// Mesmo formato do widget do CEPEA (conferido em 25/12/2026), com o estilo abreviado.
+const widget = (date: string, value: string, product = "Milho") =>
+  `document.write(\`<style type="text/css">.imagenet-widget-tabela td {font-size:1em;}</style>
+<table class="imagenet-widget-tabela">
+  <thead><tr><td colspan="3"><img src="titulo.png" alt="Cepea" /></td></tr></thead>
+  <thead><tr><th>Data</th><th>Produto</th><th>Valor</th></tr></thead>
+  <tfoot><tr><td colspan="2">Fonte: Cepea</td><td></td></tr></tfoot>
+  <tbody>
+    <tr>
+      <td>${date}</td>
+      <td><span class="maior">${product}</span><br /> <span class="unidade">sc de 60kg</span></td>
+      <td>R$ <span class="maior">${value}</span></td>
+    </tr>
+  </tbody>
+</table>\`)`;
+
 describe("preço do milho", () => {
-  it("lê o widget do CEPEA (HTML dentro de document.write)", () => {
-    const js = `document.write('<table><thead><tr><th>Data</th><th>Produto</th><th>Valor R$</th></tr></thead>');
-document.write('<tbody><tr><td>23/12/2026</td><td><span>MILHO<br/>Indicador ESALQ\\/BM&FBovespa</span></td><td>R$ <span class="maior">65,92</span></td></tr></tbody></table>');`;
-    expect(parseCepeaWidget(js, today)).toMatchObject({ price: 65.92, date: "2026-12-23" });
+  it("lê data e valor da linha do milho no widget do CEPEA", () => {
+    expect(parseCepeaWidget(widget("23/12/2026", "65,92"), today)).toEqual({
+      price: 65.92,
+      date: "2026-12-23",
+      source: "CEPEA/ESALQ (Campinas)",
+      url: "https://cepea.org.br/br/indicador/milho.aspx",
+    });
   });
 
-  it("lê a tabela do indicador em Notícias Agrícolas", () => {
-    const html = `<h2>Indicador do Milho Esalq/BM&amp;F</h2><table><tr><th>Data</th><th>Valor R$/sc 60 kg</th><th>Var.</th></tr>
-<tr><td>23/12/2026</td><td>65,92</td><td>+0,15</td></tr><tr><td>22/12/2026</td><td>65,82</td><td>-0,10</td></tr></table>`;
-    expect(parseNoticiasAgricolas(html, today)).toMatchObject({ price: 65.92, date: "2026-12-23" });
-  });
-
-  it("não aceita preço fora do possível, data velha ou página de outra coisa", () => {
-    const widget = (date: string, value: string) =>
-      `document.write('<tr><td>${date}</td><td>Milho</td><td>R$ ${value}</td></tr>');`;
+  it("não aceita preço fora do possível, data velha, outro produto ou outra página", () => {
     expect(parseCepeaWidget(widget("23/12/2026", "6,59"), today)).toBeNull();
     expect(parseCepeaWidget(widget("23/12/2026", "1.234,00"), today)).toBeNull();
     expect(parseCepeaWidget(widget("10/10/2026", "65,92"), today)).toBeNull();
-    expect(parseCepeaWidget("<html>Acesso negado</html>", today)).toBeNull();
-    expect(parseNoticiasAgricolas("<p>Indicador Esalq da soja</p>", today)).toBeNull();
+    expect(parseCepeaWidget(widget("23/12/2026", "149,10", "Soja"), today)).toBeNull();
+    expect(parseCepeaWidget("<html><title>Just a moment...</title></html>", today)).toBeNull();
   });
 });
