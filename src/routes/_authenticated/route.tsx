@@ -146,7 +146,7 @@ const MENU_KEYWORDS: Record<string, string> = {
   "/farmacia-tabela":
     "remedio remedios medicamento dose ml bula carencia antibiotico tabela farmacia",
   "/estoque": "racao trato alimentacao",
-  "/fabrica-racao": "fabrica de racao milho preco saca folha gasto fabricacao",
+  "/fabrica-racao": "fabrica de racao milho preco saca folha gasto fabricacao relatorio pdf",
   "/almoxarifado": "estoque fornecedor compra insumo",
   "/financeiro": "dinheiro conta pagar receber caixa custo despesa receita",
   "/tarefas": "tarefa manejo rotina",
@@ -434,6 +434,7 @@ const OWN_TITLE = [
   "/gestacao",
   "/matrizes/",
   "/relatorio-geral",
+  "/fabrica-racao/relatorio",
   "/resumo-do-dia",
 ];
 const BOTTOM_GERAL = ["/painel", "/matrizes", "/parto", "/gestacao", "/maternidade"] as const;
@@ -811,7 +812,9 @@ function Shell() {
               {isDetail && (
                 <>
                   <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  <span className="shrink-0 font-semibold">Ficha</span>
+                  <span className="shrink-0 font-semibold">
+                    {path.startsWith("/fabrica-racao/") ? "Relatório" : "Ficha"}
+                  </span>
                 </>
               )}
             </nav>

@@ -55,6 +55,7 @@ import { Route as AuthenticatedSanidadeRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedTarefasRouteImport } from './routes/_authenticated/tarefas'
 import { Route as AuthenticatedUsuariosRouteImport } from './routes/_authenticated/usuarios'
 import { Route as AuthenticatedVacinasRouteImport } from './routes/_authenticated/vacinas'
+import { Route as AuthenticatedFabricaRacaoRelatorioRouteImport } from './routes/_authenticated/fabrica-racao_.relatorio'
 import { Route as AuthenticatedMatrizesSowIdRouteImport } from './routes/_authenticated/matrizes.$sowId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -301,6 +302,12 @@ const AuthenticatedVacinasRoute = AuthenticatedVacinasRouteImport.update({
   path: '/vacinas',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedFabricaRacaoRelatorioRoute =
+  AuthenticatedFabricaRacaoRelatorioRouteImport.update({
+    id: '/fabrica-racao_/relatorio',
+    path: '/fabrica-racao/relatorio',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedMatrizesSowIdRoute =
   AuthenticatedMatrizesSowIdRouteImport.update({
     id: '/$sowId',
@@ -354,6 +361,7 @@ export interface FileRoutesByFullPath {
   '/tarefas': typeof AuthenticatedTarefasRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/vacinas': typeof AuthenticatedVacinasRoute
+  '/fabrica-racao/relatorio': typeof AuthenticatedFabricaRacaoRelatorioRoute
   '/matrizes/$sowId': typeof AuthenticatedMatrizesSowIdRoute
 }
 export interface FileRoutesByTo {
@@ -402,6 +410,7 @@ export interface FileRoutesByTo {
   '/tarefas': typeof AuthenticatedTarefasRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/vacinas': typeof AuthenticatedVacinasRoute
+  '/fabrica-racao/relatorio': typeof AuthenticatedFabricaRacaoRelatorioRoute
   '/matrizes/$sowId': typeof AuthenticatedMatrizesSowIdRoute
 }
 export interface FileRoutesById {
@@ -452,6 +461,7 @@ export interface FileRoutesById {
   '/_authenticated/tarefas': typeof AuthenticatedTarefasRoute
   '/_authenticated/usuarios': typeof AuthenticatedUsuariosRoute
   '/_authenticated/vacinas': typeof AuthenticatedVacinasRoute
+  '/_authenticated/fabrica-racao_/relatorio': typeof AuthenticatedFabricaRacaoRelatorioRoute
   '/_authenticated/matrizes/$sowId': typeof AuthenticatedMatrizesSowIdRoute
 }
 export interface FileRouteTypes {
@@ -502,6 +512,7 @@ export interface FileRouteTypes {
     | '/tarefas'
     | '/usuarios'
     | '/vacinas'
+    | '/fabrica-racao/relatorio'
     | '/matrizes/$sowId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -550,6 +561,7 @@ export interface FileRouteTypes {
     | '/tarefas'
     | '/usuarios'
     | '/vacinas'
+    | '/fabrica-racao/relatorio'
     | '/matrizes/$sowId'
   id:
     | '__root__'
@@ -599,6 +611,7 @@ export interface FileRouteTypes {
     | '/_authenticated/tarefas'
     | '/_authenticated/usuarios'
     | '/_authenticated/vacinas'
+    | '/_authenticated/fabrica-racao_/relatorio'
     | '/_authenticated/matrizes/$sowId'
   fileRoutesById: FileRoutesById
 }
@@ -932,6 +945,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVacinasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/fabrica-racao_/relatorio': {
+      id: '/_authenticated/fabrica-racao_/relatorio'
+      path: '/fabrica-racao/relatorio'
+      fullPath: '/fabrica-racao/relatorio'
+      preLoaderRoute: typeof AuthenticatedFabricaRacaoRelatorioRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/matrizes/$sowId': {
       id: '/_authenticated/matrizes/$sowId'
       path: '/$sowId'
@@ -999,6 +1019,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTarefasRoute: typeof AuthenticatedTarefasRoute
   AuthenticatedUsuariosRoute: typeof AuthenticatedUsuariosRoute
   AuthenticatedVacinasRoute: typeof AuthenticatedVacinasRoute
+  AuthenticatedFabricaRacaoRelatorioRoute: typeof AuthenticatedFabricaRacaoRelatorioRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1045,6 +1066,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTarefasRoute: AuthenticatedTarefasRoute,
   AuthenticatedUsuariosRoute: AuthenticatedUsuariosRoute,
   AuthenticatedVacinasRoute: AuthenticatedVacinasRoute,
+  AuthenticatedFabricaRacaoRelatorioRoute:
+    AuthenticatedFabricaRacaoRelatorioRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

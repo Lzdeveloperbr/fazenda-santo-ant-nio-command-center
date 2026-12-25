@@ -6,7 +6,7 @@ import {
   type ReportBlock,
   type ReportTable,
 } from "@/lib/farm/general-report";
-import { reportHeaderLines } from "@/lib/farm/general-report-export";
+import { generatedLine, reportHeaderLines } from "@/lib/farm/general-report-export";
 import { LogoMark } from "@/components/farm/Logo";
 
 /**
@@ -14,7 +14,8 @@ import { LogoMark } from "@/components/farm/Logo";
  * para ficar igual no tema claro e no escuro e na impressão.
  */
 export function GeneralReportView({ report: r }: { report: GeneralReport }) {
-  const [period, compared, generated] = reportHeaderLines(r);
+  const [period, ...more] = reportHeaderLines(r);
+  const signatures = r.signatures ?? ["Responsável pela granja", "Médico-veterinário responsável"];
   return (
     <article className="greport-paper mx-auto w-full max-w-[210mm] rounded-2xl border border-neutral-200 bg-white px-4 py-5 text-[15px] leading-relaxed text-neutral-900 shadow-sm sm:px-9 sm:py-9">
       <div className="greport-band -mx-4 -mt-5 mb-5 h-2 rounded-t-2xl bg-[#1b4d34] sm:-mx-9 sm:-mt-9" />
@@ -24,8 +25,11 @@ export function GeneralReportView({ report: r }: { report: GeneralReport }) {
           <p className="text-xs font-bold uppercase tracking-wider text-[#1b4d34]">{r.farmName}</p>
           <h1 className="text-2xl font-bold leading-tight sm:text-3xl">{r.title}</h1>
           <p className="mt-1 font-semibold text-neutral-800">{period}</p>
-          <p className="text-sm text-neutral-600">{compared}</p>
-          <p className="text-sm text-neutral-600">{generated}</p>
+          {more.map((line) => (
+            <p key={line} className="text-sm text-neutral-600">
+              {line}
+            </p>
+          ))}
         </div>
       </header>
 
@@ -59,11 +63,14 @@ export function GeneralReportView({ report: r }: { report: GeneralReport }) {
       ))}
 
       <section aria-label="Assinaturas" className="greport-sign mt-14 grid grid-cols-2 gap-8 text-center text-sm text-neutral-600">
-        <div className="border-t border-neutral-500 pt-1.5">Responsável pela granja</div>
-        <div className="border-t border-neutral-500 pt-1.5">Médico-veterinário responsável</div>
+        {signatures.map((name) => (
+          <div key={name} className="border-t border-neutral-500 pt-1.5">
+            {name}
+          </div>
+        ))}
       </section>
       <p className="mt-8 border-t border-neutral-200 pt-2 text-xs text-neutral-500">
-        {r.farmName} · Somente dados lançados no sistema · {generated}
+        {r.farmName} · {r.footerNote ?? "Somente dados lançados no sistema"} · {generatedLine(r)}
       </p>
     </article>
   );
@@ -79,7 +86,39 @@ function Block({ block: b }: { block: ReportBlock }) {
         ))}
       </ul>
     );
+  if (b.kind === "bars") return <Bars title={b.title} items={b.items} />;
   return <Table t={b.table} />;
+}
+
+function Bars({ title, items }: Omit<Extract<ReportBlock, { kind: "bars" }>, "kind">) {
+  const max = Math.max(0, ...items.map((i) => i.value)) || 1;
+  return (
+    <figure className="greport-table pt-1">
+      <figcaption className="mb-2 text-base font-bold text-neutral-900">{title}</figcaption>
+      {/* Uma grade só (subgrid): as barras começam e terminam alinhadas, sem sair da folha. */}
+      <ul className="grid grid-cols-[auto_1fr_auto] gap-x-2 gap-y-2">
+        {items.map((i) => (
+          <li key={i.label} className="col-span-3 grid grid-cols-subgrid items-center text-sm">
+            <span>{i.label}</span>
+            <span className="min-w-0">
+              {i.value > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="block h-4 rounded bg-[#1b4d34]"
+                  style={{ width: `${Math.max(2, (i.value / max) * 100)}%` }}
+                />
+              )}
+            </span>
+            <span
+              className={`whitespace-nowrap text-right tabular-nums ${i.value > 0 ? "font-semibold" : "italic text-neutral-500"}`}
+            >
+              {i.text}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
 }
 
 /** Total: vazio fica em branco; nas linhas comuns, vazio é "—" (sem registro). */

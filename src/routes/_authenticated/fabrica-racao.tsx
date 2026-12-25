@@ -1,27 +1,23 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, Pencil, Plus, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, Pencil, Plus, RefreshCw } from "lucide-react";
 import { SectionTitle } from "@/components/farm/Kpi";
 import { Field, FormDialog, SubmitRow } from "@/components/farm/FormDialog";
 import { LoadProblem } from "@/components/farm/LoadProblem";
-import { OUTCOME_MESSAGE, useOfflineSave, usePendingQueue } from "@/components/farm/OfflineSync";
+import { OUTCOME_MESSAGE, useOfflineSave } from "@/components/farm/OfflineSync";
+import { useMillSheet } from "@/components/farm/useMillSheet";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { feedMillQuery, fmtDate, fmtNum, todayISO } from "@/lib/farm";
+import { fmtDate, fmtNum, todayISO } from "@/lib/farm";
 import type { CornQuote } from "@/lib/farm/corn-price";
-import { cornPriceQuery } from "@/lib/farm/corn-price-query";
 import {
   cornCost,
-  farmPrice,
   FEEDS,
   MAX_KG,
-  MILL_RECORD,
-  millDays,
-  millEntry,
   millRecord,
   millTotals,
   monthRange,
@@ -31,15 +27,13 @@ import {
   weekRange,
   type FeedKey,
   type MillDay,
-  type MillEntry,
   type MillKg,
-  type MillRow,
 } from "@/lib/farm/feed-mill";
+import type { MillPrice } from "@/lib/farm/feed-mill-report";
 import { addDays } from "@/lib/farm/gestation";
 import { friendlyError } from "@/lib/errors";
 import { loadFailed } from "@/lib/load-state";
 import { brMoney, parseMoneyBR } from "@/lib/numbers";
-import { addPending, pendingRows } from "@/lib/offline/pending";
 
 export const Route = createFileRoute("/_authenticated/fabrica-racao")({
   head: () => ({
@@ -71,27 +65,11 @@ const monthName = (month: string) =>
   });
 const reais = (n: number) => `R$ ${brMoney(n)}`;
 
-/** Preço em uso nas contas: o da granja, se informado; senão o do dia. */
-type UsedPrice = { value: number; from: string } | null;
-
-function useMillSheet() {
-  const records = useQuery(feedMillQuery);
-  // Lançamentos que ainda estão só neste aparelho já entram na folha.
-  const queued = usePendingQueue("monitoring_records").filter(
-    (o) => o.payload["indicator"] === MILL_RECORD.indicator,
-  );
-  const rows = addPending(
-    (records.data ?? []) as MillRow[],
-    pendingRows(queued) as unknown as MillRow[],
-  );
-  const entries = rows.map(millEntry).filter((e): e is MillEntry => e !== null);
-  return {
-    records,
-    days: millDays(entries),
-    paid: farmPrice(entries),
-    waiting: queued.filter((o) => o.status !== "enviado"),
-  };
-}
+/** De onde vem o preço usado nas contas. */
+const priceFrom = (p: MillPrice) =>
+  p.source === "granja"
+    ? `preço da granja, informado em ${ddmm(p.date)}`
+    : `preço CEPEA de ${ddmm(p.date)}`;
 
 function useSaveMill() {
   const save = useOfflineSave();
@@ -114,27 +92,28 @@ function useSaveMill() {
 }
 
 function FabricaRacao() {
-  const { records, days, paid, waiting } = useMillSheet();
-  const price = useQuery(cornPriceQuery);
+  const { records, price, used, days, paid, waiting } = useMillSheet();
   const today = todayISO();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [editing, setEditing] = useState<string | null>(null);
-
-  const used: UsedPrice = paid
-    ? { value: paid.price, from: `preço da granja, informado em ${ddmm(paid.date)}` }
-    : price.data
-      ? { value: price.data.price, from: `preço CEPEA de ${ddmm(price.data.date)}` }
-      : null;
 
   const title = (
     <SectionTitle
       kicker="Fábrica de ração"
       title="Milho usado na ração"
       action={
-        <Button className="h-11" disabled={records.isLoading} onClick={() => setEditing(today)}>
-          <Plus className="mr-1 h-4 w-4" />
-          Lançar o milho
-        </Button>
+        <>
+          <Button className="h-11" disabled={records.isLoading} onClick={() => setEditing(today)}>
+            <Plus className="mr-1 h-4 w-4" />
+            Lançar o milho
+          </Button>
+          <Button asChild variant="outline" className="h-11">
+            <Link to="/fabrica-racao/relatorio">
+              <FileText className="mr-1 h-4 w-4" />
+              Relatório em PDF
+            </Link>
+          </Button>
+        </>
       }
     />
   );
@@ -214,7 +193,15 @@ function FabricaRacao() {
   );
 }
 
-function SpendCard({ label, kg, price }: { label: string; kg: number | null; price: UsedPrice }) {
+function SpendCard({
+  label,
+  kg,
+  price,
+}: {
+  label: string;
+  kg: number | null;
+  price: MillPrice | null;
+}) {
   return (
     <div className="panel p-4">
       <p className="text-xs text-muted-foreground">{label}</p>
@@ -236,7 +223,7 @@ function PriceCard({
 }: {
   price: UseQueryResult<CornQuote>;
   paid: { price: number; date: string } | null;
-  used: UsedPrice;
+  used: MillPrice | null;
   today: string;
 }) {
   const saveMill = useSaveMill();
@@ -351,7 +338,7 @@ function MonthSheet({
   month: string;
   today: string;
   days: Map<string, MillDay>;
-  price: UsedPrice;
+  price: MillPrice | null;
   loading: boolean;
   onMonth: (month: string) => void;
   onDay: (date: string) => void;
@@ -396,7 +383,19 @@ function MonthSheet({
       ) : (
         <>
           <div className="panel p-4">
-            <h4 className="font-semibold">Milho usado em cada ração</h4>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="font-semibold">Milho usado em cada ração</h4>
+              {total.total > 0 && (
+                <Link
+                  to="/fabrica-racao/relatorio"
+                  search={{ mes: month }}
+                  className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary underline"
+                >
+                  <FileText className="h-4 w-4" />
+                  PDF deste mês
+                </Link>
+              )}
+            </div>
             {total.total === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">Nada lançado neste mês.</p>
             ) : (
@@ -442,7 +441,7 @@ function MonthSheet({
               </ul>
               {price && (
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Valores estimados com o {price.from}.
+                  Valores estimados com o {priceFrom(price)}.
                 </p>
               )}
             </div>

@@ -9,12 +9,16 @@ import { brDate, type ColFormat, type GeneralReport, type ReportTable } from "./
 export const reportPeriod = (r: Pick<GeneralReport, "from" | "to">) =>
   `${brDate(r.from)} a ${brDate(r.to)}`;
 
+export const generatedLine = (r: Pick<GeneralReport, "generatedAt" | "author">) =>
+  `Gerado em ${r.generatedAt}${r.author ? ` por ${r.author}` : ""}`;
+
 /** Linhas abaixo do título (tela, PDF e planilha). */
 export function reportHeaderLines(r: GeneralReport): string[] {
+  if (r.headerLines) return r.headerLines;
   return [
     `Período: ${reportPeriod(r)} (${r.days} ${r.days === 1 ? "dia" : "dias"})`,
     `Comparado com: ${reportPeriod(r.previous)}`,
-    `Gerado em ${r.generatedAt}${r.author ? ` por ${r.author}` : ""}`,
+    generatedLine(r),
   ];
 }
 
@@ -101,6 +105,12 @@ export function reportToSheets(r: GeneralReport): XlsxSheet[] {
     for (const b of s.blocks) {
       if (b.kind === "p") rows.push({ cells: [b.text] });
       else if (b.kind === "list") rows.push(...b.items.map((i) => ({ cells: [`• ${i}`] })));
+      else if (b.kind === "bars")
+        rows.push(
+          { cells: [b.title], kind: "bold" },
+          ...b.items.map((i) => ({ cells: [i.label, i.value] })),
+          { cells: [] },
+        );
       else {
         tables.push(b.table);
         rows.push(...tableRows(b.table));

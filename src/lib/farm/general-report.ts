@@ -300,7 +300,9 @@ export type ReportTable = {
 export type ReportBlock =
   | { kind: "p"; text: string }
   | { kind: "list"; items: string[] }
-  | { kind: "table"; table: ReportTable };
+  | { kind: "table"; table: ReportTable }
+  /** Barras horizontais (ex.: quilos por ração); `text` é o que aparece ao lado da barra. */
+  | { kind: "bars"; title: string; items: { label: string; value: number; text: string }[] };
 export type ReportSection = { id: string; title: string; blocks: ReportBlock[] };
 export type Highlight = { label: string; value: string; detail: string };
 export type GeneralReport = {
@@ -317,6 +319,12 @@ export type GeneralReport = {
   sections: ReportSection[];
   /** false quando não há nenhum lançamento no período. */
   hasData: boolean;
+  /** Outros relatórios no mesmo formato (ex.: fábrica de ração) trocam estes textos. */
+  headerLines?: string[] | undefined;
+  headerLabel?: string | undefined;
+  signatures?: [string, string] | undefined;
+  /** Rodapé depois de "Gerado em…" (padrão: "Somente dados lançados no sistema"). */
+  footerNote?: string | undefined;
 };
 
 export type ReportOptions = {

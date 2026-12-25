@@ -34,11 +34,13 @@ import {
   type ReportBlock,
   type ReportTable,
 } from "./general-report";
-import { reportHeaderLines, reportPeriod } from "./general-report-export";
+import { generatedLine, reportHeaderLines, reportPeriod } from "./general-report-export";
 
 const P_SIZE = 11.5; // texto corrido
 const L_SIZE = 11; // listas e observações
 const T_SIZE = 10; // tabelas (menos colunas: letra maior)
+const BAR_ROW = 7.5; // altura de cada barra, em mm
+const SIGN_SPACE = 22; // linhas de assinatura, em mm
 
 /** Célula de total: vazio fica em branco (não "—"). */
 const footCell = (v: Cell, f: ColFormat) =>
@@ -123,12 +125,40 @@ export async function generalReportPdfDoc(r: GeneralReport): Promise<PdfDoc> {
    * Tabela curta vai inteira junto com o título; tabela longa precisa de ao menos 3 linhas.
    */
   const startOf = (b: ReportBlock) => {
+    if (b.kind === "bars") return 12 + b.items.length * BAR_ROW;
     if (b.kind !== "table") return lineHeight(doc, P_SIZE) * 2;
     const t = b.table;
     if (!t.rows.length) return 16;
     const whole = 8 + rowH * (1 + t.rows.length + (t.foot?.length ?? 0));
     return whole <= 95 ? whole : 8 + rowH * 4;
   };
+  /** Barras horizontais: nome, barra proporcional ao maior valor e o número escrito. */
+  const bars = (b: Extract<ReportBlock, { kind: "bars" }>) => {
+    ensure(startOf(b));
+    setFont(12, "bold");
+    doc.text(pdfText(b.title), PDF_MARGIN, y + 4);
+    y += 7.5;
+    const labelW = 30;
+    const textW = 42;
+    const barMax = CW - labelW - textW;
+    const max = Math.max(0, ...b.items.map((i) => i.value)) || 1;
+    for (const item of b.items) {
+      ensure(BAR_ROW);
+      setFont(10, "normal");
+      doc.text(pdfText(item.label), PDF_MARGIN, y + 4.6);
+      // Sem valor não há barra: só o texto ("sem anotação").
+      const w = item.value > 0 ? Math.max(2.5, (barMax * item.value) / max) : 0;
+      if (w) {
+        doc.setFillColor(...PDF_GREEN);
+        doc.roundedRect(PDF_MARGIN + labelW, y + 1, w, BAR_ROW - 2.5, 1, 1, "F");
+      }
+      setFont(10, w ? "bold" : "italic", w ? PDF_INK : PDF_SOFT);
+      doc.text(pdfText(item.text), PDF_MARGIN + labelW + w + (w ? 2.5 : 0), y + 4.8);
+      y += BAR_ROW;
+    }
+    y += 5;
+  };
+
   const table = (t: ReportTable) => {
     // Título junto com a tabela (nunca sozinho no pé da folha).
     ensure(startOf({ kind: "table", table: t }));
@@ -181,7 +211,27 @@ export async function generalReportPdfDoc(r: GeneralReport): Promise<PdfDoc> {
     y += 5;
   };
 
-  for (const s of r.sections) {
+  /** Altura aproximada de um bloco inteiro, em mm. */
+  const heightOf = (b: ReportBlock) => {
+    const linesOf = (text: string, size: number, indent = 0) => {
+      setFont(size, "normal");
+      return (doc.splitTextToSize(pdfText(text), CW - indent) as string[]).length;
+    };
+    if (b.kind === "p") return linesOf(b.text, P_SIZE) * lineHeight(doc, P_SIZE) + 2.2;
+    if (b.kind === "list")
+      return b.items.reduce((h, i) => h + linesOf(i, L_SIZE, 5) * lineHeight(doc, L_SIZE) + 1, 2);
+    if (b.kind === "bars") return startOf(b);
+    const t = b.table;
+    return t.rows.length ? 8 + rowH * (1 + t.rows.length + (t.foot?.length ?? 0)) + 12 : 20;
+  };
+
+  r.sections.forEach((s, index) => {
+    // O último assunto vai para a folha nova junto com as assinaturas (elas nunca ficam
+    // sozinhas numa folha em branco).
+    if (index === r.sections.length - 1) {
+      const whole = 12 + s.blocks.reduce((h, b) => h + heightOf(b), 0) + 3 + SIGN_SPACE;
+      if (y + whole > bottom && whole < bottom - PDF_TOP - 2) newPage();
+    }
     // Título da seção sempre junto com o começo do primeiro bloco.
     ensure(14 + (s.blocks[0] ? startOf(s.blocks[0]) : 0));
     setFont(15, "bold", PDF_GREEN);
@@ -204,24 +254,31 @@ export async function generalReportPdfDoc(r: GeneralReport): Promise<PdfDoc> {
           y += 1;
         }
         y += 2;
-      } else table(b.table);
+      } else if (b.kind === "bars") bars(b);
+      else table(b.table);
     }
     y += 3;
-  }
+  });
 
   // ---------------------------------------------------- assinaturas
-  signatures(doc, () => y, (v) => (y = v), ensure);
+  signatures(doc, () => y, (v) => (y = v), ensure, r.signatures);
 
   decoratePages(doc, {
     farmName: r.farmName,
-    header: `Relatório geral · ${reportPeriod(r)}`,
-    footer: `Gerado em ${r.generatedAt}${r.author ? ` por ${r.author}` : ""} · Somente dados lançados no sistema`,
+    header: `${r.headerLabel ?? "Relatório geral"} · ${reportPeriod(r)}`,
+    footer: `${generatedLine(r)} · ${r.footerNote ?? "Somente dados lançados no sistema"}`,
   });
   return doc;
 }
 
-function signatures(doc: PdfDoc, getY: () => number, setY: (y: number) => void, ensure: (h: number) => void) {
-  ensure(22);
+function signatures(
+  doc: PdfDoc,
+  getY: () => number,
+  setY: (y: number) => void,
+  ensure: (h: number) => void,
+  [left, right]: [string, string] = ["Responsável pela granja", "Médico-veterinário responsável"],
+) {
+  ensure(SIGN_SPACE);
   const y = getY() + 12;
   const W = pageWidth(doc);
   const w = (W - 2 * PDF_MARGIN - 16) / 2;
@@ -232,7 +289,7 @@ function signatures(doc: PdfDoc, getY: () => number, setY: (y: number) => void, 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.setTextColor(...PDF_SOFT);
-  doc.text("Responsável pela granja", PDF_MARGIN + w / 2, y + 5, { align: "center" });
-  doc.text(pdfText("Médico-veterinário responsável"), W - PDF_MARGIN - w / 2, y + 5, { align: "center" });
+  doc.text(pdfText(left), PDF_MARGIN + w / 2, y + 5, { align: "center" });
+  doc.text(pdfText(right), W - PDF_MARGIN - w / 2, y + 5, { align: "center" });
   setY(y + 10);
 }

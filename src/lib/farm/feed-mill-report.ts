@@ -1,0 +1,290 @@
+/**
+ * Relatório do milho da fábrica de ração (texto, gráfico e tabelas), no mesmo formato do
+ * relatório geral, para a mesma tela e o mesmo PDF. Só entra o que foi lançado; o gasto é uma
+ * estimativa (quilos ÷ 60 × preço da saca).
+ */
+import { addDays, daysBetween } from "./gestation";
+import { cornCost, FEEDS, millTotals, SACA_KG, weeksBetween, type MillDay } from "./feed-mill";
+import {
+  brDate,
+  fmtMoney,
+  joinPt,
+  type GeneralReport,
+  type Highlight,
+  type ReportBlock,
+  type ReportSection,
+  type ReportTable,
+} from "./general-report";
+import { generatedLine } from "./general-report-export";
+
+/** Preço usado nas contas: o que a granja informou ou o indicador do dia. */
+export type MillPrice = { value: number; date: string; source: "granja" | "cepea" };
+
+export type MillReportInput = {
+  days: Map<string, MillDay>;
+  from: string;
+  to: string;
+  today: string;
+  price: MillPrice | null;
+  farmName: string;
+  author: string;
+  generatedAt: string;
+  /** Lançamentos que ainda estão só neste aparelho (entram na conta). */
+  waiting: number;
+};
+
+const NUMBER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+const num = (n: number) => NUMBER.format(n);
+const sacas = (kg: number) => num(kg / SACA_KG);
+const sacasText = (kg: number) => `${sacas(kg)} ${sacas(kg) === "1" ? "saca" : "sacas"}`;
+const plural = (n: number, one: string, many: string) => `${num(n)} ${n === 1 ? one : many}`;
+const brShort = (iso: string) => brDate(iso).slice(0, 5);
+const weekday = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`)
+    .toLocaleDateString("pt-BR", { weekday: "short", timeZone: "UTC" })
+    .replace(".", "");
+const right = (n: number) => Array<"right">(n).fill("right");
+
+export const millReportFileName = (from: string, to: string) =>
+  `milho-fabrica-de-racao-${from}-a-${to}.pdf`;
+
+export function buildMillReport(r: MillReportInput): GeneralReport {
+  const { days, from, to, price } = r;
+  const length = daysBetween(from, to) + 1;
+  const previous = { from: addDays(from, -length), to: addDays(from, -1) };
+
+  const inRange = [...days.values()]
+    .filter((d) => d.date >= from && d.date <= to)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const withCorn = inRange.filter((d) => d.total > 0);
+  const observed = inRange.filter((d) => d.obs);
+  const totals = millTotals(days, from, to);
+  const total = totals.total;
+  const cost = (kg: number) => (price ? fmtMoney(cornCost(kg, price.value)) : "—");
+  const share = (kg: number) => (total ? (kg / total) * 100 : 0);
+  // Colunas de gasto só quando há preço.
+  const costColumn = <T>(v: T): T[] => (price ? [v] : []);
+  const byFeed = FEEDS.map((f) => ({ ...f, kg: totals.kg[f.key] ?? 0 }))
+    .filter((f) => f.kg > 0)
+    .sort((a, b) => b.kg - a.kg);
+
+  const highlights: Highlight[] = total
+    ? [
+        { label: "Milho usado", value: `${num(total)} kg`, detail: `${sacasText(total)} de 60 kg` },
+        {
+          label: "Gasto estimado",
+          value: cost(total),
+          detail: price ? `saca a ${fmtMoney(price.value)}` : "preço não carregou",
+        },
+        {
+          label: "Dias anotados",
+          value: num(withCorn.length),
+          detail: `de ${plural(length, "dia", "dias")} do período`,
+        },
+        {
+          label: "Média por dia",
+          value: `${num(total / withCorn.length)} kg`,
+          detail: "nos dias anotados",
+        },
+      ]
+    : [];
+
+  const summary: ReportBlock[] = [];
+  const when = from === to ? `Em ${brDate(from)}` : `De ${brDate(from)} a ${brDate(to)}`;
+  if (!total) {
+    summary.push({ kind: "p", text: `${when}, nenhum milho foi anotado na fábrica de ração.` });
+  } else {
+    const gasto = price
+      ? ` O gasto estimado é de ${fmtMoney(cornCost(total, price.value))}, com a saca a ${fmtMoney(price.value)} (${
+          price.source === "granja"
+            ? `preço que a granja informou em ${brDate(price.date)}`
+            : `indicador CEPEA/ESALQ de ${brDate(price.date)}`
+        }).`
+      : " O gasto não foi calculado porque o preço do milho não carregou.";
+    summary.push({
+      kind: "p",
+      text: `${when}, a fábrica de ração usou ${num(total)} kg de milho (${sacasText(total)} de 60 kg), anotados em ${plural(withCorn.length, "dia", "dias")}.${gasto}`,
+    });
+    const top = byFeed[0]!;
+    const peak = withCorn.reduce((a, b) => (b.total > a.total ? b : a));
+    summary.push({
+      kind: "p",
+      text:
+        `Onde foi mais milho: ${top.label}, com ${num(top.kg)} kg (${Math.round(share(top.kg))}% do total).` +
+        (withCorn.length > 1
+          ? ` O dia de maior uso foi ${brDate(peak.date)}, com ${num(peak.total)} kg.`
+          : ""),
+    });
+    // Comparação só quando há anotação no período anterior de mesmo tamanho.
+    const before = [...days.values()].filter(
+      (d) => d.total > 0 && d.date >= previous.from && d.date <= previous.to,
+    );
+    if (before.length) {
+      const kg = millTotals(days, previous.from, previous.to).total;
+      const label = length === 1 ? "No dia anterior" : `Nos ${length} dias anteriores`;
+      const range =
+        length === 1 ? brDate(previous.from) : `${brDate(previous.from)} a ${brDate(previous.to)}`;
+      summary.push({
+        kind: "p",
+        text: `${label} (${range}) foram anotados ${num(kg)} kg em ${plural(before.length, "dia", "dias")}.`,
+      });
+    }
+  }
+  if (r.waiting)
+    summary.push({
+      kind: "p",
+      text: `Atenção: a conta inclui ${plural(r.waiting, "lançamento feito", "lançamentos feitos")} sem internet, que ainda ${r.waiting === 1 ? "não foi enviado" : "não foram enviados"}.`,
+    });
+
+  const sections: ReportSection[] = [{ id: "resumo", title: "Resumo", blocks: summary }];
+
+  if (total) {
+    const unused = FEEDS.filter((f) => !totals.kg[f.key]).map((f) => f.label);
+    const feedTable: ReportTable = {
+      title: "Quanto cada ração levou",
+      header: ["Ração", "Quilos", "Sacas", "Do total", ...costColumn("Gasto estimado")],
+      format: ["text", "text", "text", "pct", ...costColumn("text" as const)],
+      align: ["left", ...right(price ? 4 : 3)],
+      rows: byFeed.map((f) => [
+        f.label,
+        num(f.kg),
+        sacas(f.kg),
+        share(f.kg),
+        ...costColumn(cost(f.kg)),
+      ]),
+      foot: [["Total", num(total), sacas(total), 100, ...costColumn(cost(total))]],
+      note: unused.length ? `Sem milho anotado no período: ${joinPt(unused)}.` : undefined,
+      empty: "Nenhum milho anotado no período.",
+    };
+    sections.push({
+      id: "racao",
+      title: "Milho por ração",
+      blocks: [
+        {
+          kind: "bars",
+          title: "Quilos por ração",
+          items: byFeed.map((f) => ({
+            label: f.label,
+            value: f.kg,
+            text: `${num(f.kg)} kg · ${Math.round(share(f.kg))}%`,
+          })),
+        },
+        { kind: "table", table: feedTable },
+      ],
+    });
+
+    const weeks = weeksBetween(from, to).map((w) => {
+      const kg = millTotals(days, w.from, w.to).total;
+      const n = withCorn.filter((d) => d.date >= w.from && d.date <= w.to).length;
+      const label = w.from === w.to ? brShort(w.from) : `${brShort(w.from)} a ${brShort(w.to)}`;
+      return { kg, n, label };
+    });
+    // Com uma semana só, a tabela repetiria o total.
+    if (weeks.length > 1) {
+      const blocks: ReportBlock[] = [];
+      if (weeks.filter((w) => w.n).length > 1 && weeks.length <= 14)
+        blocks.push({
+          kind: "bars",
+          title: "Quilos por semana",
+          items: weeks.map((w) => ({
+            label: w.label,
+            value: w.kg,
+            text: w.n ? `${num(w.kg)} kg` : "sem anotação",
+          })),
+        });
+      blocks.push({
+        kind: "table",
+        table: {
+          title: "Semana a semana (segunda a domingo)",
+          header: ["Semana", "Dias anotados", "Quilos", "Sacas", ...costColumn("Gasto estimado")],
+          format: ["text", "int", "text", "text", ...costColumn("text" as const)],
+          align: ["left", ...right(price ? 4 : 3)],
+          rows: weeks.map((w) => [
+            w.label,
+            w.n,
+            w.n ? num(w.kg) : null,
+            w.n ? sacas(w.kg) : null,
+            ...costColumn(w.n ? cost(w.kg) : null),
+          ]),
+          foot: [["Total", withCorn.length, num(total), sacas(total), ...costColumn(cost(total))]],
+          empty: "Nenhum milho anotado no período.",
+        },
+      });
+      sections.push({ id: "semanas", title: "Semana a semana", blocks });
+    }
+
+    // Folha como a do papel, só com as rações que foram usadas.
+    const columns = FEEDS.filter((f) => totals.kg[f.key]);
+    sections.push({
+      id: "dias",
+      title: "Folha dia a dia",
+      blocks: [
+        {
+          kind: "table",
+          table: {
+            title: "Quilos de milho por dia",
+            header: ["Dia", ...columns.map((f) => f.short), "Total"],
+            format: Array<"text">(columns.length + 2).fill("text"),
+            align: ["left", ...right(columns.length + 1)],
+            rows: withCorn.map((d) => [
+              `${brShort(d.date)} ${weekday(d.date)}`,
+              ...columns.map((f) => (d.kg[f.key] ? num(d.kg[f.key]!) : null)),
+              num(d.total),
+            ]),
+            foot: [["Total", ...columns.map((f) => num(totals.kg[f.key]!)), num(total)]],
+            note: "Dias sem anotação não aparecem.",
+            empty: "Nenhum milho anotado no período.",
+          },
+        },
+      ],
+    });
+  }
+
+  if (observed.length)
+    sections.push({
+      id: "observacoes",
+      title: "Observações",
+      blocks: [{ kind: "list", items: observed.map((d) => `${brDate(d.date)}: ${d.obs}`) }],
+    });
+
+  if (total && price)
+    sections.push({
+      id: "preco",
+      title: "Sobre o preço e o cálculo",
+      blocks: [
+        {
+          kind: "p",
+          text: "Gasto estimado = quilos ÷ 60 × preço da saca de 60 kg. O mesmo preço vale para o período todo, até nos dias mais antigos, por isso não é o valor das notas de compra.",
+        },
+        {
+          kind: "p",
+          text:
+            price.source === "granja"
+              ? `Preço usado: ${fmtMoney(price.value)} a saca, informado pela granja em ${brDate(price.date)}.`
+              : `Preço usado: ${fmtMoney(price.value)} a saca, indicador do milho CEPEA/ESALQ (Campinas) de ${brDate(price.date)}. Fonte: CEPEA/ESALQ-USP, cepea.org.br (licença CC BY-NC 4.0).`,
+        },
+      ],
+    });
+
+  return {
+    title: "Milho da fábrica de ração",
+    farmName: r.farmName,
+    from,
+    to,
+    days: length,
+    previous,
+    today: r.today,
+    generatedAt: r.generatedAt,
+    author: r.author,
+    highlights,
+    sections,
+    hasData: total > 0 || observed.length > 0,
+    headerLines: [
+      `Período: ${brDate(from)} a ${brDate(to)} (${plural(length, "dia", "dias")})`,
+      generatedLine({ generatedAt: r.generatedAt, author: r.author }),
+    ],
+    headerLabel: "Milho da fábrica de ração",
+    signatures: ["Responsável pela fábrica de ração", "Responsável pela granja"],
+    footerNote: "Quilos lançados no sistema; gasto estimado",
+  };
+}

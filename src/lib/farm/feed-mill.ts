@@ -154,9 +154,8 @@ export function shiftMonth(month: string, delta: number) {
   return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7);
 }
 
-/** Semanas do mês (segunda a domingo), cortadas nas bordas: a soma delas é o mês. */
-export function monthWeeks(month: string) {
-  const { from, to } = monthRange(month);
+/** Semanas (segunda a domingo) entre duas datas, cortadas nas bordas: a soma delas é o total. */
+export function weeksBetween(from: string, to: string) {
   const weeks: { from: string; to: string }[] = [];
   for (let day = from; day <= to;) {
     const end = weekRange(day).to;
@@ -164,6 +163,11 @@ export function monthWeeks(month: string) {
     day = addDays(end, 1);
   }
   return weeks;
+}
+
+export function monthWeeks(month: string) {
+  const { from, to } = monthRange(month);
+  return weeksBetween(from, to);
 }
 
 export const cornCost = (kg: number, pricePerSaca: number) => (kg / SACA_KG) * pricePerSaca;
