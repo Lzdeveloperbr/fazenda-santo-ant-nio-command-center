@@ -252,6 +252,15 @@ const names = (p: Proto) => new Set([p.name, p.product].filter((x): x is string 
 const SOW_KINDS = ["vacina", "vermifugacao"];
 const LITTER_KINDS = ["vacina", "ferro", "medicacao"];
 
+/** Protocolos que viram lembrete neste calendário (os demais, como entrada de lote, só na agenda). */
+export const coveredByCalendar = (p: { target: string; kind: string; anchor: string }) =>
+  (p.target === "matriz" &&
+    SOW_KINDS.includes(p.kind) &&
+    (p.anchor === "parto" || p.anchor === "cobertura")) ||
+  (p.target === "leitegada" &&
+    LITTER_KINDS.includes(p.kind) &&
+    (p.anchor === "parto" || p.anchor === "nascimento"));
+
 export function autoSchedule(
   cycles: Cycle[],
   litters: Lit[],
@@ -263,18 +272,8 @@ export function autoSchedule(
 ): AutoItem[] {
   const gest = opts.gestationDays ?? 114;
   const valid = (opts.protocols ?? []).filter((p) => p.active && p.validated_at);
-  const sowProtos = valid.filter(
-    (p) =>
-      p.target === "matriz" &&
-      SOW_KINDS.includes(p.kind) &&
-      (p.anchor === "parto" || p.anchor === "cobertura"),
-  );
-  const litterProtos = valid.filter(
-    (p) =>
-      p.target === "leitegada" &&
-      LITTER_KINDS.includes(p.kind) &&
-      (p.anchor === "parto" || p.anchor === "nascimento"),
-  );
+  const sowProtos = valid.filter((p) => p.target === "matriz" && coveredByCalendar(p));
+  const litterProtos = valid.filter((p) => p.target === "leitegada" && coveredByCalendar(p));
   // Vacinas do mesmo produto viram um esquema (1ª dose, 2ª dose…) em vez de lembretes soltos.
   const sowSeries = vaccineSeries(sowProtos, "matriz", gest);
   const litterSeries = vaccineSeries(litterProtos, "leitegada", gest);

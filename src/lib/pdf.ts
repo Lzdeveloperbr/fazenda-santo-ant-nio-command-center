@@ -7,7 +7,7 @@ import type { jsPDF } from "jspdf";
 import type { CellHook, RowInput, UserOptions } from "jspdf-autotable";
 import { download, type Cell } from "@/lib/export";
 
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
 /** Verde da marca (o mesmo tom do app). */
 export const PDF_GREEN: RGB = [27, 77, 52];
 /** Verde bem claro para destaques e totais. */

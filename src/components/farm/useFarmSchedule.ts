@@ -22,9 +22,9 @@ import {
 } from "@/components/farm/usePendingHealth";
 import { useCycleSelect, useSowSelect } from "@/components/farm/usePendingCycles";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
-import { autoSchedule, isMaternityPen } from "@/lib/farm/auto-schedule";
+import { autoSchedule, CARRY_DAYS, carryOver, isMaternityPen } from "@/lib/farm/auto-schedule";
 import { suisengSchedule } from "@/lib/farm/suiseng";
-import { dueDoses } from "@/lib/farm/vaccine-doses";
+import { dueDoses, withDueDoses } from "@/lib/farm/vaccine-doses";
 import { doseRecordsQuery, recentDoseRecords } from "@/lib/farm/vaccine-doses-data";
 import { loadFailed } from "@/lib/load-state";
 
@@ -111,6 +111,15 @@ export function useFarmSchedule() {
     return { base, doses };
   };
 
+  /**
+   * Calendário como a tela inicial mostra: doses pendentes juntas e o que ficou sem fazer
+   * passado para hoje (desmame: para a próxima quinta), até `ahead` dias à frente.
+   */
+  const calendar = (ahead: number) => {
+    const { base, doses } = build(ahead, CARRY_DAYS);
+    return carryOver(doses ? withDueDoses(base, doses, today, ahead, CARRY_DAYS) : base, today);
+  };
+
   return {
     today,
     gest,
@@ -121,6 +130,7 @@ export function useFarmSchedule() {
     piglets,
     doseRecs,
     build,
+    calendar,
     /** Todas as leituras do calendário, para o aviso com "Tentar de novo". */
     queries,
     /** Alguma leitura falhou e não há cópia no aparelho: lembretes ficariam incompletos. */

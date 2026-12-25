@@ -55,6 +55,7 @@ import {
   Skull,
   Package,
   CalendarDays,
+  CalendarRange,
   FileBarChart,
   Sparkles,
   Route as RouteIcon,
@@ -151,6 +152,7 @@ const MENU_KEYWORDS: Record<string, string> = {
   "/financeiro": "dinheiro conta pagar receber caixa custo despesa receita",
   "/tarefas": "tarefa manejo rotina",
   "/agenda": "calendario lembrete tarefa protocolo",
+  "/programacao": "programacao semana imprimir pdf whatsapp fazer hoje amanha galpao lista",
   "/ambiencia": "clima temperatura cortina maternidade ventilacao chuva poloni",
   "/relatorios": "relatorio indicadores exportar excel planilha",
   "/relatorio-geral":
@@ -213,6 +215,13 @@ const NAV = [
     label: "Agenda da granja",
     short: "Agenda",
     icon: CalendarDays,
+    group: "Dia a dia",
+  },
+  {
+    to: "/programacao",
+    label: "Programação da semana",
+    short: "Semana",
+    icon: CalendarRange,
     group: "Dia a dia",
   },
   {

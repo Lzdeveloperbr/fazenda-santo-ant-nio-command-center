@@ -32,12 +32,11 @@ import { BulkIron } from "@/components/farm/BulkIron";
 import { groupByTitle } from "@/lib/farm/schedule-blocks";
 import {
   CARRY_DAYS,
-  carryOver,
   type AutoAction,
   type AutoItem,
   type DoseMark,
 } from "@/lib/farm/auto-schedule";
-import { isVaccineItem, withDoseNote, withDueDoses } from "@/lib/farm/vaccine-doses";
+import { isVaccineItem, withDoseNote } from "@/lib/farm/vaccine-doses";
 
 /** "era para 21/12": o que ficou sem fazer e passou para hoje (desmame: para a quinta). */
 const wasFor = (i: AutoItem) => `era para ${fmtDate(i.carriedFrom!).slice(0, 5)}`;
@@ -168,9 +167,9 @@ export function AutoSchedule({
   const [showNext, setShowNext] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
-  const { base, doses } = schedule.build(14, CARRY_DAYS);
   // O que ficou sem fazer passa para hoje (desmame: para a próxima quinta), até ser registrado.
-  const items = carryOver(doses ? withDueDoses(base, doses, today, 14, CARRY_DAYS) : base, today)
+  const items = schedule
+    .calendar(14)
     // Vacina de porca abre o mapa de vacinas, mas também aparece na gestação.
     .filter((i) => !only || i.href === only || (only === "/gestacao" && i.href === "/vacinas"))
     .filter((i) => !home || i.shortcut?.fluxo !== "desmame");

@@ -186,6 +186,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "programacao",
+    area: "Começo",
+    title: "Programação da semana (imprimir ou mandar no grupo)",
+    link: "/programacao",
+    steps: [
+      "Menu › Programação da semana (ou o quadro na tela inicial). Escolha “Próximos 7 dias” ou “Semana que vem”.",
+      "Cada dia mostra o que fazer e quais porcas ou leitegadas: partos previstos, desmames de quinta, ferro, vacinas, cio, diagnóstico e tarefas.",
+      "“Baixar PDF” gera a folha com um quadradinho para marcar cada uma; “Enviar PDF no WhatsApp” manda a folha e “Enviar como mensagem” manda a lista escrita.",
+      "Marcar no papel não registra no app: depois de fazer, registre na tela (tocar no item abre a tela certa).",
+    ],
+  },
+  {
     id: "manual",
     area: "Dia a dia",
     title: "Manual da granja (cio, sêmen, inseminação, parto, doenças, lucro)",

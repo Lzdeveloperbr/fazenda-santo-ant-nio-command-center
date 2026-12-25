@@ -26,6 +26,7 @@ import {
   ArrowRight,
   Baby,
   CalendarClock,
+  CalendarRange,
   ChevronDown,
   ClipboardList,
   HeartHandshake,
@@ -378,6 +379,20 @@ function Dashboard() {
       <AutoSchedule home />
 
       <TodayCard />
+
+      <Link
+        to="/programacao"
+        className="panel flex min-h-16 items-center gap-3 p-4 transition-colors hover:bg-muted/40 sm:p-5"
+      >
+        <CalendarRange className="h-6 w-6 shrink-0 text-primary" strokeWidth={1.8} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold">Programação da semana</span>
+          <span className="block text-xs text-muted-foreground">
+            O que fazer em cada dia, para imprimir ou mandar no WhatsApp.
+          </span>
+        </span>
+        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </Link>
 
       <section aria-label="Pontos de atenção" className="panel p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
