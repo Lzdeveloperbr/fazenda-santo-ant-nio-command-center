@@ -24,6 +24,7 @@ import { DEFAULT_WEANING_AGE, nextWeekday, weaningList } from "./weaning-day";
 import { cashDate } from "./finance";
 import { comparisonPeriods } from "./zootech";
 import { CLINICAL_INDICATORS, MONITORING_TYPES } from "./manual-sanitario";
+import { MILL_RECORD } from "./feed-mill";
 
 // ---------------------------------------------------------------- registros de entrada
 
@@ -1413,8 +1414,9 @@ export function buildGeneralReport(d: ReportInput, o: ReportOptions): GeneralRep
     const health = d.healthEvents
       .filter((h) => inR(h.event_date))
       .sort((a, b) => a.event_date.localeCompare(b.event_date));
+    // O milho da fábrica de ração usa a mesma tabela, mas não é monitoramento sanitário.
     const mon = d.monitoring
-      .filter((m) => inR(m.monitoring_date))
+      .filter((m) => inR(m.monitoring_date) && m.indicator !== MILL_RECORD.indicator)
       .sort((a, b) => a.monitoring_date.localeCompare(b.monitoring_date));
     const visits = d.visits
       .filter((v) => inR(v.visit_date))

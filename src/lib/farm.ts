@@ -10,6 +10,7 @@ import {
   weaningGapNote,
   type GeneralDeath,
 } from "@/lib/farm/mortality";
+import { MILL_RECORD, type MillRow } from "@/lib/farm/feed-mill";
 export { isCountedLitter, livePiglets } from "@/lib/farm/litter-status";
 
 export type Sow = Database["public"]["Tables"]["sows"]["Row"];
@@ -369,6 +370,21 @@ export const recentFeedMovementsQuery = queryOptions({
     if (error) throw error;
     return data ?? [];
   },
+});
+
+/** Milho da fábrica de ração: todos os lançamentos (a chave começa por monitoring_records). */
+export const feedMillQuery = queryOptions({
+  queryKey: ["monitoring_records", "fabrica_racao"],
+  queryFn: () =>
+    readAll<MillRow>((a, b) =>
+      supabase
+        .from("monitoring_records")
+        .select("id, monitoring_date, notes, created_at")
+        .eq("indicator", MILL_RECORD.indicator)
+        .order("monitoring_date")
+        .order("id")
+        .range(a, b),
+    ),
 });
 
 /** Lotes inteiros (telas de lotes e de desempenho). */

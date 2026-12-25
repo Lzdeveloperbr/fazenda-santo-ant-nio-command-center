@@ -15,6 +15,7 @@ import {
 } from "./general-report";
 
 import { W, sampleInput as data, sampleOptions as opts } from "./general-report.fixture";
+import { millRecord } from "./feed-mill";
 
 const section = (r: GeneralReport, id: string) => r.sections.find((s) => s.id === id)!;
 const table = (r: GeneralReport, id: string, title: string): ReportTable => {
@@ -155,6 +156,15 @@ describe("relatório geral do período", () => {
     ]);
     // Sem visitas no período: a tabela não aparece.
     expect(() => table(r, "sanidade", "Visitas")).toThrow();
+  });
+
+  it("o milho da fábrica de ração (mesma tabela) não entra nos monitoramentos", () => {
+    const mill = { ...millRecord({ date: "2026-12-11", at: "x", kg: { gado: 10 } }), id: "mill" };
+    const withMill = buildGeneralReport(
+      { ...data, monitoring: [...data.monitoring, { ...mill, animals_observed: 0, animals_affected: 0, deaths: 0 }] },
+      opts,
+    );
+    expect(rows(table(withMill, "sanidade", "Monitoramentos"))).toHaveLength(1);
   });
 
   it("prescrições do veterinário e carência em andamento hoje", () => {

@@ -15,6 +15,7 @@ import { friendlyError, isMissingSchema } from "@/lib/errors";
 import { LoadProblem } from "@/components/farm/LoadProblem";
 import { loadFailed } from "@/lib/load-state";
 import { readAll } from "@/lib/pages";
+import { MILL_RECORD } from "@/lib/farm/feed-mill";
 import { doseNotes, NextDoseFields, useDosePlanner } from "@/components/farm/NextDose";
 import { latestApplications, readDoseNote, type DoseRecord } from "@/lib/farm/vaccine-doses";
 
@@ -50,7 +51,7 @@ const eventsQuery = { queryKey: ["health_events"], queryFn: () => readAll((a, b)
 const samplesQuery = { queryKey: ["health_samples"], queryFn: () => readAll((a, b) => db.from("health_samples").select("*,health_events(event_date,sector,sign_group)").order("sample_date",{ascending:false}).order("id").range(a, b), 5000) };
 const vaccinesQuery = { queryKey: ["vaccination_records"], queryFn: () => readAll((a, b) => db.from("vaccination_records").select("*,farm_pens(code)").order("vaccination_date",{ascending:false}).order("id").range(a, b), 5000) };
 const medicationsQuery = { queryKey: ["medication_records"], queryFn: () => readAll((a, b) => db.from("medication_records").select("*,health_events(event_date,sector)").order("administration_start",{ascending:false}).order("id").range(a, b), 5000) };
-const monitoringQuery = { queryKey: ["monitoring_records"], queryFn: async () => { const {data,error}=await db.from("monitoring_records").select("*,farm_pens(code)").order("monitoring_date",{ascending:false}).limit(LIMIT.monitoring); if(error)throw error; return data??[]; } };
+const monitoringQuery = { queryKey: ["monitoring_records"], queryFn: async () => { const {data,error}=await db.from("monitoring_records").select("*,farm_pens(code)").neq("indicator",MILL_RECORD.indicator).order("monitoring_date",{ascending:false}).limit(LIMIT.monitoring); if(error)throw error; return data??[]; } };
 const checksQuery = { queryKey: ["biosecurity_checks"], queryFn: async () => { const {data,error}=await db.from("biosecurity_checks").select("*").order("check_date",{ascending:false}).limit(LIMIT.checks); if(error)throw error; return data??[]; } };
 const visitsQuery = { queryKey: ["farm_visit_reports"], queryFn: async () => { const {data,error}=await db.from("farm_visit_reports").select("*").order("visit_date",{ascending:false}).limit(LIMIT.visits); if(error)throw error; return data??[]; } };
 

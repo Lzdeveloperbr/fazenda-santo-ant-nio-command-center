@@ -223,6 +223,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "fabrica-racao",
+    area: "Dia a dia",
+    title: "Anotar o milho da fábrica de ração",
+    link: "/fabrica-racao",
+    steps: [
+      "Menu › Fábrica de ração. Toque em “Lançar o milho”, escolha o dia e escreva os quilos de milho de cada ração.",
+      "Para passar a folha do papel, use “Salvar e ir para o dia” para ir direto ao próximo.",
+      "Para corrigir, toque no dia na folha, mude o número e salve. Para zerar, apague o número e salve.",
+      "O preço do milho é o indicador CEPEA/ESALQ do dia, atualizado sozinho. Se a granja paga outro preço, toque em “Usar o nosso preço”.",
+      "O gasto da semana e do mês é uma estimativa: quilos ÷ 60 × preço da saca.",
+    ],
+  },
+  {
     id: "relatorios",
     area: "Gestão",
     title: "Relatórios e exportação",

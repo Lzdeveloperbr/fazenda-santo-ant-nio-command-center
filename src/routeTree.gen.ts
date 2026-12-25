@@ -27,6 +27,7 @@ import { Route as AuthenticatedDesempenhoRouteImport } from './routes/_authentic
 import { Route as AuthenticatedDesmameRouteImport } from './routes/_authenticated/desmame'
 import { Route as AuthenticatedEstoqueRouteImport } from './routes/_authenticated/estoque'
 import { Route as AuthenticatedEtiquetasRouteImport } from './routes/_authenticated/etiquetas'
+import { Route as AuthenticatedFabricaRacaoRouteImport } from './routes/_authenticated/fabrica-racao'
 import { Route as AuthenticatedFarmaciaAiRouteImport } from './routes/_authenticated/farmacia-ai'
 import { Route as AuthenticatedFarmaciaTabelaRouteImport } from './routes/_authenticated/farmacia-tabela'
 import { Route as AuthenticatedFinanceiroRouteImport } from './routes/_authenticated/financeiro'
@@ -150,6 +151,12 @@ const AuthenticatedEtiquetasRoute = AuthenticatedEtiquetasRouteImport.update({
   path: '/etiquetas',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedFabricaRacaoRoute =
+  AuthenticatedFabricaRacaoRouteImport.update({
+    id: '/fabrica-racao',
+    path: '/fabrica-racao',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedFarmaciaAiRoute = AuthenticatedFarmaciaAiRouteImport.update({
   id: '/farmacia-ai',
   path: '/farmacia-ai',
@@ -319,6 +326,7 @@ export interface FileRoutesByFullPath {
   '/desmame': typeof AuthenticatedDesmameRoute
   '/estoque': typeof AuthenticatedEstoqueRoute
   '/etiquetas': typeof AuthenticatedEtiquetasRoute
+  '/fabrica-racao': typeof AuthenticatedFabricaRacaoRoute
   '/farmacia-ai': typeof AuthenticatedFarmaciaAiRoute
   '/farmacia-tabela': typeof AuthenticatedFarmaciaTabelaRoute
   '/financeiro': typeof AuthenticatedFinanceiroRoute
@@ -366,6 +374,7 @@ export interface FileRoutesByTo {
   '/desmame': typeof AuthenticatedDesmameRoute
   '/estoque': typeof AuthenticatedEstoqueRoute
   '/etiquetas': typeof AuthenticatedEtiquetasRoute
+  '/fabrica-racao': typeof AuthenticatedFabricaRacaoRoute
   '/farmacia-ai': typeof AuthenticatedFarmaciaAiRoute
   '/farmacia-tabela': typeof AuthenticatedFarmaciaTabelaRoute
   '/financeiro': typeof AuthenticatedFinanceiroRoute
@@ -415,6 +424,7 @@ export interface FileRoutesById {
   '/_authenticated/desmame': typeof AuthenticatedDesmameRoute
   '/_authenticated/estoque': typeof AuthenticatedEstoqueRoute
   '/_authenticated/etiquetas': typeof AuthenticatedEtiquetasRoute
+  '/_authenticated/fabrica-racao': typeof AuthenticatedFabricaRacaoRoute
   '/_authenticated/farmacia-ai': typeof AuthenticatedFarmaciaAiRoute
   '/_authenticated/farmacia-tabela': typeof AuthenticatedFarmaciaTabelaRoute
   '/_authenticated/financeiro': typeof AuthenticatedFinanceiroRoute
@@ -464,6 +474,7 @@ export interface FileRouteTypes {
     | '/desmame'
     | '/estoque'
     | '/etiquetas'
+    | '/fabrica-racao'
     | '/farmacia-ai'
     | '/farmacia-tabela'
     | '/financeiro'
@@ -511,6 +522,7 @@ export interface FileRouteTypes {
     | '/desmame'
     | '/estoque'
     | '/etiquetas'
+    | '/fabrica-racao'
     | '/farmacia-ai'
     | '/farmacia-tabela'
     | '/financeiro'
@@ -559,6 +571,7 @@ export interface FileRouteTypes {
     | '/_authenticated/desmame'
     | '/_authenticated/estoque'
     | '/_authenticated/etiquetas'
+    | '/_authenticated/fabrica-racao'
     | '/_authenticated/farmacia-ai'
     | '/_authenticated/farmacia-tabela'
     | '/_authenticated/financeiro'
@@ -721,6 +734,13 @@ declare module '@tanstack/react-router' {
       path: '/etiquetas'
       fullPath: '/etiquetas'
       preLoaderRoute: typeof AuthenticatedEtiquetasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/fabrica-racao': {
+      id: '/_authenticated/fabrica-racao'
+      path: '/fabrica-racao'
+      fullPath: '/fabrica-racao'
+      preLoaderRoute: typeof AuthenticatedFabricaRacaoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/farmacia-ai': {
@@ -951,6 +971,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDesmameRoute: typeof AuthenticatedDesmameRoute
   AuthenticatedEstoqueRoute: typeof AuthenticatedEstoqueRoute
   AuthenticatedEtiquetasRoute: typeof AuthenticatedEtiquetasRoute
+  AuthenticatedFabricaRacaoRoute: typeof AuthenticatedFabricaRacaoRoute
   AuthenticatedFarmaciaAiRoute: typeof AuthenticatedFarmaciaAiRoute
   AuthenticatedFarmaciaTabelaRoute: typeof AuthenticatedFarmaciaTabelaRoute
   AuthenticatedFinanceiroRoute: typeof AuthenticatedFinanceiroRoute
@@ -996,6 +1017,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDesmameRoute: AuthenticatedDesmameRoute,
   AuthenticatedEstoqueRoute: AuthenticatedEstoqueRoute,
   AuthenticatedEtiquetasRoute: AuthenticatedEtiquetasRoute,
+  AuthenticatedFabricaRacaoRoute: AuthenticatedFabricaRacaoRoute,
   AuthenticatedFarmaciaAiRoute: AuthenticatedFarmaciaAiRoute,
   AuthenticatedFarmaciaTabelaRoute: AuthenticatedFarmaciaTabelaRoute,
   AuthenticatedFinanceiroRoute: AuthenticatedFinanceiroRoute,

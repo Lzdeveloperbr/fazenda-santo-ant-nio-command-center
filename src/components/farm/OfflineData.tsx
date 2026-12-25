@@ -45,7 +45,9 @@ import {
   productionBatchesQuery,
   shiftHandoversQuery,
   feedPlansQuery,
+  feedMillQuery,
 } from "@/lib/farm";
+import { cornPriceQuery } from "@/lib/farm/corn-price-query";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { restoreCache, saveCache } from "@/lib/offline/persist";
 import { isNetworkError } from "@/lib/errors";
@@ -99,6 +101,8 @@ async function warmData(qc: QueryClient): Promise<boolean> {
     penDiaryQuery,
     recentFeedMovementsQuery,
     feedPlansQuery,
+    feedMillQuery,
+    cornPriceQuery,
     // "O que fazer hoje" e a agenda, mesmo sem ter aberto antes.
     vaccineScheduleQuery,
     medicationScheduleQuery,

@@ -29,6 +29,7 @@ import {
   Layers3,
   HeartPulse,
   Wheat,
+  Factory,
   TrendingUp,
   Fence,
   Ear,
@@ -145,6 +146,7 @@ const MENU_KEYWORDS: Record<string, string> = {
   "/farmacia-tabela":
     "remedio remedios medicamento dose ml bula carencia antibiotico tabela farmacia",
   "/estoque": "racao trato alimentacao",
+  "/fabrica-racao": "fabrica de racao milho preco saca folha gasto fabricacao",
   "/almoxarifado": "estoque fornecedor compra insumo",
   "/financeiro": "dinheiro conta pagar receber caixa custo despesa receita",
   "/tarefas": "tarefa manejo rotina",
@@ -304,6 +306,13 @@ const NAV = [
     label: "Estoque de ração",
     short: "Estoque",
     icon: Wheat,
+    group: "Estoque e finanças",
+  },
+  {
+    to: "/fabrica-racao",
+    label: "Fábrica de ração",
+    short: "Fábrica",
+    icon: Factory,
     group: "Estoque e finanças",
   },
   {

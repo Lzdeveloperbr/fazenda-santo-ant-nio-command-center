@@ -20,7 +20,12 @@ import {
   todayISO,
 } from "@/lib/farm";
 import { MORTALITY_CAUSES } from "@/lib/farm/maternity";
-import { deathsBetween, generalDeathError, toMonitoring } from "@/lib/farm/mortality";
+import {
+  deathsBetween,
+  GENERAL_DEATH_RECORD,
+  generalDeathError,
+  toMonitoring,
+} from "@/lib/farm/mortality";
 
 const ddmm = (iso: string) => iso.split("-").reverse().slice(0, 2).join("/");
 
@@ -141,7 +146,10 @@ export function GeneralDeathsPanel() {
   const events = useQuery(litterEventsQuery);
   const litters = useQuery(littersQuery);
   const profiles = useQuery(profilesQuery);
-  const pending = usePendingQueue("monitoring_records").filter((o) => o.status !== "enviado");
+  // A mesma tabela também guarda o milho da fábrica de ração: aqui só as mortes.
+  const pending = usePendingQueue("monitoring_records").filter(
+    (o) => o.status !== "enviado" && o.payload["indicator"] === GENERAL_DEATH_RECORD.indicator,
+  );
   const [open, setOpen] = useState(false);
   const today = todayISO();
   const rows = general.data ?? [];
