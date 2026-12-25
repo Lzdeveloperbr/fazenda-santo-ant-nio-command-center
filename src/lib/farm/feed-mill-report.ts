@@ -5,6 +5,7 @@
  */
 import { addDays, daysBetween } from "./gestation";
 import { cornCost, FEEDS, millTotals, SACA_KG, weeksBetween, type MillDay } from "./feed-mill";
+import { purchases, type Silo } from "./feed-mill-silo";
 import {
   brDate,
   fmtMoney,
@@ -31,6 +32,8 @@ export type MillReportInput = {
   generatedAt: string;
   /** Lançamentos que ainda estão só neste aparelho (entram na conta). */
   waiting: number;
+  /** Chegadas e contagem do silo, quando houver. */
+  silo?: Silo;
 };
 
 const NUMBER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
@@ -62,6 +65,9 @@ export function buildMillReport(r: MillReportInput): GeneralReport {
   const total = totals.total;
   const cost = (kg: number) => (price ? fmtMoney(cornCost(kg, price.value)) : "—");
   const share = (kg: number) => (total ? (kg / total) * 100 : 0);
+  const bought = r.silo ? purchases(r.silo.moves, from, to) : null;
+  // O saldo é o de hoje: só aparece se o período vai até hoje.
+  const balance = to >= r.today ? (r.silo?.balance ?? null) : null;
   // Colunas de gasto só quando há preço.
   const costColumn = <T>(v: T): T[] => (price ? [v] : []);
   const byFeed = FEEDS.map((f) => ({ ...f, kg: totals.kg[f.key] ?? 0 }))
@@ -129,6 +135,26 @@ export function buildMillReport(r: MillReportInput): GeneralReport {
         text: `${label} (${range}) foram anotados ${num(kg)} kg em ${plural(before.length, "dia", "dias")}.`,
       });
     }
+  }
+  if (bought?.kg) {
+    const spent = bought.value
+      ? ` As chegadas com preço somam ${fmtMoney(bought.value)}, média de ${fmtMoney(bought.avgSaca!)} a saca.`
+      : "";
+    summary.push({
+      kind: "p",
+      text: `No período chegaram ${num(bought.kg)} kg de milho (${sacasText(bought.kg)}).${spent}`,
+    });
+  }
+  if (balance !== null) {
+    const days = r.silo!.daysLeft;
+    const lasts =
+      balance > 0 && days !== null
+        ? ` Com o uso médio, dá para uns ${plural(days, "dia", "dias")}.`
+        : "";
+    summary.push({
+      kind: "p",
+      text: `Silo: pelo que foi anotado, deve ter cerca de ${num(Math.max(0, balance))} kg hoje (contagem de ${brDate(r.silo!.count!.date)}).${lasts}`,
+    });
   }
   if (r.waiting)
     summary.push({
@@ -240,6 +266,45 @@ export function buildMillReport(r: MillReportInput): GeneralReport {
     });
   }
 
+  if (bought?.kg) {
+    const rows = [...bought.list].reverse();
+    sections.push({
+      id: "compras",
+      title: "Milho que chegou",
+      blocks: [
+        {
+          kind: "table",
+          table: {
+            title: "Chegadas do período",
+            header: ["Dia", "Quilos", "Sacas", "Preço da saca", "Valor"],
+            format: ["text", "text", "text", "text", "text"],
+            align: ["left", ...right(4)],
+            rows: rows.map((m) => [
+              brDate(m.date),
+              num(m.kg),
+              sacas(m.kg),
+              m.price ? fmtMoney(m.price) : null,
+              m.price ? fmtMoney(cornCost(m.kg, m.price)) : null,
+            ]),
+            foot: [
+              [
+                "Total",
+                num(bought.kg),
+                sacas(bought.kg),
+                bought.avgSaca ? fmtMoney(bought.avgSaca) : "—",
+                bought.value ? fmtMoney(bought.value) : "—",
+              ],
+            ],
+            note: bought.unpricedKg
+              ? `${num(bought.unpricedKg)} kg chegaram sem preço informado e ficam fora do valor.`
+              : undefined,
+            empty: "Nenhuma chegada anotada no período.",
+          },
+        },
+      ],
+    });
+  }
+
   if (observed.length)
     sections.push({
       id: "observacoes",
@@ -278,7 +343,7 @@ export function buildMillReport(r: MillReportInput): GeneralReport {
     author: r.author,
     highlights,
     sections,
-    hasData: total > 0 || observed.length > 0,
+    hasData: total > 0 || observed.length > 0 || !!bought?.kg,
     headerLines: [
       `Período: ${brDate(from)} a ${brDate(to)} (${plural(length, "dia", "dias")})`,
       generatedLine({ generatedAt: r.generatedAt, author: r.author }),

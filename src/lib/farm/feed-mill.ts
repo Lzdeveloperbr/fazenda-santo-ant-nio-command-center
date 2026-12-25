@@ -34,6 +34,8 @@ export const MILL_RECORD = {
 export const SACA_KG = 60;
 /** Mais que isso numa ração em um dia é número com zero a mais. */
 export const MAX_KG = 20_000;
+/** Limite de uma chegada ou contagem do silo (kg). */
+export const MAX_SILO_KG = 300_000;
 
 export type MillRow = {
   id: string;
@@ -51,6 +53,12 @@ export type MillEntry = {
   obs?: string;
   /** Preço que a granja paga, por saca; null = voltar ao preço automático. */
   price?: number | null;
+  /** Milho que chegou (compra). `counted`: já estava na contagem do silo daquele dia. */
+  arrival?: { kg: number; price?: number; counted?: boolean };
+  /** Contagem do silo: quanto tem. `before`: contado antes de fazer a ração do dia. */
+  silo?: { kg: number; before?: boolean };
+  /** Apaga (sem excluir) uma chegada ou contagem lançada errada. */
+  cancels?: string;
 };
 
 export function millRecord(e: {
@@ -59,19 +67,36 @@ export function millRecord(e: {
   kg?: MillKg;
   obs?: string;
   price?: number | null;
+  arrival?: MillEntry["arrival"];
+  silo?: MillEntry["silo"];
+  cancels?: string;
 }) {
+  const { arrival, silo } = e;
   const notes = {
     v: 1,
     em: e.at,
     ...(e.kg && Object.keys(e.kg).length ? { milho: e.kg } : {}),
     ...(e.obs !== undefined ? { obs: e.obs } : {}),
     ...(e.price !== undefined ? { preco_saca: e.price } : {}),
+    ...(arrival
+      ? {
+          chegada: {
+            kg: arrival.kg,
+            ...(arrival.price ? { preco_saca: arrival.price } : {}),
+            ...(arrival.counted ? { ja_contado: true } : {}),
+          },
+        }
+      : {}),
+    ...(silo ? { silo: { kg: silo.kg, ...(silo.before ? { antes: true } : {}) } } : {}),
+    ...(e.cancels ? { anula: e.cancels } : {}),
   };
   return { ...MILL_RECORD, monitoring_date: e.date, notes: JSON.stringify(notes) };
 }
 
-const isKg = (n: unknown): n is number =>
-  typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= MAX_KG;
+const isKg = (n: unknown, max = MAX_KG): n is number =>
+  typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= max;
+const object = (v: unknown) =>
+  v && typeof v === "object" ? (v as Record<string, unknown>) : undefined;
 
 export function millEntry(row: MillRow): MillEntry | null {
   let n: Record<string, unknown>;
@@ -88,6 +113,9 @@ export function millEntry(row: MillRow): MillEntry | null {
     if (isKg(v)) kg[key] = v;
   }
   const price = n["preco_saca"];
+  const arrived = object(n["chegada"]);
+  const counted = object(n["silo"]);
+  const paid = arrived?.["preco_saca"];
   return {
     id: row.id,
     date: row.monitoring_date,
@@ -95,7 +123,26 @@ export function millEntry(row: MillRow): MillEntry | null {
     kg,
     ...(typeof n["obs"] === "string" ? { obs: n["obs"] } : {}),
     ...(price === null || (typeof price === "number" && price > 0) ? { price } : {}),
+    ...(arrived && isKg(arrived["kg"], MAX_SILO_KG) && arrived["kg"] > 0
+      ? {
+          arrival: {
+            kg: arrived["kg"],
+            ...(typeof paid === "number" && paid > 0 ? { price: paid } : {}),
+            ...(arrived["ja_contado"] === true ? { counted: true } : {}),
+          },
+        }
+      : {}),
+    ...(counted && isKg(counted["kg"], MAX_SILO_KG)
+      ? { silo: { kg: counted["kg"], ...(counted["antes"] === true ? { before: true } : {}) } }
+      : {}),
+    ...(typeof n["anula"] === "string" ? { cancels: n["anula"] } : {}),
   };
+}
+
+/** Tira o que foi apagado (chegada ou contagem lançada errada). */
+export function activeEntries(entries: MillEntry[]): MillEntry[] {
+  const canceled = new Set(entries.flatMap((e) => (e.cancels ? [e.cancels] : [])));
+  return canceled.size ? entries.filter((e) => !canceled.has(e.id)) : entries;
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;

@@ -1,13 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, FileText, Pencil, Plus, RefreshCw } from "lucide-react";
 import { SectionTitle } from "@/components/farm/Kpi";
 import { Field, FormDialog, SubmitRow } from "@/components/farm/FormDialog";
 import { LoadProblem } from "@/components/farm/LoadProblem";
-import { OUTCOME_MESSAGE, useOfflineSave } from "@/components/farm/OfflineSync";
-import { useMillSheet } from "@/components/farm/useMillSheet";
+import { MillSilo } from "@/components/farm/MillSilo";
+import { useMillSheet, useSaveMill } from "@/components/farm/useMillSheet";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -71,28 +71,8 @@ const priceFrom = (p: MillPrice) =>
     ? `preço da granja, informado em ${ddmm(p.date)}`
     : `preço CEPEA de ${ddmm(p.date)}`;
 
-function useSaveMill() {
-  const save = useOfflineSave();
-  const qc = useQueryClient();
-  return async (record: ReturnType<typeof millRecord>, label: string, done: string) => {
-    const out = await save("monitoring_records", record, label, "insert", undefined, {
-      refresh: false,
-    });
-    if (out.state === "erro") {
-      toast.error(friendlyError(out));
-      return false;
-    }
-    if (out.state === "na_fila") toast.warning(OUTCOME_MESSAGE.na_fila);
-    else {
-      toast.success(done);
-      await qc.invalidateQueries({ queryKey: ["monitoring_records"] });
-    }
-    return true;
-  };
-}
-
 function FabricaRacao() {
-  const { records, price, used, days, paid, waiting } = useMillSheet();
+  const { records, price, used, entries, days, paid, waiting } = useMillSheet();
   const today = todayISO();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [editing, setEditing] = useState<string | null>(null);
@@ -157,6 +137,8 @@ function FabricaRacao() {
           price={used}
         />
       </div>
+
+      <MillSilo entries={entries} days={days} today={today} loading={records.isLoading} />
 
       <PriceCard price={price} paid={paid} used={used} today={today} />
 

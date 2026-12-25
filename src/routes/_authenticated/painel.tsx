@@ -18,6 +18,7 @@ import { LazyChart } from "@/components/farm/LazyChart";
 import { StrandedLitters } from "@/components/farm/StrandedLitters";
 import { PigletVaccineCard } from "@/components/farm/PigletVaccineCard";
 import { WeaningThursday } from "@/components/farm/WeaningThursday";
+import { SiloAlert } from "@/components/farm/SiloAlert";
 import { TodayCard } from "@/components/farm/TodayCard";
 import { ProtocolNudge } from "@/components/farm/ReferenceProtocol";
 import { CountUp } from "@/components/farm/motion";
@@ -320,6 +321,8 @@ function Dashboard() {
           </Link>
         </p>
       </header>
+
+      <SiloAlert />
 
       <ModuleGrid />
 

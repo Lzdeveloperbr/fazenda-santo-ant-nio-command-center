@@ -14,6 +14,7 @@ import { profilesQuery, todayISO } from "@/lib/farm";
 import { DEFAULT_FARM_SETTINGS, farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { monthRange } from "@/lib/farm/feed-mill";
 import { buildMillReport, millReportFileName } from "@/lib/farm/feed-mill-report";
+import { siloStatus } from "@/lib/farm/feed-mill-silo";
 import {
   brDate,
   rangePresets,
@@ -65,7 +66,7 @@ function RelatorioMilho() {
   const [busy, setBusy] = useState<"" | "pdf" | "share">("");
   const rangeError = reportRangeError(range.from, range.to);
 
-  const { records, price, used, days, waiting } = useMillSheet();
+  const { records, price, used, entries, days, waiting } = useMillSheet();
   const settings = useQuery(farmSettingsQuery);
   const profiles = useQuery(profilesQuery);
   // O preço pode faltar (o relatório avisa); os lançamentos, não.
@@ -94,11 +95,13 @@ function RelatorioMilho() {
       author,
       generatedAt,
       waiting: waiting.length,
+      silo: siloStatus(entries, days, today),
     });
   }, [
     rangeError,
     loading,
     records.data,
+    entries,
     days,
     range.from,
     range.to,
@@ -264,7 +267,7 @@ function RelatorioMilho() {
       ) : !report.hasData ? (
         <div className="panel space-y-3 p-6 text-center text-sm" aria-live="polite">
           <p>
-            Nenhum milho anotado de {brDate(range.from)} a {brDate(range.to)}.
+            Nenhum milho usado ou recebido de {brDate(range.from)} a {brDate(range.to)}.
           </p>
           <Button asChild variant="outline" className="h-11">
             <Link to="/fabrica-racao">Lançar o milho</Link>
