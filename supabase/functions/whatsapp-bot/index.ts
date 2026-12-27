@@ -578,6 +578,19 @@ async function handle(msg: Record<string, any>, ch: Channel) {
       await reply("Não entendi a correção. Mande assim: *não, foram 11*, *é a 132*, *foi ontem*, ou a mensagem completa de novo. *NÃO* cancela.");
       return;
     }
+    // Entende perguntas de consulta mesmo quando o funcionário não usa os comandos exatos.
+    // O Gemini só escolhe uma RPC allowlisted; nunca recebe acesso para criar SQL ou gravar.
+    const route = await aiLookupRoute(text, known);
+    if (route) {
+      const answer = route.topic === "manha"
+        ? await morningBrief(contactId, farmId, day)
+        : await lookup(contactId, route.topic, route.arg);
+      if (answer.ok) {
+        await finish("resposta", `consulta IA: ${route.topic}`);
+        await reply(answer.text || "Não encontrei registros para essa consulta.");
+        return;
+      }
+    }
     const answer = await chatReply(text, contactId, logId, day);
     if (answer) { await finish("resposta", "conversa"); await reply(answer); return; }
     await finish("ignorada", "não entendido");
@@ -612,6 +625,41 @@ async function lookup(contactId: string, topic: string, arg: string | null): Pro
     return { ok: false, text: errText(error) };
   }
   return { ok: true, text: fit(String(data ?? "")) };
+}
+
+/**
+ * Roteia perguntas em linguagem natural para as consultas internas já autorizadas.
+ * O modelo só escolhe entre tópicos fixos; nunca gera SQL, nomes de tabelas ou filtros livres.
+ */
+async function aiLookupRoute(question: string, known: string[]): Promise<{ topic: string; arg: string | null } | null> {
+  if (!env("GEMINI_API_KEY")) return null;
+  const allowed = ["ficha", "financeiro", "contas", "estoque", "numeros", "reproducao", "vacina_leitoes", "lancei", "manha"];
+  const system = `Classifique a pergunta do funcionário da Fazenda Santo Antônio para uma consulta SOMENTE LEITURA no sistema.
+Responda somente JSON: {"topic":"...","arg":null}.
+Tópicos permitidos: ${allowed.join(", ")}.
+Regras:
+- ficha: histórico de uma matriz específica; arg deve ser o brinco exato da lista se houver correspondência inequívoca. Lista de brincos: ${known.slice(0, 500).join(", ")}.
+- financeiro: gastos, receitas, saldo ou lucro; arg deve ser "semana", "mes_passado", "ano" ou null (mês atual).
+- contas: contas a pagar/receber/vencidas; arg null.
+- estoque: ração, medicamentos ou materiais; arg deve ser o item citado, ou "alertas" para itens baixos/vencidos, ou null.
+- numeros: indicadores, mortalidade, partos, desmames e desempenho por período; arg "semana", "mes_passado", "ano" ou null.
+- reproducao: coberturas, cio, prenhez e matrizes vazias/gestantes; arg null.
+- vacina_leitoes: leitões que precisam de vacina; arg null.
+- lancei: lançamentos feitos hoje; arg "granja" se perguntar pela equipe/granja toda, senão null.
+- manha: agenda e resumo do dia; arg null.
+Se a pergunta não for sobre consultar dados já existentes no app, responda {"topic":"nenhum","arg":null}.
+Não invente brinco. Não interprete pedidos para registrar/alterar dados como consulta.`;
+  const raw = await aiJson(system, question.slice(0, 1000));
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    if (!v || !allowed.includes(v.topic)) return null;
+    const arg = typeof v.arg === "string" ? v.arg.trim().slice(0, 80) : null;
+    if (v.topic === "ficha" && (!arg || !known.some((k) => normalize(k) === normalize(arg)))) return null;
+    return { topic: v.topic, arg };
+  } catch {
+    return null;
+  }
 }
 
 /**
