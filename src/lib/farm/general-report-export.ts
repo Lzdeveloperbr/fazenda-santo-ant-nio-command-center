@@ -17,7 +17,9 @@ export function reportHeaderLines(r: GeneralReport): string[] {
   if (r.headerLines) return r.headerLines;
   return [
     `Período: ${reportPeriod(r)} (${r.days} ${r.days === 1 ? "dia" : "dias"})`,
-    `Comparado com: ${reportPeriod(r.previous)}`,
+    r.compared === false
+      ? "Sem comparação: nada foi lançado no período anterior"
+      : `Comparado com: ${reportPeriod(r.previous)}`,
     generatedLine(r),
   ];
 }

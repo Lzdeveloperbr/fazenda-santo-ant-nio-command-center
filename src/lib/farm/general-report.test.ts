@@ -16,6 +16,7 @@ import {
 
 import { W, sampleInput as data, sampleOptions as opts } from "./general-report.fixture";
 import { millRecord } from "./feed-mill";
+import { reportHeaderLines } from "./general-report-export";
 
 const section = (r: GeneralReport, id: string) => r.sections.find((s) => s.id === id)!;
 const table = (r: GeneralReport, id: string, title: string): ReportTable => {
@@ -65,6 +66,30 @@ describe("relatório geral do período", () => {
     expect(t).toContain("Em relação ao período anterior: partos 2 (antes 1), nascidos vivos 23 (antes 9), leitões desmamados 11 (antes 0), mortes de leitões 4 (antes 2) e coberturas 2 (antes 1).");
     expect(t).not.toContain("NaN");
     expect(t).not.toContain("undefined");
+  });
+
+  it("resumo do ano: sem nada lançado antes, não mostra comparação com zero", () => {
+    // Em 2025 só há a data de entrada das matrizes, que é cadastro.
+    const y = buildGeneralReport(data, {
+      ...opts,
+      from: "2026-01-01",
+      to: "2026-12-31",
+      today: "2026-12-31",
+    });
+    expect(y.compared).toBe(false);
+    const t = text(y, "resumo");
+    expect(t).toContain(
+      "Nada foi lançado no período anterior (de 01/01/2025 a 31/12/2025), por isso não há comparação.",
+    );
+    expect(t).not.toContain("Em relação ao período anterior");
+    expect(section(y, "indicadores").title).toBe("2. Indicadores");
+    const ind = table(y, "indicadores", "Período");
+    expect(ind.header).toEqual(["Indicador", "Período", "Como é contado"]);
+    expect(rows(ind).every((x) => x.length === 3)).toBe(true);
+    expect(y.highlights.map((h) => h.detail).join(" | ")).not.toContain("anterior");
+    expect(reportHeaderLines(y)).toContain("Sem comparação: nada foi lançado no período anterior");
+    // Com lançamentos antes, a comparação continua.
+    expect(r.compared).toBe(true);
   });
 
   it("compara indicadores com o período anterior sem inventar valor", () => {
@@ -324,6 +349,15 @@ describe("apoio", () => {
     expect(p["mes-passado"]).toEqual(["2026-11-01", "2026-11-30"]);
     // Numa segunda-feira, "esta semana" é só o dia.
     expect(rangePresets("2026-12-14").find((x) => x.id === "semana")).toMatchObject({ from: "2026-12-14", to: "2026-12-14" });
+  });
+
+  it("atalhos de ano valem na virada e o ano bissexto cabe", () => {
+    const dec = Object.fromEntries(rangePresets("2026-12-31").map((x) => [x.id, [x.from, x.to]]));
+    expect(dec["ano"]).toEqual(["2026-01-01", "2026-12-31"]);
+    const jan = Object.fromEntries(rangePresets("2027-01-01").map((x) => [x.id, [x.from, x.to]]));
+    expect(jan["ano"]).toEqual(["2027-01-01", "2027-01-01"]);
+    expect(jan["ano-passado"]).toEqual(["2026-01-01", "2026-12-31"]);
+    expect(reportRangeError("2028-01-01", "2028-12-31")).toBeNull();
   });
 
   it("formata números em pt-BR", () => {

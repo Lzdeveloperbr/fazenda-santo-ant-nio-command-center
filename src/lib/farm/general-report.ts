@@ -312,6 +312,8 @@ export type GeneralReport = {
   to: string;
   days: number;
   previous: { from: string; to: string };
+  /** false quando nada foi lançado no período anterior (aí não há comparação). */
+  compared?: boolean | undefined;
   today: string;
   generatedAt: string;
   author: string;
@@ -612,6 +614,30 @@ function periodNumbers(c: Ctx, from: string, to: string) {
 
 // ---------------------------------------------------------------- montagem
 
+/** Lançamentos de um intervalo (a data de entrada das matrizes é só cadastro e não conta). */
+function recordCount(n: ReturnType<typeof periodNumbers>) {
+  return (
+    n.breedings +
+    n.diagnoses +
+    n.returns +
+    n.gestLosses +
+    n.farrowings +
+    n.deaths.total +
+    n.weanedLitters +
+    n.vaccinations +
+    n.treatments +
+    n.prescriptions +
+    n.healthEvents +
+    n.visits +
+    n.feedIn +
+    n.feedUse +
+    n.batchFeedUse +
+    n.discards +
+    n.sowDeaths +
+    n.financeEntries
+  );
+}
+
 export function buildGeneralReport(d: ReportInput, o: ReportOptions): GeneralReport {
   const c = makeCtx(d);
   const include = new Set<SectionId>(o.sections);
@@ -619,6 +645,8 @@ export function buildGeneralReport(d: ReportInput, o: ReportOptions): GeneralRep
   const days = daysBetween(o.from, o.to) + 1;
   const cur = periodNumbers(c, o.from, o.to);
   const prev = periodNumbers(c, previous.from, previous.to);
+  // Sem nenhum lançamento antes (o 1º ano de uso, por exemplo), "antes 0" pareceria um dado.
+  const compared = recordCount(prev) > 0;
   const inR = (x: string | null | undefined) =>
     !!x && x.slice(0, 10) >= o.from && x.slice(0, 10) <= o.to;
 
@@ -707,7 +735,9 @@ export function buildGeneralReport(d: ReportInput, o: ReportOptions): GeneralRep
   const periodText = `${brDate(o.from)} a ${brDate(o.to)}`;
   summary.push(
     `Este relatório reúne o que foi lançado no sistema de ${periodText} (${pl(days, "dia", "dias")}). ` +
-      `As comparações usam o período anterior de mesmo tamanho, de ${brDate(previous.from)} a ${brDate(previous.to)}.`,
+      (compared
+        ? `As comparações usam o período anterior de mesmo tamanho, de ${brDate(previous.from)} a ${brDate(previous.to)}.`
+        : `Nada foi lançado no período anterior (de ${brDate(previous.from)} a ${brDate(previous.to)}), por isso não há comparação.`),
   );
   if (include.has("reproducao")) {
     const parts: string[] = [];
@@ -865,7 +895,7 @@ export function buildGeneralReport(d: ReportInput, o: ReportOptions): GeneralRep
         ["coberturas", cur.breedings, prev.breedings, "reproducao"],
       ] as const
     ).filter(([, a, b, area]) => include.has(area) && (a || b));
-    if (cmp.length)
+    if (compared && cmp.length)
       summary.push(
         `Em relação ao período anterior: ${joinPt(cmp.map(([k, a, b]) => `${k} ${fmtNumber(a)} (antes ${fmtNumber(b)})`))}.`,
       );
@@ -893,7 +923,11 @@ export function buildGeneralReport(d: ReportInput, o: ReportOptions): GeneralRep
     };
     const rows: TableRow[] = [];
     const line = (name: string, a: number | null, b: number | null, k: Kind, basis: string) =>
-      rows.push([name, fmtK(a, k), fmtK(b, k), delta(a, b, k), basis]);
+      rows.push(
+        compared
+          ? [name, fmtK(a, k), fmtK(b, k), delta(a, b, k), basis]
+          : [name, fmtK(a, k), basis],
+      );
     if (include.has("reproducao")) {
       rows.push({ group: "Reprodução" });
       line("Coberturas", cur.breedings, prev.breedings, "int", "lançamentos de cobertura");
@@ -1029,22 +1063,33 @@ export function buildGeneralReport(d: ReportInput, o: ReportOptions): GeneralRep
       line("Despesas", cur.expense, prev.expense, "money", "data do pagamento");
       line("Resultado", cur.result, prev.result, "money", "receitas − despesas");
     }
+    const shared = { rows, empty: "Escolha ao menos uma área para ver os indicadores." };
+    const periodTitle = `Período: ${brDate(o.from)} a ${brDate(o.to)}`;
     sections.push({
       id: "indicadores",
-      title: "Indicadores com o período anterior",
+      title: compared ? "Indicadores com o período anterior" : "Indicadores",
       blocks: [
         {
           kind: "table",
-          table: {
-            title: `Período: ${brDate(o.from)} a ${brDate(o.to)} · Anterior: ${brDate(previous.from)} a ${brDate(previous.to)}`,
-            header: ["Indicador", "Período", "Anterior", "Variação", "Como é contado"],
-            format: ["text", "text", "text", "text", "text"],
-            rows,
-            empty: "Escolha ao menos uma área para ver os indicadores.",
-            note: "“—” = sem registro para calcular. A comparação só vale se o período anterior também foi lançado por completo.",
-            widths: [30, 15, 15, 14, 26],
-            align: ["left", "right", "right", "right", "left"],
-          },
+          table: compared
+            ? {
+                ...shared,
+                title: `${periodTitle} · Anterior: ${brDate(previous.from)} a ${brDate(previous.to)}`,
+                header: ["Indicador", "Período", "Anterior", "Variação", "Como é contado"],
+                format: ["text", "text", "text", "text", "text"],
+                note: "“—” = sem registro para calcular. A comparação só vale se o período anterior também foi lançado por completo.",
+                widths: [30, 15, 15, 14, 26],
+                align: ["left", "right", "right", "right", "left"],
+              }
+            : {
+                ...shared,
+                title: periodTitle,
+                header: ["Indicador", "Período", "Como é contado"],
+                format: ["text", "text", "text"],
+                note: "“—” = sem registro para calcular.",
+                widths: [40, 20, 40],
+                align: ["left", "right", "left"],
+              },
         },
       ],
     });
@@ -1980,7 +2025,9 @@ export function buildGeneralReport(d: ReportInput, o: ReportOptions): GeneralRep
   }
 
   // ------------------------------------------------ destaques
-  const vsPrev = (a: number, b: number) => (a === b ? "igual ao anterior" : `anterior: ${fmtNumber(b)}`);
+  const before = (value: string) => (compared ? `anterior: ${value}` : "sem comparação");
+  const vsPrev = (a: number, b: number) =>
+    compared && a === b ? "igual ao anterior" : before(fmtNumber(b));
   const highlights: Highlight[] = [];
   if (include.has("partos"))
     highlights.push(
@@ -2016,10 +2063,14 @@ export function buildGeneralReport(d: ReportInput, o: ReportOptions): GeneralRep
     highlights.push({
       label: "Ração consumida",
       value: `${fmtNumber(cur.feedUse + cur.batchFeedUse)} kg`,
-      detail: `anterior: ${fmtNumber(prev.feedUse + prev.batchFeedUse)} kg`,
+      detail: before(`${fmtNumber(prev.feedUse + prev.batchFeedUse)} kg`),
     });
   if (include.has("financeiro"))
-    highlights.push({ label: "Resultado (pagos)", value: fmtMoney(cur.result), detail: `anterior: ${fmtMoney(prev.result)}` });
+    highlights.push({
+      label: "Resultado (pagos)",
+      value: fmtMoney(cur.result),
+      detail: before(fmtMoney(prev.result)),
+    });
   if (include.has("reproducao"))
     highlights.push({
       label: "Concepção",
@@ -2027,27 +2078,7 @@ export function buildGeneralReport(d: ReportInput, o: ReportOptions): GeneralRep
       detail: cur.diagnoses ? pl(cur.diagnoses, "diagnóstico", "diagnósticos") : "sem diagnósticos",
     });
 
-  const hasData =
-    cur.breedings +
-      cur.diagnoses +
-      cur.returns +
-      cur.gestLosses +
-      cur.farrowings +
-      cur.deaths.total +
-      cur.weanedLitters +
-      cur.vaccinations +
-      cur.treatments +
-      cur.prescriptions +
-      cur.healthEvents +
-      cur.visits +
-      cur.feedIn +
-      cur.feedUse +
-      cur.batchFeedUse +
-      cur.discards +
-      cur.sowDeaths +
-      cur.sowEntries +
-      cur.financeEntries >
-    0;
+  const hasData = recordCount(cur) + cur.sowEntries > 0;
   if (!hasData)
     sections[0]!.blocks.splice(1, 0, {
       kind: "p",
@@ -2063,6 +2094,7 @@ export function buildGeneralReport(d: ReportInput, o: ReportOptions): GeneralRep
     to: o.to,
     days,
     previous,
+    compared,
     today: o.today,
     generatedAt: o.generatedAt,
     author: o.author,
@@ -2114,11 +2146,14 @@ export function rangePresets(today: string) {
   const monday = addDays(today, -dow);
   const firstOfMonth = `${today.slice(0, 7)}-01`;
   const lastMonthEnd = addDays(firstOfMonth, -1);
+  const year = Number(today.slice(0, 4));
   return [
     { id: "7d", label: "Últimos 7 dias", from: addDays(today, -6), to: today },
     { id: "semana", label: "Esta semana", from: monday, to: today },
     { id: "semana-passada", label: "Semana passada", from: addDays(monday, -7), to: addDays(monday, -1) },
     { id: "mes", label: "Este mês", from: firstOfMonth, to: today },
     { id: "mes-passado", label: "Mês passado", from: `${lastMonthEnd.slice(0, 7)}-01`, to: lastMonthEnd },
+    { id: "ano", label: "Este ano", from: `${year}-01-01`, to: today },
+    { id: "ano-passado", label: "Ano passado", from: `${year - 1}-01-01`, to: `${year - 1}-12-31` },
   ];
 }
