@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fmtNum } from "@/lib/farm";
 import {
+  cornCost,
   MAX_SILO_KG,
   millRecord,
   monthRange,
@@ -14,7 +15,14 @@ import {
   type MillDay,
   type MillEntry,
 } from "@/lib/farm/feed-mill";
-import { isLow, purchases, siloStatus, type SiloMove } from "@/lib/farm/feed-mill-silo";
+import {
+  COVER_DAYS,
+  isLow,
+  purchases,
+  sacasToBuy,
+  siloStatus,
+  type SiloMove,
+} from "@/lib/farm/feed-mill-silo";
 import { addDays } from "@/lib/farm/gestation";
 import { brMoney, parseMoneyBR } from "@/lib/numbers";
 
@@ -29,14 +37,18 @@ export function MillSilo({
   entries,
   days,
   today,
+  price,
   loading,
 }: {
   entries: MillEntry[];
   days: Map<string, MillDay>;
   today: string;
+  /** Preço da saca usado nas contas (null: não carregou). */
+  price: number | null;
   loading: boolean;
 }) {
   const silo = siloStatus(entries, days, today);
+  const buy = sacasToBuy(silo);
   const month = monthRange(today.slice(0, 7));
   const bought = purchases(silo.moves, month.from, month.to);
   const [all, setAll] = useState(false);
@@ -68,6 +80,29 @@ export function MillSilo({
               <p className="mt-1 text-base font-semibold">
                 Dá para uns {silo.daysLeft} {silo.daysLeft === 1 ? "dia" : "dias"} (até{" "}
                 {ddmm(addDays(today, silo.daysLeft))})
+              </p>
+            )}
+            {buy !== null && (
+              <p className="mt-1 text-sm">
+                {buy === 0 ? (
+                  `O que tem no silo cobre os próximos ${COVER_DAYS} dias.`
+                ) : (
+                  <>
+                    Para {COVER_DAYS} dias, faltam cerca de{" "}
+                    <strong className="tabular-nums">
+                      {fmtNum(buy)} {buy === 1 ? "saca" : "sacas"}
+                    </strong>
+                    {price ? (
+                      <>
+                        {" "}
+                        <span className="whitespace-nowrap">
+                          (≈ {reais(cornCost(buy * SACA_KG, price))})
+                        </span>
+                      </>
+                    ) : null}
+                    .
+                  </>
+                )}
               </p>
             )}
             <p className="mt-1 text-xs text-muted-foreground">

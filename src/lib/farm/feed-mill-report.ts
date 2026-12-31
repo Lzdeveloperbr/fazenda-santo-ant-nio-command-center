@@ -4,8 +4,17 @@
  * estimativa (quilos ÷ 60 × preço da saca).
  */
 import { addDays, daysBetween } from "./gestation";
-import { cornCost, FEEDS, millTotals, SACA_KG, weeksBetween, type MillDay } from "./feed-mill";
-import { purchases, type Silo } from "./feed-mill-silo";
+import {
+  cornCost,
+  FEEDS,
+  millTotals,
+  monthRange,
+  SACA_KG,
+  shiftMonth,
+  weeksBetween,
+  type MillDay,
+} from "./feed-mill";
+import { COVER_DAYS, purchases, sacasToBuy, type Silo } from "./feed-mill-silo";
 import {
   brDate,
   fmtMoney,
@@ -47,6 +56,11 @@ const weekday = (iso: string) =>
     .toLocaleDateString("pt-BR", { weekday: "short", timeZone: "UTC" })
     .replace(".", "");
 const right = (n: number) => Array<"right">(n).fill("right");
+/** "dez/2026" */
+const monthShort = (month: string) =>
+  `${new Date(`${month}-15T12:00:00Z`)
+    .toLocaleDateString("pt-BR", { month: "short", timeZone: "UTC" })
+    .replace(".", "")}/${month.slice(0, 4)}`;
 
 export const millReportFileName = (from: string, to: string) =>
   `milho-fabrica-de-racao-${from}-a-${to}.pdf`;
@@ -151,9 +165,13 @@ export function buildMillReport(r: MillReportInput): GeneralReport {
       balance > 0 && days !== null
         ? ` Com o uso médio, dá para uns ${plural(days, "dia", "dias")}.`
         : "";
+    const buy = sacasToBuy(r.silo!);
+    const missing = buy
+      ? ` Para ${COVER_DAYS} dias, faltam cerca de ${plural(buy, "saca", "sacas")}${price ? ` (estimativa: ${fmtMoney(cornCost(buy * SACA_KG, price.value))})` : ""}.`
+      : "";
     summary.push({
       kind: "p",
-      text: `Silo: pelo que foi anotado, deve ter cerca de ${num(Math.max(0, balance))} kg hoje (contagem de ${brDate(r.silo!.count!.date)}).${lasts}`,
+      text: `Silo: pelo que foi anotado, deve ter cerca de ${num(Math.max(0, balance))} kg hoje (contagem de ${brDate(r.silo!.count!.date)}).${lasts}${missing}`,
     });
   }
   if (r.waiting)
@@ -199,12 +217,67 @@ export function buildMillReport(r: MillReportInput): GeneralReport {
       ],
     });
 
-    const weeks = weeksBetween(from, to).map((w) => {
+    // Período de mais de um mês (como "Este ano"): mês a mês, do primeiro ao último anotado.
+    const months: { month: string; kg: number; n: number }[] = [];
+    if (length > 31) {
+      const last = withCorn.at(-1)!.date.slice(0, 7);
+      for (let m = withCorn[0]!.date.slice(0, 7); m <= last; m = shiftMonth(m, 1)) {
+        const range = monthRange(m);
+        const kg = millTotals(
+          days,
+          range.from > from ? range.from : from,
+          range.to < to ? range.to : to,
+        ).total;
+        months.push({ month: m, kg, n: withCorn.filter((d) => d.date.startsWith(m)).length });
+      }
+    }
+    if (months.length > 1)
+      sections.push({
+        id: "meses",
+        title: "Mês a mês",
+        blocks: [
+          {
+            kind: "bars",
+            title: "Quilos por mês",
+            items: months.map((m) => ({
+              label: monthShort(m.month),
+              value: m.kg,
+              text: m.n ? `${num(m.kg)} kg` : "sem anotação",
+            })),
+          },
+          {
+            kind: "table",
+            table: {
+              title: "Milho em cada mês",
+              header: ["Mês", "Dias anotados", "Quilos", "Sacas", ...costColumn("Gasto estimado")],
+              format: ["text", "int", "text", "text", ...costColumn("text" as const)],
+              align: ["left", ...right(price ? 4 : 3)],
+              rows: months.map((m) => [
+                monthShort(m.month),
+                m.n,
+                m.n ? num(m.kg) : null,
+                m.n ? sacas(m.kg) : null,
+                ...costColumn(m.n ? cost(m.kg) : null),
+              ]),
+              foot: [
+                ["Total", withCorn.length, num(total), sacas(total), ...costColumn(cost(total))],
+              ],
+              empty: "Nenhum milho anotado no período.",
+            },
+          },
+        ],
+      });
+
+    const allWeeks = weeksBetween(from, to).map((w) => {
       const kg = millTotals(days, w.from, w.to).total;
       const n = withCorn.filter((d) => d.date >= w.from && d.date <= w.to).length;
       const label = w.from === w.to ? brShort(w.from) : `${brShort(w.from)} a ${brShort(w.to)}`;
       return { kg, n, label };
     });
+    // Em vários meses, só do primeiro ao último lançamento (senão o ano vira uma lista de zeros).
+    const first = allWeeks.findIndex((w) => w.n);
+    const after = allWeeks.length - [...allWeeks].reverse().findIndex((w) => w.n);
+    const weeks = length > 62 ? allWeeks.slice(first, after) : allWeeks;
     // Com uma semana só, a tabela repetiria o total.
     if (weeks.length > 1) {
       const blocks: ReportBlock[] = [];
@@ -233,6 +306,10 @@ export function buildMillReport(r: MillReportInput): GeneralReport {
             ...costColumn(w.n ? cost(w.kg) : null),
           ]),
           foot: [["Total", withCorn.length, num(total), sacas(total), ...costColumn(cost(total))]],
+          note:
+            weeks.length < allWeeks.length
+              ? "Semanas antes do primeiro e depois do último lançamento não aparecem."
+              : undefined,
           empty: "Nenhum milho anotado no período.",
         },
       });

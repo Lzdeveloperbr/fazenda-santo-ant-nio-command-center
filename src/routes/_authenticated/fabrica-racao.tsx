@@ -138,7 +138,13 @@ function FabricaRacao() {
         />
       </div>
 
-      <MillSilo entries={entries} days={days} today={today} loading={records.isLoading} />
+      <MillSilo
+        entries={entries}
+        days={days}
+        today={today}
+        price={used?.value ?? null}
+        loading={records.isLoading}
+      />
 
       <PriceCard price={price} paid={paid} used={used} today={today} />
 

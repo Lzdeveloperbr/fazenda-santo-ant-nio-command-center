@@ -8,6 +8,8 @@ import { addDays, daysBetween } from "./gestation";
 
 /** Para quantos dias (ou menos) o app avisa que o milho está acabando. */
 export const LOW_DAYS = 7;
+/** Para quantos dias a conta de compra cobre. */
+export const COVER_DAYS = 30;
 /** Janela do uso médio e mínimo de dias anotados para calcular. */
 const WINDOW = 28;
 const MIN_DAYS = 7;
@@ -108,6 +110,16 @@ export function siloStatus(entries: MillEntry[], days: Map<string, MillDay>, tod
     daysLeft,
     moves,
   };
+}
+
+/**
+ * Sacas que faltam para o milho durar `days` dias no uso médio (0 se o que tem já cobre);
+ * null sem contagem ou sem uso recente para calcular.
+ */
+export function sacasToBuy(s: Silo, days = COVER_DAYS): number | null {
+  if (s.balance === null || !s.avgPerDay) return null;
+  const missing = round(s.avgPerDay * days - Math.max(0, s.balance));
+  return missing > 0 ? Math.ceil(missing / SACA_KG) : 0;
 }
 
 /** Compras (chegadas) num período: quilos, gasto do que tem preço e preço médio da saca. */

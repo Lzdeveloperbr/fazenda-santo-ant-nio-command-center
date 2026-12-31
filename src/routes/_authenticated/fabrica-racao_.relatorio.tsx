@@ -48,7 +48,7 @@ const nowText = () => {
 };
 
 /** Atalhos na ordem que faz mais sentido para a folha do milho (mensal, depois semanal). */
-const PRESET_ORDER = ["mes", "mes-passado", "semana", "semana-passada", "7d"];
+const PRESET_ORDER = ["mes", "mes-passado", "semana", "semana-passada", "7d", "ano", "ano-passado"];
 
 function RelatorioMilho() {
   const { user } = Route.useRouteContext();

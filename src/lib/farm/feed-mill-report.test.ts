@@ -80,6 +80,7 @@ describe("relatório do milho", () => {
     expect(feeds.foot?.[0]).toEqual(["Total", "5.980,5", "99,7", 100, "R$ 5.980,50"]);
 
     const weeks = table(r, "semanas");
+    const rows = weeks.rows as unknown[][];
     expect(weeks.rows.map((w) => (w as unknown[])[0])).toEqual([
       "01/12 a 06/12",
       "07/12 a 13/12",
@@ -145,6 +146,47 @@ describe("relatório do milho", () => {
     expect(millReportFileName(input.from, input.to)).toBe(
       "milho-fabrica-de-racao-2026-12-01-a-2026-12-25.pdf",
     );
+  });
+
+  it("ano: mês a mês do primeiro ao último mês anotado", () => {
+    const r = buildMillReport({ ...input, from: "2026-01-01" });
+    expect(r.sections.map((x) => x.id)).toEqual(
+      expect.arrayContaining(["racao", "meses", "semanas", "dias"]),
+    );
+    const months = table(r, "meses");
+    expect((months.rows as unknown[][]).map((row) => row.slice(0, 3))).toEqual([
+      ["nov/2026", 1, "600"],
+      ["dez/2026", 4, "5.980,5"],
+    ]);
+    expect(months.foot?.[0]?.slice(0, 3)).toEqual(["Total", 5, "6.580,5"]);
+    // O ano não vira uma lista de semanas vazias: do primeiro ao último lançamento.
+    const weeks = table(r, "semanas");
+    const rows = weeks.rows as unknown[][];
+    expect(rows[0]?.[0]).toBe("16/11 a 22/11");
+    expect(rows.at(-1)?.[0]).toBe("14/12 a 20/12");
+    expect(weeks.note).toContain("não aparecem");
+    // Um mês só (ou período curto) não precisa da tabela.
+    expect(buildMillReport(input).sections.map((x) => x.id)).not.toContain("meses");
+    expect(
+      buildMillReport({ ...input, from: "2026-11-20", to: "2026-12-05" }).sections.map((x) => x.id),
+    ).not.toContain("meses");
+  });
+
+  it("silo: o que falta para 30 dias aparece só se o período vai até hoje", () => {
+    const silo = {
+      count: { id: "c", date: "2026-12-24", at: "", kg: 500, type: "contagem" as const },
+      arrivedSince: 0,
+      usedSince: 0,
+      balance: 500,
+      avgPerDay: 100,
+      daysLeft: 5,
+      moves: [],
+    };
+    // 30 × 100 − 500 = 2.500 kg → 42 sacas × R$ 60 = R$ 2.520,00.
+    expect(text(buildMillReport({ ...input, silo }))).toContain(
+      "Para 30 dias, faltam cerca de 42 sacas (estimativa: R$ 2.520,00).",
+    );
+    expect(text(buildMillReport({ ...input, silo, to: "2026-12-20" }))).not.toContain("Silo:");
   });
 
   it("vira PDF A4 em pé (e linhas de planilha)", async () => {

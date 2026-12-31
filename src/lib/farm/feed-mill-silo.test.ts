@@ -7,7 +7,7 @@ import {
   millRecord,
   type MillEntry,
 } from "./feed-mill";
-import { averageUse, purchases, siloStatus } from "./feed-mill-silo";
+import { averageUse, purchases, sacasToBuy, siloStatus } from "./feed-mill-silo";
 
 const TODAY = "2026-12-25";
 let n = 0;
@@ -161,5 +161,26 @@ describe("compras do período", () => {
       avgSaca: 64,
       unpricedKg: 600,
     });
+  });
+});
+
+describe("quanto comprar para 30 dias", () => {
+  // 200 kg por dia nas últimas semanas.
+  const daily = Array.from({ length: 14 }, (_, i) =>
+    use(`2026-12-${String(11 + i).padStart(2, "0")}`, 200),
+  );
+  const status = (list: MillEntry[]) => siloStatus(list, sheet(list), TODAY);
+
+  it("desconta o que tem no silo e arredonda para saca inteira", () => {
+    // 30 × 200 = 6.000 kg; no silo, 1.000 → faltam 5.000 kg = 83,3 → 84 sacas.
+    expect(sacasToBuy(status([...daily, count(TODAY, 1000, `${TODAY}T08:00:00Z`)]))).toBe(84);
+    // Faltando exatamente 10 sacas, não arredonda para 11.
+    expect(sacasToBuy(status([...daily, count(TODAY, 5400)]))).toBe(10);
+  });
+
+  it("0 quando o que tem já cobre; sem contagem ou sem uso, não arrisca", () => {
+    expect(sacasToBuy(status([...daily, count(TODAY, 9000)]))).toBe(0);
+    expect(sacasToBuy(status(daily))).toBeNull();
+    expect(sacasToBuy(status([count(TODAY, 1000)]))).toBeNull();
   });
 });

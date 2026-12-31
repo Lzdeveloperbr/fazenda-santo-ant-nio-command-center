@@ -247,8 +247,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       "O preço do milho é o indicador CEPEA/ESALQ do dia, atualizado sozinho. Se a granja paga outro preço, toque em “Usar o nosso preço”.",
       "O gasto da semana e do mês é uma estimativa: quilos ÷ 60 × preço da saca.",
       "Silo: toque em “Contar o silo” uma vez com o que tem lá. Quando chegar milho, toque em “Chegou milho” (quilos ou sacas e, se souber, o preço).",
-      "O app mostra quanto deve ter no silo e para quantos dias dá; faltando uma semana ou menos, avisa na tela inicial. Para corrigir, conte de novo ou apague o lançamento errado.",
+      "O app mostra quanto deve ter no silo, para quantos dias dá e quantas sacas faltam para 30 dias; faltando uma semana ou menos, avisa na tela inicial. Para corrigir, conte de novo ou apague o lançamento errado.",
       "Para o PDF com texto, gráfico e tabelas, toque em “Relatório em PDF”, escolha o período e depois em “Enviar no WhatsApp” ou “Baixar PDF”.",
+      "No relatório, “Este ano” e “Ano passado” trazem também o milho mês a mês.",
     ],
   },
   {
