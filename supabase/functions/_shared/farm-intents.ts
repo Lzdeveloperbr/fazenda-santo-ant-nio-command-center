@@ -713,37 +713,42 @@ const nf = (v: number) => {
   return `${int!.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}${dec ? `,${dec}` : ""}`;
 };
 
-export const HELP_TEXT = `Oi! Me mande do seu jeito, por texto, áudio ou foto. Exemplos:
-• "porca 131 pariu hoje, 12 vivos, 1 natimorto, 2 morreram depois"
-• "morreram 2 leitões hoje, esmagados" (vai no geral, sem porca) · "a 18 doou 3 leitões para a 87"
-• "pesei a 131, 215 kg" · "pesei os leitões da 131, média de 6,5 kg"
-• "vacinei as porcas 131 e 132 com parvovirose"
-• "cobri a 140 ontem com o cachaço 7" · "a 131 tá prenha, ultrassom" · "a 140 voltou no cio"
-• "desmamei a 131" · "desmamei a 131, 11 leitões, 75 kg no total"
-• "vacinei os leitões da 131" · "dei ferro nos leitões da 131" · "castrei os leitões da 131"
-• "apliquei amoxicilina na 131" (só registro, a dose é com o veterinário)
-• "cadastrar porca A0150" · "a 131 morreu" · "descartei a 140" · "vendi a 150 por 2.500"
-• "obs 131: mancando da pata de trás" · "lembrar de trocar o bebedouro sexta"
-• "gastei R$ 900 de luz" · "vendi 10 leitões por 3 mil" · "boleto do milho 4.000 vence dia 20"
-• "chegaram 40 sacos de ração lactação por R$ 3.200" · "usei 5 sacos de ração gestação"
-• "chegaram 2 caixas de luva" · "usei 10 seringas"
-• 📷 foto da página do caderno: eu leio e mostro para conferir
-Pode mandar várias coisas de uma vez, uma por linha.
-Eu mostro o que entendi e só gravo quando você responder *SIM*.
-Errei algo? Responda corrigindo: *não, foram 11* · *é a 132* · *foi ontem*.
+export const HELP_TEXT = `🐷 *ASSISTENTE DA FAZENDA SANTO ANTÔNIO*
 
-Perguntas (respondo na hora com os dados do app):
-• "ficha da 131" ou só "131?"
-• "quais porcas vão parir essa semana?" · "quais porcas desmamo quinta?"
-• "quais leitões tem que vacinar?" · "quem tá pra cobrir?"
-• "o que tem pra fazer hoje?" · "resumo da manhã" · "tem vacina atrasada?"
-• "quanto gastei esse mês?" · "tem conta pra pagar?"
-• "quanto tem de ração?" · "o que tá acabando?"
-• "números do mês" · "quantos partos teve esse mês?"
-• "o que eu lancei hoje?" · "quantas porcas tem?" · "como tá a maternidade?"
+Olá! Como posso ajudar?
 
-E qualquer outra dúvida (preço do suíno, clima, manejo, uma conta): eu pesquiso e respondo.
-Depois que você confirma, apago a conversa e deixo só o ✅.`;
+━━━━━━━━━━━━━━━━━━
+📝 *REGISTRAR MANEJO*
+Mande texto, áudio ou foto do caderno:
+• Partos, mortes e desmames
+• Coberturas, cio e prenhez
+• Vacinas, ferro e medicamentos aplicados
+• Pesagens, transferências e observações
+• Ração, estoque, despesas e receitas
+• Tarefas e lembretes
+
+🔎 *CONSULTAR O SISTEMA*
+Exemplos:
+• *Ficha da 131*
+• *Quais porcas vão parir esta semana?*
+• *O que temos para fazer hoje?*
+• *Quanto tem de ração?*
+• *Tem contas para pagar?*
+• *Números do mês*
+• *O que foi lançado hoje?*
+
+🌐 *PESQUISAR*
+Também posso pesquisar preços, clima, notícias e informações técnicas. Vou identificar quando a informação vier de fontes externas.
+
+━━━━━━━━━━━━━━━━━━
+✅ *COMO CONFIRMAR*
+1. Envie o relato do manejo.
+2. Eu organizo os dados para você conferir.
+3. Responda *SIM* para gravar ou *NÃO* para cancelar.
+
+✏️ Para corrigir, escreva: *não, foram 11* ou *a matriz era 132*.
+
+💡 Pode mandar vários registros, um por linha. Não invento dados: se faltar algo importante, vou perguntar.`;
 
 /** Resposta de confirmação ("sim") ou cancelamento ("não"). */
 export function confirmation(text: string): "sim" | "nao" | null {
