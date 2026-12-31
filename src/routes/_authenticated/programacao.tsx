@@ -26,6 +26,7 @@ import {
 import type { WeekPlanDoc } from "@/lib/farm/week-plan-pdf";
 import { loadFailed } from "@/lib/load-state";
 import { shareOrDownload } from "@/lib/pdf";
+import { sendMessage } from "@/lib/share";
 
 export const Route = createFileRoute("/_authenticated/programacao")({
   head: () => ({
@@ -157,25 +158,6 @@ function Programacao() {
       setBusy("");
     }
   };
-  /** Mensagem escrita (para o grupo): janela de compartilhar do aparelho ou copiar. */
-  const shareText = async () => {
-    if (!message) return;
-    if (navigator.share) {
-      try {
-        await navigator.share({ text: message });
-        return;
-      } catch (e) {
-        if ((e as { name?: string }).name === "AbortError") return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(message);
-      toast.success("Mensagem copiada. Abra o WhatsApp e cole.");
-    } catch {
-      toast.error("Não foi possível copiar. Use o PDF.");
-    }
-  };
-
   const chip = (active: boolean) =>
     `min-h-11 rounded-full border px-4 text-sm font-semibold transition ${active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-muted"}`;
 
@@ -248,7 +230,7 @@ function Programacao() {
             <Button
               variant="outline"
               className="min-h-12 text-base"
-              onClick={() => void shareText()}
+              onClick={() => void sendMessage(message, "Não foi possível copiar. Use o PDF.")}
               disabled={!days}
             >
               <MessageSquare className="mr-2 h-5 w-5" />

@@ -187,12 +187,19 @@ function SpendCard({
   return (
     <div className="panel p-4">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-3xl font-bold tabular-nums">
-        {kg === null ? "…" : price ? `≈ ${reais(cornCost(kg, price.value))}` : "sem preço"}
-      </p>
-      <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-        {kg === null ? "…" : `${fmtNum(kg)} kg · ${fmtNum(kg / SACA_KG, 1)} sacas`}
-      </p>
+      {kg === 0 ? (
+        // "R$ 0,00" pareceria que não se gastou nada; é que ainda não foi anotado.
+        <p className="mt-2 text-base font-semibold text-muted-foreground">Nada anotado ainda</p>
+      ) : (
+        <>
+          <p className="mt-1 text-3xl font-bold tabular-nums">
+            {kg === null ? "…" : price ? `≈ ${reais(cornCost(kg, price.value))}` : "sem preço"}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+            {kg === null ? "…" : `${fmtNum(kg)} kg · ${fmtNum(kg / SACA_KG, 1)} sacas`}
+          </p>
+        </>
+      )}
     </div>
   );
 }

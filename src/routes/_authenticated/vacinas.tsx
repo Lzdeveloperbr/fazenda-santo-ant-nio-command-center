@@ -62,6 +62,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { friendlyError } from "@/lib/errors";
 import { SuisengSchedule } from "@/components/farm/SuisengSchedule";
 import { useVaccineSelect } from "@/components/farm/usePendingHealth";
+import { CareNeeds } from "@/components/farm/CareNeeds";
 import { DoseBoard } from "@/components/farm/DoseBoard";
 import { doseNotes, NextDoseFields, useDosePlanner } from "@/components/farm/NextDose";
 import type { DosePlan } from "@/lib/farm/vaccine-doses";
@@ -270,6 +271,7 @@ function MapaVacinas() {
           </TabsContent>
         )}
         <TabsContent value="doses" className="mt-4">
+          <CareNeeds />
           <DoseBoard />
         </TabsContent>
         <TabsContent value="leitegadas" className="mt-4">

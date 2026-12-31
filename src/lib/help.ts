@@ -136,6 +136,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Registre aplicações com produto, lote, dose prescrita e carência.",
       "Os protocolos sanitários são cadastrados por administrador, gerente ou veterinário.",
       "O assistente de IA não prescreve medicamentos nem substitui o médico-veterinário.",
+      "Para saber o que comprar: Menu › Vacinas, aba “Próximas doses”. O cartão “Para comprar” soma as doses de vacina, ferro e remédio dos próximos 30 dias e manda a lista no WhatsApp.",
     ],
   },
   {
