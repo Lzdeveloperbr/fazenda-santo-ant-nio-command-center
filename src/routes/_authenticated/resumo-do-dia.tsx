@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
-import { Printer } from "lucide-react";
+import { MessageSquare, Printer } from "lucide-react";
 import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Field } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,8 @@ import {
 } from "@/lib/farm";
 import { loadFailed } from "@/lib/load-state";
 import { LoadProblem } from "@/components/farm/LoadProblem";
-import { isEmptyDay, summarizeDay } from "@/lib/farm/daily-summary";
+import { count, daySummaryMessage, isEmptyDay, summarizeDay } from "@/lib/farm/daily-summary";
+import { sendMessage } from "@/lib/share";
 
 export const Route = createFileRoute("/_authenticated/resumo-do-dia")({
   head: () => ({
@@ -105,6 +106,10 @@ function ResumoDoDia() {
     tasks.data,
   ]);
   const alive = s.farrowings.reduce((a, f) => a + f.alive, 0);
+  const failed = loadFailed(sows, breedings, litters, events, sowEvents, diagnoses, tasks, general);
+  const farmName = farm.data?.name ?? "Fazenda Santo Antônio";
+  const share = () =>
+    sendMessage(daySummaryMessage(fmtDate(day), s, farmName, (t) => SOW_EVENT_LABEL[t] ?? t));
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -124,9 +129,19 @@ function ResumoDoDia() {
             <Printer className="mr-1 h-4 w-4" />
             Imprimir
           </Button>
+          {/* Sem os registros carregados, a mensagem diria "nada registrado". */}
+          <Button
+            variant="outline"
+            className="h-11"
+            disabled={loading || failed}
+            onClick={() => void share()}
+          >
+            <MessageSquare className="mr-1 h-4 w-4" />
+            Enviar no WhatsApp
+          </Button>
         </div>
       </div>
-      {loadFailed(sows, breedings, litters, events, sowEvents, diagnoses, tasks, general) ? (
+      {failed ? (
         // Sem os registros, o resumo diria "Nenhum manejo registrado neste dia" com tudo zerado.
         <LoadProblem
           queries={[sows, breedings, litters, events, sowEvents, diagnoses, tasks, general]}
@@ -138,7 +153,7 @@ function ResumoDoDia() {
         <div className="print-area space-y-4">
           <header>
             <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-              {farm.data?.name ?? "Fazenda Santo Antônio"}
+              {farmName}
             </p>
             <h1 className="text-2xl font-bold">Resumo de {fmtDate(day)}</h1>
           </header>
@@ -147,9 +162,12 @@ function ResumoDoDia() {
             <Block title="Partos" count={s.farrowings.length}>
               {s.farrowings.length > 0 && (
                 <>
-                  {alive} nascidos vivos ·{" "}
+                  {count(alive, "nascido vivo", "nascidos vivos")} ·{" "}
                   {s.farrowings
-                    .map((f) => `${f.sow} (${f.alive} vivos${f.dead ? `, ${f.dead} mortos` : ""})`)
+                    .map(
+                      (f) =>
+                        `${f.sow} (${count(f.alive, "vivo", "vivos")}${f.dead ? `, ${count(f.dead, "morto", "mortos")}` : ""})`,
+                    )
                     .join(", ")}
                 </>
               )}
@@ -159,7 +177,9 @@ function ResumoDoDia() {
             </Block>
             <Block title="Desmames" count={s.weanings.length}>
               {s.weanings.length > 0 &&
-                s.weanings.map((w) => `${w.sow} (${w.weaned} leitões)`).join(", ")}
+                s.weanings
+                  .map((w) => `${w.sow} (${count(w.weaned, "leitão", "leitões")})`)
+                  .join(", ")}
             </Block>
             <Block title="Mortes de leitões" count={s.pigletDeaths} />
             <Block

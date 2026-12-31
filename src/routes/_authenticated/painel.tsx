@@ -361,7 +361,7 @@ function Dashboard() {
           </Link>
           <Link to="/tarefas" className="group p-4 transition-colors hover:bg-muted/40 sm:p-5">
             <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-              <ClipboardList className="h-4 w-4 text-warn" /> Pendências
+              <ClipboardList className="h-4 w-4 text-warn" /> Tarefas
             </span>
             <span className={`mt-2 block text-3xl font-semibold tracking-tight tabular-nums ${data.carriedTasks.length ? "text-warn" : ""}`}>{data.todayTasks.length}</span>
             <span className="mt-1 block text-xs text-muted-foreground">para hoje · {data.openTasks.length} em aberto</span>

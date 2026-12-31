@@ -87,3 +87,46 @@ export function isEmptyDay(s: DaySummary) {
     !s.tasksDone.length
   );
 }
+
+/** "1 morto", "2 mortos". */
+export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** O resumo em texto, para mandar no WhatsApp: só o que foi registrado. */
+export function daySummaryMessage(
+  dayLabel: string,
+  s: DaySummary,
+  farmName: string,
+  eventLabel: (type: string) => string,
+): string {
+  const lines = [`*Resumo do dia* — ${farmName}`, dayLabel, ""];
+  if (s.farrowings.length)
+    lines.push(
+      `• Partos: ${s.farrowings.length} (${s.farrowings
+        .map(
+          (f) =>
+            `${f.sow}: ${count(f.alive, "vivo", "vivos")}${f.dead ? ` e ${count(f.dead, "morto", "mortos")} ao nascer` : ""}`,
+        )
+        .join("; ")})`,
+    );
+  if (s.breedings.length)
+    lines.push(`• Coberturas: ${s.breedings.length} (matrizes ${s.breedings.join(", ")})`);
+  if (s.weanings.length)
+    lines.push(
+      `• Desmames: ${s.weanings.length} (${s.weanings
+        .map((w) => `${w.sow}: ${count(w.weaned, "leitão", "leitões")}`)
+        .join("; ")})`,
+    );
+  if (s.pigletDeaths) lines.push(`• Mortes de leitões: ${s.pigletDeaths}`);
+  if (s.diagnoses.positive + s.diagnoses.negative)
+    lines.push(
+      `• Diagnósticos de gestação: ${s.diagnoses.positive} positivo(s), ${s.diagnoses.negative} negativo(s)`,
+    );
+  if (s.sowEvents.length)
+    lines.push(
+      `• Ocorrências: ${s.sowEvents.map((e) => `${e.sow}: ${eventLabel(e.type)}`).join("; ")}`,
+    );
+  if (s.tasksDone.length) lines.push(`• Tarefas feitas: ${s.tasksDone.join("; ")}`);
+  if (isEmptyDay(s)) lines.push("Nenhum manejo registrado neste dia.");
+  if (s.tasksOpen.length) lines.push(`Tarefas em aberto até o dia: ${s.tasksOpen.length}`);
+  return lines.join("\n");
+}
