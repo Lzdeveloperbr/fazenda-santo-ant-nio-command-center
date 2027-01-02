@@ -6,12 +6,14 @@ import { Empty, SectionTitle } from "@/components/farm/Kpi";
 import { Field } from "@/components/farm/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useMillEntries } from "@/components/farm/useMillSheet";
 import {
   allSowsQuery,
   breedingsQuery,
   diagnosesQuery,
   farmQuery,
   fmtDate,
+  fmtNum,
   litterEventsQuery,
   pigletDeathsQuery,
   littersQuery,
@@ -22,7 +24,14 @@ import {
 } from "@/lib/farm";
 import { loadFailed } from "@/lib/load-state";
 import { LoadProblem } from "@/components/farm/LoadProblem";
-import { count, daySummaryMessage, isEmptyDay, summarizeDay } from "@/lib/farm/daily-summary";
+import {
+  count,
+  isEmptyDay,
+  summarizeRange,
+  summaryMessage,
+  type SummaryPeriod,
+} from "@/lib/farm/daily-summary";
+import { FEEDS, millTotals, SACA_KG, weekRange } from "@/lib/farm/feed-mill";
 import { sendMessage } from "@/lib/share";
 
 export const Route = createFileRoute("/_authenticated/resumo-do-dia")({
@@ -32,11 +41,15 @@ export const Route = createFileRoute("/_authenticated/resumo-do-dia")({
       {
         name: "description",
         content:
-          "Coberturas, partos, desmames, mortes, diagnósticos e tarefas de um dia, prontos para imprimir.",
+          "Coberturas, partos, desmames, mortes, diagnósticos e tarefas do dia ou da semana, prontos para imprimir.",
       },
 
       { property: "og:title", content: "Resumo do dia | Fazenda Santo Antônio" },
-      { property: "og:description", content: "Coberturas, partos, desmames, mortes, diagnósticos e tarefas de um dia, prontos para imprimir." },
+      {
+        property: "og:description",
+        content:
+          "Coberturas, partos, desmames, mortes, diagnósticos e tarefas do dia ou da semana, prontos para imprimir.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -66,6 +79,11 @@ function Block({
 
 function ResumoDoDia() {
   const [day, setDay] = useState(todayISO());
+  const [period, setPeriod] = useState<SummaryPeriod>("dia");
+  const week = period === "semana";
+  // Na semana (segunda a domingo), vale a semana do dia escolhido.
+  const { from, to } = week ? weekRange(day) : { from: day, to: day };
+  const mill = useMillEntries();
   const sows = useQuery(allSowsQuery),
     breedings = useQuery(breedingsQuery),
     litters = useQuery(littersQuery),
@@ -76,13 +94,23 @@ function ResumoDoDia() {
     farm = useQuery(farmQuery);
   // Mortes lançadas no geral (sem porca); sem a tabela no banco, o resumo segue só com as da porca.
   const general = useQuery(pigletDeathsQuery);
-  const loading = [sows, breedings, litters, events, sowEvents, diagnoses, tasks].some(
-    (q) => q.isLoading,
-  );
+  const queries = [
+    sows,
+    breedings,
+    litters,
+    events,
+    sowEvents,
+    diagnoses,
+    tasks,
+    general,
+    mill.records,
+  ];
+  const loading = queries.some((q) => q.isLoading);
   const s = useMemo(() => {
     const tags = new Map((sows.data ?? []).map((x) => [x.id, x.ear_tag]));
-    return summarizeDay(
-      day,
+    return summarizeRange(
+      from,
+      to,
       {
         breedings: breedings.data ?? [],
         litters: litters.data ?? [],
@@ -95,7 +123,8 @@ function ResumoDoDia() {
       (id) => tags.get(id) ?? "?",
     );
   }, [
-    day,
+    from,
+    to,
     sows.data,
     breedings.data,
     litters.data,
@@ -106,17 +135,44 @@ function ResumoDoDia() {
     tasks.data,
   ]);
   const alive = s.farrowings.reduce((a, f) => a + f.alive, 0);
-  const failed = loadFailed(sows, breedings, litters, events, sowEvents, diagnoses, tasks, general);
+  const failed = loadFailed(...queries);
   const farmName = farm.data?.name ?? "Fazenda Santo Antônio";
+  const when = week ? `${from.slice(8, 10)}/${from.slice(5, 7)} a ${fmtDate(to)}` : fmtDate(day);
+  const corn = millTotals(mill.days, from, to);
+  const cornText = corn.total
+    ? `${fmtNum(corn.total)} kg (${fmtNum(corn.total / SACA_KG, 1)} sacas)`
+    : null;
   const share = () =>
-    sendMessage(daySummaryMessage(fmtDate(day), s, farmName, (t) => SOW_EVENT_LABEL[t] ?? t));
+    sendMessage(
+      summaryMessage({
+        period,
+        when,
+        summary: s,
+        farmName,
+        eventLabel: (t) => SOW_EVENT_LABEL[t] ?? t,
+        corn: cornText,
+      }),
+    );
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="no-print space-y-4">
-        <SectionTitle kicker="Rotina" title="Resumo do dia" />
+        <SectionTitle kicker="Rotina" title={week ? "Resumo da semana" : "Resumo do dia"} />
+        <div className="flex gap-2" role="group" aria-label="Período do resumo">
+          {(["dia", "semana"] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={period === p}
+              onClick={() => setPeriod(p)}
+              className={`min-h-11 rounded-full border px-5 text-sm font-semibold ${period === p ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}
+            >
+              {p === "dia" ? "Dia" : "Semana"}
+            </button>
+          ))}
+        </div>
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Dia">
+          <Field label={week ? "Semana do dia" : "Dia"}>
             <Input
               type="date"
               value={day}
@@ -142,11 +198,8 @@ function ResumoDoDia() {
         </div>
       </div>
       {failed ? (
-        // Sem os registros, o resumo diria "Nenhum manejo registrado neste dia" com tudo zerado.
-        <LoadProblem
-          queries={[sows, breedings, litters, events, sowEvents, diagnoses, tasks, general]}
-          what="os registros do dia"
-        />
+        // Sem os registros, o resumo diria "Nenhum manejo registrado" com tudo zerado.
+        <LoadProblem queries={queries} what="os registros do resumo" />
       ) : loading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : (
@@ -155,9 +208,13 @@ function ResumoDoDia() {
             <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
               {farmName}
             </p>
-            <h1 className="text-2xl font-bold">Resumo de {fmtDate(day)}</h1>
+            <h1 className="text-2xl font-bold">
+              {week ? `Semana de ${when}` : `Resumo de ${when}`}
+            </h1>
           </header>
-          {isEmptyDay(s) && <Empty>Nenhum manejo registrado neste dia.</Empty>}
+          {isEmptyDay(s) && !cornText && (
+            <Empty>Nenhum manejo registrado {week ? "nesta semana" : "neste dia"}.</Empty>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Block title="Partos" count={s.farrowings.length}>
               {s.farrowings.length > 0 && (
@@ -196,6 +253,14 @@ function ResumoDoDia() {
                   .join(" · ")}
             </Block>
           </div>
+          {cornText && (
+            <Block title="Milho usado na fábrica" count={`${fmtNum(corn.total)} kg`}>
+              {FEEDS.filter((f) => corn.kg[f.key])
+                .map((f) => `${f.label} ${fmtNum(corn.kg[f.key]!)} kg`)
+                .join(" · ")}{" "}
+              · {fmtNum(corn.total / SACA_KG, 1)} sacas
+            </Block>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Block title="Tarefas concluídas" count={s.tasksDone.length}>
               {s.tasksDone.length > 0 && (
@@ -206,7 +271,10 @@ function ResumoDoDia() {
                 </ul>
               )}
             </Block>
-            <Block title="Tarefas em aberto até o dia" count={s.tasksOpen.length}>
+            <Block
+              title={week ? "Tarefas em aberto até o fim da semana" : "Tarefas em aberto até o dia"}
+              count={s.tasksOpen.length}
+            >
               {s.tasksOpen.length > 0 && (
                 <ul className="list-disc pl-5">
                   {s.tasksOpen.slice(0, 15).map((t, i) => (

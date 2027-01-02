@@ -167,7 +167,7 @@ const MENU_KEYWORDS: Record<string, string> = {
   "/configuracoes": "backup copia seguranca parametros prazos",
   "/usuarios": "funcionario equipe acesso codigo permissao",
   "/etiquetas": "qr imprimir etiqueta",
-  "/resumo-do-dia": "hoje imprimir resumo diario",
+  "/resumo-do-dia": "hoje semana imprimir resumo diario semanal whatsapp",
   "/rotina": "turno problema relato",
 };
 const GROUPS = [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daySummaryMessage, isEmptyDay, summarizeDay } from "./daily-summary";
+import { isEmptyDay, summarizeDay, summarizeRange, summaryMessage } from "./daily-summary";
 
 const D = "2026-11-27";
 const data = {
@@ -67,33 +67,51 @@ describe("resumo do dia", () => {
   });
 });
 
-describe("resumo do dia no WhatsApp", () => {
+describe("resumo no WhatsApp", () => {
   const tag = (id: string) => ({ a: "101", b: "102", c: "103" })[id] ?? "?";
   const label = (t: string) => (t === "observacao" ? "Observação" : t);
+  const message = (over: Partial<Parameters<typeof summaryMessage>[0]>) =>
+    summaryMessage({
+      period: "dia",
+      when: "27/11/2026",
+      summary: summarizeDay(D, data, tag),
+      farmName: "Fazenda X",
+      eventLabel: label,
+      ...over,
+    });
 
   it("conta o que foi registrado, com os números das porcas", () => {
-    const text = daySummaryMessage("27/11/2026", summarizeDay(D, data, tag), "Fazenda X", label);
+    const text = message({});
     expect(text.split("\n").slice(0, 3)).toEqual(["*Resumo do dia* — Fazenda X", "27/11/2026", ""]);
     expect(text).toContain("• Partos: 1 (102: 12 vivos e 2 mortos ao nascer)");
     expect(text).toContain("• Coberturas: 1 (matrizes 101)");
     expect(text).toContain("• Desmames: 1 (103: 9 leitões)");
-    const one = daySummaryMessage(
-      "01/12/2026",
-      { ...summarizeDay(D, data, tag), weanings: [{ sow: "104", weaned: 1 }] },
-      "Fazenda X",
-      label,
-    );
-    expect(one).toContain("104: 1 leitão)");
     expect(text).toContain("• Mortes de leitões: 2");
     expect(text).toContain("• Diagnósticos de gestação: 1 positivo(s), 1 negativo(s)");
     expect(text).toContain("• Ocorrências: 101: Observação");
     expect(text).not.toContain("Nenhum manejo");
+    const one = message({
+      summary: { ...summarizeDay(D, data, tag), weanings: [{ sow: "104", weaned: 1 }] },
+    });
+    expect(one).toContain("104: 1 leitão)");
   });
 
-  it("dia sem nada diz que não houve registro, sem linhas zeradas", () => {
+  it("sem nada diz que não houve registro, sem linhas zeradas; milho conta como registro", () => {
     const empty = summarizeDay("2027-01-01", { ...data, tasks: [] }, tag);
-    expect(daySummaryMessage("01/01/2027", empty, "Fazenda X", label)).toBe(
+    expect(message({ when: "01/01/2027", summary: empty })).toBe(
       "*Resumo do dia* — Fazenda X\n01/01/2027\n\nNenhum manejo registrado neste dia.",
     );
+    expect(message({ period: "semana", summary: empty, corn: "900 kg (15 sacas)" })).toBe(
+      "*Resumo da semana* — Fazenda X\n27/11/2026\n\n• Milho usado na fábrica: 900 kg (15 sacas)",
+    );
+  });
+
+  it("semana soma os dias, com as pontas", () => {
+    const week = summarizeRange("2026-11-23", "2026-11-29", data, tag);
+    expect(week.breedings).toEqual(["101", "102"]);
+    expect(week.farrowings).toHaveLength(1);
+    expect(week.pigletDeaths).toBe(2);
+    expect(summarizeRange("2026-11-28", "2026-12-04", data, tag).breedings).toEqual([]);
+    expect(message({ period: "semana", summary: week })).toContain("*Resumo da semana*");
   });
 });

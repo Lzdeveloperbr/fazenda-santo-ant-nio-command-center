@@ -105,6 +105,17 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "resumo",
+    area: "Rotina",
+    title: "Resumo do dia ou da semana no WhatsApp",
+    link: "/resumo-do-dia",
+    steps: [
+      "Menu › Resumo do dia. Escolha Dia ou Semana (de segunda a domingo) e a data.",
+      "Toque em “Enviar no WhatsApp” para mandar partos, coberturas, desmames, mortes, milho usado e tarefas, ou em “Imprimir” para o papel.",
+      "Só entra o que foi lançado no app.",
+    ],
+  },
+  {
     id: "problema",
     area: "Rotina",
     title: "Relatar um problema no sistema",

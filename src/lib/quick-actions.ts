@@ -12,7 +12,7 @@ export function quickActionsFor(role: Role | null): QuickAction[] {
   };
   const read: QuickAction[] = [
     { to: "/relatorios", label: "Relatórios", detail: "Indicadores do período" },
-    { to: "/resumo-do-dia", label: "Resumo do dia", detail: "Para imprimir ou conferir" },
+    { to: "/resumo-do-dia", label: "Resumo do dia", detail: "Do dia ou da semana" },
     { to: "/manual", label: "Manual da granja", detail: "Cio, sêmen, parto, doenças, lucro" },
     { to: "/ajuda", label: "Ajuda", detail: "Como usar o sistema" },
   ];
