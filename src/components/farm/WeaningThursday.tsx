@@ -1,7 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CalendarDays, ChevronRight } from "lucide-react";
-import { addDaysISO, fmtDate, littersQuery, livePiglets, sowsQuery, todayISO } from "@/lib/farm";
+import { AlertTriangle, CalendarDays, ChevronRight, MessageSquare } from "lucide-react";
+import {
+  addDaysISO,
+  farmQuery,
+  fmtDate,
+  littersQuery,
+  livePiglets,
+  sowsQuery,
+  todayISO,
+} from "@/lib/farm";
+import { Button } from "@/components/ui/button";
+import { sendMessage } from "@/lib/share";
 import { farmSettingsQuery } from "@/lib/farm/farm-settings";
 import { BulkWeaning } from "@/components/farm/BulkWeaning";
 import {
@@ -9,6 +19,7 @@ import {
   nextWeekday,
   weaningDateFor,
   weaningList,
+  weaningMessage,
 } from "@/lib/farm/weaning-day";
 import { holidayKind, holidayOn } from "@/lib/farm/holidays";
 import { useLitterSelect } from "@/components/farm/usePendingHealth";
@@ -18,6 +29,7 @@ export function WeaningThursday() {
   const today = todayISO();
   const litters = useQuery({ ...littersQuery, select: useLitterSelect() });
   const sows = useQuery(sowsQuery);
+  const farm = useQuery(farmQuery);
   const settings = useQuery({ ...farmSettingsQuery, retry: false });
   const minAge = settings.data?.weaningAgeDays ?? DEFAULT_WEANING_AGE;
   const all = litters.data ?? [];
@@ -44,6 +56,21 @@ export function WeaningThursday() {
   const holiday = holidayOn(day);
   const nextHoliday = holidayOn(nextDay);
   const nextLabel = `Quinta seguinte (${fmtDate(nextDay).slice(0, 5)}${nextHoliday ? `, ${nextHoliday.name}` : ""})`;
+  // Para a equipe saber quais porcas desmamar (números, como na granja).
+  const share = () =>
+    sendMessage(
+      weaningMessage({
+        title: `${isToday ? "Desmame de hoje (quinta)" : "Desmame de quinta"}, ${fmtDate(day).slice(0, 5)}`,
+        farmName: farm.data?.name ?? "Fazenda Santo Antônio",
+        sows: list.map((i) => ({
+          tag: tag(i.litter.sow_id),
+          piglets: livePiglets(i.litter),
+          age: i.age,
+        })),
+        holiday: holiday?.name,
+        next: { label: nextLabel, tags: nextList.map((n) => tag(n.litter.sow_id)) },
+      }),
+    );
 
   return (
     <section className="panel p-4 sm:p-5">
@@ -125,6 +152,17 @@ export function WeaningThursday() {
             )}
           </p>
           {isToday && <BulkWeaning litters={list} tag={tag} />}
+          {/* Sem a lista das porcas, os números sairiam como "?". */}
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-2 h-11 w-full"
+            disabled={!sows.data}
+            onClick={() => void share()}
+          >
+            <MessageSquare className="mr-1 h-4 w-4" />
+            Mandar a lista no WhatsApp
+          </Button>
           {younger.length > 0 && <YoungerList younger={younger} tag={tag} minAge={minAge} />}
         </>
       ) : (

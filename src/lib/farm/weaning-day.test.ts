@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextWeekday, weaningDateFor, weaningList } from "./weaning-day";
+import { nextWeekday, weaningDateFor, weaningList, weaningMessage } from "./weaning-day";
 import { autoSchedule } from "./auto-schedule";
 
 describe("desmame toda quinta-feira", () => {
@@ -45,5 +45,35 @@ describe("desmame toda quinta-feira", () => {
       { weaningAgeDays: 21 },
     );
     expect(items.find((i) => i.id === "l-desmame")?.date).toBe("2026-12-03");
+  });
+});
+
+describe("lista do desmame no WhatsApp", () => {
+  it("manda as porcas, o total e o que fica para a quinta seguinte", () => {
+    const text = weaningMessage({
+      title: "Desmame de quinta, 07/01",
+      farmName: "Fazenda X",
+      sows: [
+        { tag: "101", piglets: 12, age: 23 },
+        { tag: "102", piglets: 1, age: 21 },
+      ],
+      next: { label: "Quinta seguinte (14/01)", tags: ["104", "105"] },
+    });
+    expect(text).toBe(
+      "*Desmame de quinta, 07/01* — Fazenda X\n\n• Porca 101: 12 leitões (23 dias)\n• Porca 102: 1 leitão (21 dias)\n\nTotal: 2 porcas e 13 leitões.\nQuinta seguinte (14/01): 104, 105.",
+    );
+  });
+
+  it("avisa o feriado e não inventa a quinta seguinte", () => {
+    const text = weaningMessage({
+      title: "Desmame de hoje (quinta), 24/12",
+      farmName: "Fazenda X",
+      sows: [{ tag: "7", piglets: 10, age: 22 }],
+      holiday: "Natal",
+      next: { label: "Quinta seguinte", tags: [] },
+    });
+    expect(text).toContain("Total: 1 porca e 10 leitões.");
+    expect(text).toContain("Atenção: é feriado (Natal). Confirmem o dia.");
+    expect(text).not.toContain("Quinta seguinte:");
   });
 });

@@ -36,3 +36,37 @@ export function weaningList<T extends Lit>(
     .map((l) => ({ litter: l, age: daysBetween(l.farrowing_date, day) }))
     .sort((a, b) => b.age - a.age);
 }
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Lista do desmame para mandar à equipe pelo WhatsApp (só o que está lançado). */
+export function weaningMessage({
+  title,
+  farmName,
+  sows,
+  holiday,
+  next,
+}: {
+  /** "Desmame de quinta, 07/01". */
+  title: string;
+  farmName: string;
+  sows: { tag: string; piglets: number; age: number }[];
+  /** Nome do feriado que cai no dia, se houver. */
+  holiday?: string | null | undefined;
+  /** Porcas que ficam para a quinta seguinte. */
+  next?: { label: string; tags: string[] } | null;
+}): string {
+  const piglets = sows.reduce((a, s) => a + s.piglets, 0);
+  const lines = [`*${title}* — ${farmName}`, ""];
+  for (const s of sows)
+    lines.push(
+      `• Porca ${s.tag}: ${plural(s.piglets, "leitão", "leitões")} (${plural(s.age, "dia", "dias")})`,
+    );
+  lines.push(
+    "",
+    `Total: ${plural(sows.length, "porca", "porcas")} e ${plural(piglets, "leitão", "leitões")}.`,
+  );
+  if (holiday) lines.push(`Atenção: é feriado (${holiday}). Confirmem o dia.`);
+  if (next?.tags.length) lines.push(`${next.label}: ${next.tags.join(", ")}.`);
+  return lines.join("\n");
+}

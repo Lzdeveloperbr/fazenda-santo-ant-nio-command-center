@@ -81,6 +81,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Conte e informe quantos leitões saíram (vem a conta da porca; diminua se morreu leitão lançado no geral).",
       "Informe machos, fêmeas, peso médio ou os pesos individuais e o destino.",
       "A matriz volta para vazia e a tarefa de desmame da agenda é concluída. O desmame precisa de internet.",
+      "Para avisar a equipe quais porcas desmamar, na tela inicial toque em “Mandar a lista no WhatsApp” no quadro do desmame de quinta.",
     ],
   },
   {
