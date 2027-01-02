@@ -182,6 +182,14 @@ export function millTotals(days: Map<string, MillDay>, from: string, to: string)
   return { kg, total };
 }
 
+/** Último dia com milho anotado antes de `date` (para repetir os quilos no lançamento). */
+export function lastDayWithCorn(days: Map<string, MillDay>, date: string): MillDay | null {
+  let last: MillDay | null = null;
+  for (const d of days.values())
+    if (d.total > 0 && d.date < date && (!last || d.date > last.date)) last = d;
+  return last;
+}
+
 /** Semana de segunda a domingo que contém o dia. */
 export function weekRange(iso: string) {
   const weekday = new Date(`${iso}T12:00:00Z`).getUTCDay();

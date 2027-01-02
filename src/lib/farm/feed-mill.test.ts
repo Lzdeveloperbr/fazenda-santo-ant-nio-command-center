@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cornCost,
   farmPrice,
+  lastDayWithCorn,
   millChanges,
   millDays,
   millEntry,
@@ -108,5 +109,19 @@ describe("folha da fábrica de ração", () => {
     expect(farmPrice([paid, entry({ date: "2026-12-11", at: "2", price: null })])).toBeNull();
     // Lançar o preço não cria dia na folha.
     expect(millDays([paid]).size).toBe(0);
+  });
+});
+
+describe("repetir o último dia anotado", () => {
+  const days = millDays([
+    entry({ date: "2026-12-28", at: "a", kg: { gestacao: 300 } }),
+    entry({ date: "2026-12-30", at: "b", kg: { lactacao: 400 } }),
+    // Só observação, sem milho: não serve de modelo.
+    entry({ date: "2026-12-31", at: "c", obs: "feriado" }),
+  ]);
+  it("pega o dia mais recente antes do escolhido, só com milho", () => {
+    expect(lastDayWithCorn(days, "2027-01-02")?.date).toBe("2026-12-30");
+    expect(lastDayWithCorn(days, "2026-12-30")?.date).toBe("2026-12-28");
+    expect(lastDayWithCorn(days, "2026-12-28")).toBeNull();
   });
 });

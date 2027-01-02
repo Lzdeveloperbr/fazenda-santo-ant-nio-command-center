@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, FileText, Pencil, Plus, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, FileText, Pencil, Plus, RefreshCw } from "lucide-react";
 import { SectionTitle } from "@/components/farm/Kpi";
 import { Field, FormDialog, SubmitRow } from "@/components/farm/FormDialog";
 import { LoadProblem } from "@/components/farm/LoadProblem";
@@ -17,6 +17,7 @@ import type { CornQuote } from "@/lib/farm/corn-price";
 import {
   cornCost,
   FEEDS,
+  lastDayWithCorn,
   MAX_KG,
   millRecord,
   millTotals,
@@ -557,6 +558,17 @@ function DayForm({
   const [typed, setTyped] = useState<Partial<Record<FeedKey, string>>>({});
   const [obs, setObs] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState("");
+  // Dia ainda vazio: dá para começar pelos quilos do último dia anotado e só ajustar.
+  const previous = !day?.total && !Object.keys(typed).length ? lastDayWithCorn(days, date) : null;
+  const copy = (from: MillDay) => {
+    setTyped(
+      Object.fromEntries(
+        FEEDS.filter((f) => from.kg[f.key]).map((f) => [f.key, asTyped(from.kg[f.key])]),
+      ),
+    );
+    setCopied(from.date);
+  };
 
   async function save(next: boolean) {
     const kg: MillKg = {};
@@ -592,6 +604,7 @@ function DayForm({
     } else if (!next) toast.info("Nada mudou.");
     if (next) {
       setTyped({});
+      setCopied("");
       setObs(null);
       onDate(addDays(date, 1));
     } else onClose();
@@ -612,9 +625,33 @@ function DayForm({
           max={today}
           required
           className="h-12 text-lg"
-          onChange={(e) => e.target.value && onDate(e.target.value)}
+          onChange={(e) => {
+            if (!e.target.value) return;
+            // A cópia era para o outro dia; o que a pessoa digitou continua.
+            if (copied) {
+              setTyped({});
+              setCopied("");
+            }
+            onDate(e.target.value);
+          }}
         />
       </Field>
+      {previous && (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full"
+          onClick={() => copy(previous)}
+        >
+          <Copy className="mr-1 h-4 w-4" />
+          Repetir o dia {ddmm(previous.date)} ({fmtNum(previous.total)} kg)
+        </Button>
+      )}
+      {copied && (
+        <p role="status" className="text-sm font-semibold text-primary">
+          Copiado do dia {ddmm(copied)}. Confira os quilos e salve.
+        </p>
+      )}
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">Quilos de milho em cada ração</legend>
         <div className="grid grid-cols-2 gap-3">
